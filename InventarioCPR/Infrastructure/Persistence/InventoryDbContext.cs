@@ -9,6 +9,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
     {
         ProtectPhotoHistory();
         ProtectOperationsHistory();
+        ProtectCategoryHistory();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -16,6 +17,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
     {
         ProtectPhotoHistory();
         ProtectOperationsHistory();
+        ProtectCategoryHistory();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -75,6 +77,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureOperations(modelBuilder);
+        ConfigureCategories(modelBuilder);
         modelBuilder.Entity<EquipmentCategory>(e =>
         {
             e.ToTable("equipment_categories", t => t.HasCheckConstraint("CK_categories_name", "length(btrim(\"Name\")) > 0"));

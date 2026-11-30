@@ -1,5 +1,6 @@
 # Registro obligatorio con fotografía — implementación y validación
 
+**Extensión validada con Neon/Cloudinary reales 2026-11-27:** registro por CategoryId/campos tipados, perfil informático separado. Foto obligatoria/expediente estable para cualquier bien; requisitos adicionales sin impedir borradores ni invalidar definitivos anteriores. Migración dinámica aplicada solo a la rama autorizada y seis nuevas fotos authenticated confirmadas, incluidas cuatro de activos generales creados desde UI; fotos previas intactas. Evidencia/IDs en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`, uso `DYNAMIC_CATEGORIES.md`. No hubo publicación. Las secciones fechadas siguientes describen fases anteriores.
 Estado al 13 de noviembre de 2026: implementado sobre el formulario simplificado y la integración privada existentes. **Migración aplicada con autorización únicamente a `test-migracion-inicial` y flujo validado con Neon/Cloudinary reales. Sin commit, push ni despliegue.** Data Protection y sus certificados/configuración no se modificaron. Evidencia y límites de la fase real: `MANDATORY_PHOTO_REAL_VALIDATION.md`; las pruebas locales previas se conservan abajo como historial de implementación.
 
 ## Comportamiento

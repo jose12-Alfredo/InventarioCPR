@@ -1,5 +1,16 @@
 # Acceso y seguridad de InventarioCPR
 
+## Validación real de categorías — 2026-11-27
+
+Migración DynamicAssetCategories aplicada únicamente a test-migracion-inicial/br-flat-smoke-b4kdmosq tras recuperación ensayada. Historial/Identity/llavero anteriores conservados. Cookie controlada desde la cuenta existente para transporte HTTPS local; no password-login real ni nuevos usuarios/roles. Consulta comprobada con cookie restringida; los workers ficticios siguen separados de Identity.
+
+Suite99/0/0 y162checks responsive/Axe0/overflow0/errores0. Fotos privadas nuevas y antiguas leídas con hash correcto; anónimo302, navegador sin peticiones directas a Cloudinary. Dos claves descifradas/protect-unprotect en dos procesos, generación deshabilitada y cero cambios DP. Se corrigieron solo nombres accesibles de foto en carga/tarjetas móviles, más compatibilidad del helper de tests con revisión de esquema. Datos/limitaciones en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. No publicación, production, rotación o limpieza autorizadas en esta fase.
+
+## Histórico: categorías dinámicas — implementación local 2026-11-27
+
+Administrador/Sistemas administran con Inventory.Write y actor Identity verificado; Consulta lee. Registro común solo envía valores, no definiciones. El servidor resuelve categoría/perfil/esquema y valida tipos/opciones/límites/claves/revisiones. Auditoría administrativa idempotente y snapshots inmutables/FKs restrictivas; cambios incompatibles rechazados. Iconos seguros, sin SVG/HTML del usuario. Reclasificación con revisión, compatibilidad y motivo, preservando custodia/fotos/código.
+
+Pruebas locales de permisos/concurrencia/SQL/persistencia sin opt-ins Neon ni secretos. No cambió DP, roles remotos o credenciales. Esquema en `DYNAMIC_CATEGORY_SCHEMA.md`, evidencia `DYNAMIC_CATEGORIES.md`. No se autoriza publicación ni cambios de production en esta fase.
 ## Preparación final de publicación — 2026-11-17
 
 Auditoría READ ONLY en la rama autorizada: ninguna migración pendiente en Inventory/Identity/DP, datos anteriores y llavero conservados. C definitivo ya existe y está vigente; A/B históricos son necesarios. No se emitieron contraseñas, certificados ni cambios de variables. Quedan por confirmar en el dashboard el endpoint efectivo del servicio/DP, variables, deployment y plan de reversión, y resolver la credencial PostgreSQL expuesta sin impacto no autorizado en production. El reset Identity antiguo está acreditado más abajo; no repetirlo por rutina. Procedimientos vigentes en `CREDENTIAL_ROTATION.md` y `../DEPLOYMENT.md`.

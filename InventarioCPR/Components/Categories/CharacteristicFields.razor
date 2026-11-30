@@ -1,0 +1,54 @@
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Infrastructure.Persistence.Models
+
+<div class="characteristic-fields">
+@foreach(var field in Fields.Where(f=>f.IsActive).OrderBy(f=>f.SortOrder).ThenBy(f=>f.Key))
+{
+    var value=Get(field.Key);var id=$"{prefix}-{field.Key}";var help=id+"-help";
+    <div class="characteristic-fields__field" @key="field.Key">
+        <label for="@id">@field.Label @if(field.Unit is{} unit){<span>(@unit)</span>} <small>@(field.IsRequired?"Obligatoria al finalizar":"Opcional")</small></label>
+        @switch(field.ValueKind)
+        {
+            case TechnicalValueKind.LongText:
+                <textarea id="@id" rows="3" maxlength="@(field.MaxLength??8000)" aria-describedby="@help" value="@value.Value" @oninput="e=>Change(value,e.Value?.ToString())"></textarea>
+                break;
+            case TechnicalValueKind.Boolean:
+                <select id="@id" aria-describedby="@help" value="@value.Value" @onchange="e=>Change(value,e.Value?.ToString())"><option value="">Sin registrar</option><option value="true">Sí</option><option value="false">No</option></select>
+                break;
+            case TechnicalValueKind.Select:
+                <select id="@id" aria-describedby="@help" value="@(value.Options.FirstOrDefault()??"")" @onchange="e=>Select(value,e.Value?.ToString())"><option value="">Seleccione una opción</option>
+                    @foreach(var option in field.Options.Where(o=>o.IsActive||value.Options.Contains(o.Key)).OrderBy(o=>o.SortOrder)){<option value="@option.Key" disabled="@(!option.IsActive)">@option.Label @(!option.IsActive?"(histórica)":"")</option>}
+                </select>
+                break;
+            case TechnicalValueKind.MultiSelect:
+                <select id="@id" multiple size="@(Math.Clamp(field.Options.Count,2,5))" aria-describedby="@help" @onchange="e=>Multi(value,e)">
+                    @foreach(var option in field.Options.Where(o=>o.IsActive||value.Options.Contains(o.Key)).OrderBy(o=>o.SortOrder)){<option value="@option.Key" selected="@value.Options.Contains(option.Key)" disabled="@(!option.IsActive)">@option.Label @(!option.IsActive?"(histórica)":"")</option>}
+                </select>
+                break;
+            case TechnicalValueKind.Date:
+                <input id="@id" type="date" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
+                break;
+            case TechnicalValueKind.Number: case TechnicalValueKind.Integer:
+                <input id="@id" type="number" step="@(field.ValueKind==TechnicalValueKind.Integer?"1":"0.0001")" min="@Invariant(field.Minimum)" max="@Invariant(field.Maximum)" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
+                break;
+            default:
+                <input id="@id" type="text" maxlength="@(field.MaxLength??500)" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
+                break;
+        }
+        <small id="@help">@field.Help @if(field.Minimum is not null||field.Maximum is not null){<span>Rango: @(Invariant(field.Minimum)??"sin mínimo") a @(Invariant(field.Maximum)??"sin máximo").</span>} @if(field.MaxLength is{} limit){<span>Hasta @limit caracteres.</span>}</small>
+    </div>
+}
+@if(!Fields.Any(f=>f.IsActive)){<p>No hay características adicionales configuradas.</p>}
+</div>
+
+@code{
+    [Parameter] public IReadOnlyList<CategoryAttributeDefinition> Fields{get;set;}=[];
+    [Parameter] public List<CharacteristicInput> Values{get;set;}=[];
+    [Parameter] public EventCallback Changed{get;set;}
+    private readonly string prefix="characteristic-"+Guid.NewGuid().ToString("N")[..8];
+    private CharacteristicInput Get(string key){var value=Values.SingleOrDefault(v=>v.Key==key);if(value is null){value=new(){Key=key};Values.Add(value);}return value;}
+    private async Task Change(CharacteristicInput value,string? text){value.Value=text;await Changed.InvokeAsync();}
+    private async Task Select(CharacteristicInput value,string? key){value.Options=string.IsNullOrEmpty(key)?[]:[key];await Changed.InvokeAsync();}
+    private async Task Multi(CharacteristicInput value,ChangeEventArgs e){value.Options=e.Value is string[] items?items.ToList():[];await Changed.InvokeAsync();}
+    private static string? Invariant(decimal? value)=>value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

@@ -1,0 +1,21 @@
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@inject CategoryService Service
+
+<details class="reclassify-asset" @ontoggle="Load"><summary>Cambiar categoría con revisión de compatibilidad</summary>
+<p>El código del activo no cambia. Se conserva la información de origen en el historial; no se copian valores por coincidencia de nombres.</p>
+<div class="field"><label for="@selectId">Categoría de destino</label><select id="@selectId" @bind="target" @bind:after="Preview"><option value="">Seleccione destino</option>@foreach(var c in categories.Where(c=>c.IsActive)){<option value="@c.Id">@c.Name · @c.Profile</option>}</select></div>
+@if(error is not null){<p role="alert">@error</p>}
+@if(preview is not null){<p>@preview.Explanation</p><p>Origen: @preview.SourceName. Código conservado: <strong>@preview.Code</strong>.</p>
+    @if(preview.Compatible){<CharacteristicFields Fields="fields" Values="values" /><div class="field"><label for="@reasonId">Motivo del cambio</label><textarea id="@reasonId" rows="2" maxlength="1000" @bind="reason"></textarea></div><button type="button" class="btn btn-primary" disabled="@busy" @onclick="Confirm">Confirmar cambio de categoría</button>}}
+</details>
+
+@code{
+    [Parameter] public Guid EquipmentId{get;set;}[Parameter] public EventCallback Changed{get;set;}
+    private IReadOnlyList<CategoryItem> categories=[];private Guid? target;private ReclassificationPreview? preview;private IReadOnlyList<InventarioCPR.Infrastructure.Persistence.Models.CategoryAttributeDefinition> fields=[];
+    private List<CharacteristicInput> values=[];private string reason="";private string? error;private bool busy;private Guid request=Guid.NewGuid();private string selectId="reclassify-"+Guid.NewGuid().ToString("N"),reasonId="reason-"+Guid.NewGuid().ToString("N");
+    protected override async Task OnInitializedAsync()=>await Load();
+    private async Task Load(){try{categories=await Service.ListAsync();}catch{error="No se pudieron cargar categorías. Reintente la consulta.";}}
+    private async Task Preview(){error=null;preview=null;values=[];request=Guid.NewGuid();try{if(target is{} id){preview=await Service.PreviewReclassificationAsync(EquipmentId,id);fields=(await Service.SchemaAsync(id)).Fields;}}catch{error="No se pudo evaluar el cambio. Actualice el expediente.";}}
+    private async Task Confirm(){if(busy||preview is null)return;busy=true;try{await Service.ReclassifyAsync(request,preview,values,reason);preview=null;await Changed.InvokeAsync();}catch(InventoryValidationException e){error=e.Message;}catch{error="No se confirmó el cambio. Reintente la misma solicitud antes de crear otra.";}finally{busy=false;}}
+}

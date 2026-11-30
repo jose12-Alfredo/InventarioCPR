@@ -1,0 +1,8 @@
+.characteristic-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; width:100%; min-width:0; clear:both; }
+.characteristic-fields__field { display:flex; flex-direction:column; gap:.4rem; min-width:0; }
+.characteristic-fields label { font-weight:650; font-size:.875rem; }
+.characteristic-fields label small { display:block; font-weight:400; color:var(--cpr-muted); }
+.characteristic-fields input,.characteristic-fields select,.characteristic-fields textarea { width:100%; min-width:0; min-height:2.75rem; padding:.65rem .75rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); font:inherit; color:var(--cpr-text); background:var(--cpr-surface); }
+.characteristic-fields small { color:var(--cpr-muted); overflow-wrap:anywhere; }
+.characteristic-fields :is(input,select,textarea):focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+@media(max-width:48rem){.characteristic-fields { grid-template-columns:minmax(0,1fr); }}

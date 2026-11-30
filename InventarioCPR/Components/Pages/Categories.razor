@@ -1,0 +1,77 @@
+@page "/categorias"
+@rendermode InteractiveServer
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Infrastructure.Persistence.Models
+@using InventarioCPR.Components.Categories
+@inject CategoryService Service
+
+<PageTitle>Categorías | InventarioCPR</PageTitle>
+<div class="page-heading"><div><h1>Categorías</h1><p>Configure los activos y sus características. Las fichas informáticas existentes se conservan.</p></div></div>
+<div class="category-admin">
+    @if(error is not null){<p class="category-admin__error" role="alert">@error</p>}
+    @if(message is not null){<p role="status">@message</p>}
+    <div class="category-admin__toolbar"><div class="field"><label for="category-search">Buscar categoría</label><input id="category-search" type="search" disabled="@(!interactiveReady)" @bind="search" @bind:event="oninput" /></div><button class="btn btn-primary" disabled="@(!interactiveReady||!canWrite||busy)" @onclick="New">Nueva categoría</button></div>
+    <div class="category-admin__layout">
+    <section aria-label="Catálogo de categorías"><ul class="category-admin__list">
+        @foreach(var c in categories.Where(c=>c.Name.Contains(search,StringComparison.OrdinalIgnoreCase)||c.Code.Contains(search,StringComparison.OrdinalIgnoreCase)))
+        {<li><button type="button" disabled="@(!interactiveReady||busy)" aria-pressed="@(id==c.Id?"true":"false")" @onclick="()=>Open(c.Id)"><strong>@c.Name</strong><span>@c.Code · @(c.IsActive?"Activa":"Inactiva") · @c.Profile</span><small>@c.Definitives activos definitivos · @c.Drafts borradores</small></button></li>}
+    </ul>@if(categories.Count==0){<p>No hay categorías. Cree la primera para comenzar.</p>}</section>
+    <section class="category-admin__editor" aria-label="Editar categoría">
+        <nav class="category-admin__tabs" aria-label="Secciones de categoría"><button class="btn btn-secondary" disabled="@(!interactiveReady||busy)" aria-pressed="@(tab==0?"true":"false")" @onclick="()=>tab=0">Datos</button><button class="btn btn-secondary" disabled="@(!interactiveReady||busy||!existing)" aria-pressed="@(tab==1?"true":"false")" @onclick="()=>tab=1">Características</button><button class="btn btn-secondary" disabled="@(!interactiveReady||busy||!existing)" aria-pressed="@(tab==2?"true":"false")" @onclick="()=>tab=2">Vista previa</button></nav>
+        @if(tab==0)
+        {
+            <form @onsubmit="SaveCategory" @onsubmit:preventDefault><h2>@(existing?name:"Nueva categoría")</h2><fieldset disabled="@(!interactiveReady||!canWrite||busy)">
+                <div class="category-admin__fields"><div class="field"><label for="category-code">Código estable</label><input id="category-code" required maxlength="80" readonly="@existing" @bind="code" /><small>No modifica ni genera códigos de activos.</small></div><div class="field"><label for="category-name">Nombre visible</label><input id="category-name" required maxlength="120" @bind="name" /></div></div>
+                <div class="field"><label for="category-description">Descripción (opcional)</label><textarea id="category-description" rows="3" maxlength="2000" @bind="description"></textarea></div>
+                <div class="category-admin__fields"><div class="field"><label for="category-icon">Icono</label><select id="category-icon" @bind="icon">@foreach(var choice in CategoryService.Icons){<option value="@choice">@choice</option>}</select></div><div class="field"><label for="category-profile">Perfil especializado</label><select id="category-profile" @bind="profile"><option value="General">General · sin campos informáticos</option><option value="Computer">Informática · procesador, RAM y discos</option></select></div></div>
+                <p>Marca, modelo y serie ya son datos generales. No los duplique como características. El perfil de una categoría utilizada se conserva.</p>
+                <label class="category-admin__check"><input type="checkbox" @bind="active" /> Categoría activa para nuevas altas</label><button class="btn btn-primary" type="submit">Guardar categoría</button>
+            </fieldset></form>
+        }
+        else if(tab==1)
+        {
+            <h2>Características de la categoría</h2><p>Edite una característica por vez. Cada cambio conserva su revisión anterior.</p><button class="btn btn-secondary" disabled="@(!canWrite||busy)" @onclick="NewField">Añadir característica</button>
+            <ol class="category-admin__characteristics">@foreach(var f in fields){<li><div><strong>@f.Label</strong><small>@f.Key · @KindLabel(f.ValueKind) · @(f.IsRequired?"Obligatoria":"Opcional") · @(f.IsActive?"Activa":"Inactiva")</small></div><div class="category-admin__actions"><button class="btn btn-secondary" @onclick="()=>EditField(f)">Editar @f.Label</button><button class="btn btn-secondary" disabled="@(!canWrite||busy||fields.First()==f)" aria-label="Subir @f.Label" @onclick="()=>Move(f,-1)">Subir</button><button class="btn btn-secondary" disabled="@(!canWrite||busy||fields.Last()==f)" aria-label="Bajar @f.Label" @onclick="()=>Move(f,1)">Bajar</button></div></li>}</ol>
+            @if(fieldOpen){<form class="category-admin__field-editor" @onsubmit="SaveField" @onsubmit:preventDefault><h3>@(fieldExisting?"Editar característica":"Nueva característica")</h3><fieldset disabled="@(!canWrite||busy)">
+                <div class="category-admin__fields"><div class="field"><label for="field-label">Nombre visible</label><input id="field-label" required maxlength="160" @bind="fieldLabel" /></div><div class="field"><label for="field-key">Identificador estable</label><input id="field-key" required readonly="@fieldExisting" maxlength="80" @bind="fieldKey" /><small>Minúsculas y guion bajo. No se reutiliza para otro significado.</small></div><div class="field"><label for="field-kind">Tipo de dato</label><select id="field-kind" disabled="@fieldExisting" @bind="fieldKind" @bind:after="KindChanged">@foreach(var kind in Enum.GetValues<TechnicalValueKind>()){<option value="@kind">@KindLabel(kind)</option>}</select></div><div class="field"><label for="field-unit">Unidad (opcional)</label><input id="field-unit" maxlength="40" readonly="@fieldExisting" @bind="fieldUnit" /></div></div>
+                <div class="field"><label for="field-help">Ayuda (opcional)</label><textarea id="field-help" rows="2" maxlength="1000" @bind="fieldHelp"></textarea></div>
+                <div class="category-admin__actions"><label class="category-admin__check"><input type="checkbox" @bind="required" /> Obligatoria al finalizar nuevas altas</label><label class="category-admin__check"><input type="checkbox" @bind="fieldActive" /> Característica activa</label></div>
+                @if(fieldKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect){<fieldset><legend>Opciones de selección</legend><p>Conserve el identificador de cada opción; desactivar no borra valores antiguos.</p>@foreach(var o in options){<div class="category-admin__option"><div class="field"><label for="@($"option-key-{o.Id}")">Identificador</label><input id="@($"option-key-{o.Id}")" readonly="@o.Existing" @bind="o.Key" /></div><div class="field"><label for="@($"option-label-{o.Id}")">Etiqueta</label><input id="@($"option-label-{o.Id}")" @bind="o.Label" /></div><label class="category-admin__check"><input type="checkbox" @bind="o.Active" /> Activa</label></div>}<button class="btn btn-secondary" type="button" @onclick="()=>options.Add(new())">Añadir opción</button></fieldset>}
+                <details><summary>Orden y validaciones opcionales</summary><div class="category-admin__fields"><div class="field"><label for="field-order">Orden</label><input id="field-order" type="number" min="0" max="10000" @bind="order" /></div>
+                    @if(fieldKind is TechnicalValueKind.Number or TechnicalValueKind.Integer){<div class="field"><label for="field-min">Valor mínimo</label><input id="field-min" type="number" step="any" @bind="minimum" /></div><div class="field"><label for="field-max">Valor máximo</label><input id="field-max" type="number" step="any" @bind="maximum" /></div>}
+                    @if(fieldKind is TechnicalValueKind.Text or TechnicalValueKind.LongText){<div class="field"><label for="field-length">Longitud máxima</label><input id="field-length" type="number" min="1" max="@(fieldKind==TechnicalValueKind.Text?500:8000)" @bind="maxLength" /></div>}
+                </div></details><p>Los nuevos requisitos no bloquean retroactivamente los activos definitivos anteriores.</p><div class="category-admin__actions"><button class="btn btn-primary" type="submit">Guardar característica</button><button class="btn btn-secondary" type="button" @onclick="()=>fieldOpen=false">Cancelar edición</button></div>
+            </fieldset></form>}
+        }
+        else
+        {
+            <h2>Vista previa · @name</h2><p>Así se mostrarán las características guardadas. Esta vista no registra activos.</p>
+            @if(profile=="Computer"){<p>Incluye también el formulario informático existente: procesador, RAM y módulos, discos, sistema operativo y opciones avanzadas.</p>}
+            <CharacteristicFields Fields="fields" Values="previewValues" />
+        }
+        @if(existing){<details><summary>Auditoría de la categoría</summary>@foreach(var entry in audit){<p>@entry.RecordedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Actor · @entry.Action</p>}</details>}
+    </section></div>
+</div>
+
+@code{
+    private IReadOnlyList<CategoryItem> categories=[];private IReadOnlyList<CategoryAttributeDefinition> fields=[];
+    private IReadOnlyList<InventarioCPR.Application.Assignments.OperationHistoryItem> audit=[];
+    private Guid id=Guid.NewGuid(),request=Guid.NewGuid(),fieldRequest=Guid.NewGuid();private int revision,tab,order;
+    private string search="",code="",name="",icon="inventory",profile="General",fieldKey="",fieldLabel="";
+    private string? description,error,message,fieldHelp,fieldUnit;private bool active=true,canWrite,busy,existing,fieldOpen,fieldExisting,required,fieldActive=true,interactiveReady;
+    private TechnicalValueKind fieldKind;private decimal? minimum,maximum;private int? maxLength;private List<Choice> options=[];private List<CharacteristicInput> previewValues=[];
+    protected override async Task OnInitializedAsync(){try{canWrite=await Service.CanWriteAsync();categories=await Service.ListAsync();}catch{error="No se pudo cargar el catálogo. Compruebe conexión y migración.";}}
+    protected override Task OnAfterRenderAsync(bool firstRender){if(firstRender){interactiveReady=true;StateHasChanged();}return Task.CompletedTask;}
+    private void New(){id=Guid.NewGuid();request=Guid.NewGuid();existing=false;code=name="";description=null;icon="inventory";profile="General";active=true;revision=tab=0;fields=[];error=message=null;}
+    private async Task Open(Guid selected){try{var schema=await Service.SchemaAsync(selected);var c=schema.Category;id=c.Id;code=c.Code;name=c.Name;description=c.Description;icon=c.Icon;profile=c.Profile;active=c.IsActive;revision=c.Revision;existing=true;fields=schema.Fields;audit=await Service.AuditAsync(id);request=Guid.NewGuid();fieldOpen=false;previewValues=[];error=null;}catch{error="No se pudo abrir la categoría. Actualice el catálogo.";}}
+    private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite modificar categorías.";}catch{error="No se confirmó el cambio. Reintente la misma solicitud o recargue antes de editar.";}finally{busy=false;}}
+    private Task SaveCategory()=>Work(async()=>{await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active));categories=await Service.ListAsync();await Open(id);message="Categoría guardada. Ya puede seleccionarla al registrar un activo.";});
+    private void NewField(){error=message=null;fieldRequest=Guid.NewGuid();fieldOpen=true;fieldExisting=false;fieldKey=fieldLabel="";fieldHelp=fieldUnit=null;fieldKind=TechnicalValueKind.Text;required=false;fieldActive=true;order=fields.Count*10;minimum=maximum=null;maxLength=null;options=[];}
+    private void EditField(CategoryAttributeDefinition f){NewField();fieldExisting=true;fieldKey=f.Key;fieldLabel=f.Label;fieldHelp=f.Help;fieldUnit=f.Unit;fieldKind=f.ValueKind;required=f.IsRequired;fieldActive=f.IsActive;order=f.SortOrder;minimum=f.Minimum;maximum=f.Maximum;maxLength=f.MaxLength;options=f.Options.OrderBy(o=>o.SortOrder).Select(o=>new Choice{Key=o.Key,Label=o.Label,Active=o.IsActive,Existing=true}).ToList();}
+    private void KindChanged(){minimum=maximum=null;maxLength=null;options=[];}
+    private Task SaveField()=>Work(async()=>{await Service.SaveFieldAsync(new(fieldRequest,id,revision,fieldKey,fieldLabel,fieldKind,fieldHelp,fieldUnit,required,fieldActive,order,minimum,maximum,maxLength,options.Select((o,i)=>new OptionEdit(o.Key,o.Label,o.Active,i)).ToList()));await Open(id);message="Característica guardada. Los valores históricos se conservan.";});
+    private Task Move(CategoryAttributeDefinition f,int delta)=>Work(async()=>{var list=fields.Select(f=>f.Key).ToList();var index=list.IndexOf(f.Key);(list[index],list[index+delta])=(list[index+delta],list[index]);await Service.ReorderAsync(Guid.NewGuid(),id,revision,list);await Open(id);message="Orden actualizado.";});
+    public static string KindLabel(TechnicalValueKind kind)=>kind switch{TechnicalValueKind.Text=>"Texto corto",TechnicalValueKind.LongText=>"Texto largo",TechnicalValueKind.Integer=>"Número entero",TechnicalValueKind.Number=>"Número decimal",TechnicalValueKind.Date=>"Fecha",TechnicalValueKind.Boolean=>"Sí / No",TechnicalValueKind.Select=>"Lista desplegable",_=>"Selección múltiple"};
+    private sealed class Choice{public string Id=Guid.NewGuid().ToString("N");public string Key="",Label="";public bool Active=true,Existing;}
+}

@@ -2,18 +2,21 @@
 @using InventarioCPR.Application.Photos
 @using InventarioCPR.Application.Assignments
 @using InventarioCPR.Components.Assignments
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Components.Categories
 @using System.Globalization
 @using Microsoft.JSInterop
 @inject InventoryService Inventory
 @inject AssignmentService Assignments
+@inject CategoryService CategoryCatalog
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
 <section class="inventory-workbench" aria-label="Consulta y registro de equipos">
     <div class="inventory-indicators" role="group" aria-label="Indicadores de equipos definitivos" aria-busy="@loading">
-        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter is null && !freeFunctional ? "true" : "false")" @onclick="() => SetAvailabilityAsync(null)"><span>Total de equipos</span><strong>@(statistics?.Total.ToString() ?? "—")</strong></button>
-        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter == EquipmentAvailability.Free ? "true" : "false")" @onclick="() => SetAvailabilityAsync(EquipmentAvailability.Free)"><span>Equipos libres</span><strong>@(statistics?.Free.ToString() ?? "—")</strong></button>
-        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter == EquipmentAvailability.Occupied ? "true" : "false")" @onclick="() => SetAvailabilityAsync(EquipmentAvailability.Occupied)"><span>Equipos ocupados</span><strong>@(statistics?.Occupied.ToString() ?? "—")</strong></button>
+        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter is null && !freeFunctional ? "true" : "false")" @onclick="() => SetAvailabilityAsync(null)"><span>Total de activos</span><strong>@(statistics?.Total.ToString() ?? "—")</strong></button>
+        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter == EquipmentAvailability.Free ? "true" : "false")" @onclick="() => SetAvailabilityAsync(EquipmentAvailability.Free)"><span>Activos libres</span><strong>@(statistics?.Free.ToString() ?? "—")</strong></button>
+        <button type="button" disabled="@(!interactiveReady || loading || statistics is null)" aria-pressed="@(availabilityFilter == EquipmentAvailability.Occupied ? "true" : "false")" @onclick="() => SetAvailabilityAsync(EquipmentAvailability.Occupied)"><span>Activos ocupados</span><strong>@(statistics?.Occupied.ToString() ?? "—")</strong></button>
     </div>
     <p class="inventory-scope-note">Definitivos según empresa y filtros, antes de paginar. Borradores excluidos.</p>
     @if (statistics?.ReconciliationPending > 0) { <p class="inventory-reconciliation" role="status">Conciliación física inicial incompleta: @statistics.ReconciliationPending por revisar. Libre/Ocupado refleja las custodias registradas, no la disponibilidad física comprobada.</p> }
@@ -22,13 +25,13 @@
             <header class="inventory-workbench__toolbar">
                 <div class="inventory-workbench__heading">
                     <div>
-                        <h2 id="inventory-list-title">@(showDrafts ? "Borradores de equipos" : "Equipos registrados")</h2>
+                        <h2 id="inventory-list-title">@(showDrafts ? "Borradores de activos" : "Activos registrados")</h2>
                         <p>@(showDrafts ? "Retome un borrador. No cuenta como equipo definitivo." : "Seleccione un equipo para consultar su expediente.")</p>
                     </div>
                     <div class="inventory-workbench__actions-wrap">
                         <div class="inventory-workbench__buttons">
                             <button type="button" class="btn btn-secondary" title="@WriteRestriction" @onclick="() => OpenNewAsync(true)" disabled="@(!interactiveReady || !canWrite)">Registro rápido</button>
-                            <button type="button" class="btn btn-primary" title="@WriteRestriction" @onclick="() => OpenNewAsync(false)" disabled="@(!interactiveReady || !canWrite)"><AppIcon Name="plus-circle" /> Nuevo equipo</button>
+                            <button type="button" class="btn btn-primary" title="@WriteRestriction" @onclick="() => OpenNewAsync(false)" disabled="@(!interactiveReady || !canWrite)"><AppIcon Name="plus-circle" /> Nuevo activo</button>
                         </div>
                         @if (interactiveReady && !canWrite)
                         {
@@ -52,7 +55,7 @@
                     <div class="field">
                         <label for="inventory-category">Categoría</label>
                         <select id="inventory-category" disabled="@(!interactiveReady)" @bind="categoryFilter" @bind:after="ApplyFiltersAsync">
-                            <option value="">Todas</option><option value="desktop">Computadora de escritorio</option><option value="laptop">Laptop</option><option value="monitor">Monitor</option><option value="camera">Cámara</option><option value="external-disk">Disco externo</option><option value="peripheral">Periférico</option><option value="recording">Equipo de grabación</option><option value="other">Otro dispositivo</option>
+                            <option value="">Todas</option>@foreach(var c in categoryOptions){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
                         </select>
                     </div>
                     <div class="field">
@@ -89,7 +92,7 @@
                 <div class="inventory-workbench__list-meta"><p class="inventory-workbench__count" role="status">@(total > InventoryService.PageSize ? $"Mostrando {currentPage * InventoryService.PageSize + 1}–{currentPage * InventoryService.PageSize + rows.Count} de {total} {CountLabel(total)}" : $"{total} {CountLabel(total)}")</p><span>Ordenados por código</span></div>
                 <div class="inventory-workbench__table-scroll">
                     <table class="inventory-workbench__table">
-                        <thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Equipo</th><th scope="col">Categoría</th><th scope="col">Área</th><th scope="col">Responsable</th><th scope="col">Condición</th><th scope="col">Disponibilidad</th><th scope="col">Acciones</th></tr></thead>
+                        <thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Categoría</th><th scope="col">Área</th><th scope="col">Responsable</th><th scope="col">Condición</th><th scope="col">Disponibilidad</th><th scope="col">Acciones</th></tr></thead>
                         <tbody>
                             @foreach (var row in rows)
                             {
@@ -98,7 +101,7 @@
                                 <tr @key="row.Id" data-equipment-id="@row.Id" class="@(isSelected ? "is-selected" : null)" tabindex="0" aria-current="@(isSelected ? "true" : null)" aria-label="@row.Code, @row.Name. Abrir expediente" @onclick="() => OpenAsync(row.Id)" @onkeydown="e => HandleRowKeyDownAsync(e, row.Id)">
                                     <td>
                                         @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="Fotografía de @row.Name" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
-                                        else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" role="img" aria-label="Sin fotografía disponible"><AppIcon Name="@CategoryIcon(categoryKey)" /></span> }
+                                        else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" role="img" aria-label="Sin fotografía disponible"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
                                     </td>
                                     <td><strong class="inventory-workbench__code" title="@row.Code">@row.Code</strong></td>
                                     <td><span class="inventory-workbench__equipment"><strong title="@row.Name">@row.Name</strong><small title="@ModelLine(row)">@ModelLine(row)</small><small>Prop.: @(row.OwnerCompany ?? "Sin empresa") · Uso: @(row.UsingCompany ?? "Sin registrar")</small></span></td>
@@ -118,9 +121,10 @@
                     {
                         var categoryKey = CategoryKey(row.Category);
                         <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
-                            <button type="button" data-equipment-id="@row.Id" class="inventory-workbench__card" disabled="@(!interactiveReady)" @onclick="() => OpenAsync(row.Id)" aria-label="Ver expediente de @row.Code, @row.Name">
+                            <button type="button" data-equipment-id="@row.Id" class="inventory-workbench__card" disabled="@(!interactiveReady)" @onclick="() => OpenAsync(row.Id)">
+                                <span class="sr-only">Ver expediente de </span>
                                 @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
-                                else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" aria-hidden="true"><AppIcon Name="@CategoryIcon(categoryKey)" /></span> }
+                                else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" aria-hidden="true"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
                                 <span class="inventory-workbench__card-copy"><span class="inventory-workbench__card-top"><strong title="@row.Code">@row.Code</strong><span title="@row.Category">@row.Category</span></span><b title="@row.Name">@row.Name</b><small>Propietaria: @(row.OwnerCompany ?? "Sin registrar")</small><small>Área del activo: @(row.OwnerArea ?? "Sin registrar")</small><span class="inventory-workbench__card-responsible"><small>Responsable</small> @(row.Responsible ?? "Sin asignar")</span>@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)@if (!showDrafts) { <span class="inventory-availability @(row.IsOccupied ? "is-occupied" : "is-free")">@(row.IsOccupied ? "Ocupado" : "Libre")</span> }</span>
                                 <span class="inventory-workbench__card-action"><AppIcon Name="arrow" /></span>
                             </button>
@@ -143,7 +147,7 @@
                     <div class="inventory-workbench__detail-overview">
                         @if (PhotoAvailable(details.PhotoUrl))
                         {
-                            <button type="button" class="inventory-workbench__photo-open" aria-label="Ver imagen completa de @details.Input.Name" @onclick="OpenPrincipalPhotoAsync">
+                            <button type="button" class="inventory-workbench__photo-open" aria-label="@($"{(loadedPrincipalPhotos.Contains(detailPhotoUrl!) ? "Ver imagen completa" : "Cargando fotografía… Ver imagen completa")} de {details.Input.Name}")" @onclick="OpenPrincipalPhotoAsync">
                                 <img class="inventory-workbench__detail-photo" src="@detailPhotoUrl" alt="Fotografía principal de @details.Input.Name" @onload="() => loadedPrincipalPhotos.Add(detailPhotoUrl!)" @onerror="() => MarkPhotoUnavailable(detailPhotoUrl)" />
                                 <span><AppIcon Name="search" /> @(loadedPrincipalPhotos.Contains(detailPhotoUrl!) ? "Ver imagen completa" : "Cargando fotografía…")</span>
                             </button>
@@ -151,7 +155,7 @@
                         else
                         {
                             <div class="inventory-workbench__detail-photo inventory-workbench__detail-photo--empty">
-                                <AppIcon Name="@CategoryIcon(selectedCategory)" />
+                                <AppIcon Name="@(categorySchema?.Category.Icon??CategoryIcon(selectedCategory))" />
                                 <span>@(string.IsNullOrWhiteSpace(details.PhotoUrl) ? "Sin fotografía registrada" : "Fotografía no disponible")</span>
                                 @if (!string.IsNullOrWhiteSpace(details.PhotoUrl)) { <button type="button" class="btn btn-secondary" @onclick="RetryPrincipalPhoto">Reintentar foto</button> }
                             </div>
@@ -173,7 +177,13 @@
                         <dl class="inventory-workbench__summary-facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación actual</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Responsable</dt><dd>@(details.Assignment?.Worker ?? "Sin asignar")</dd></div></dl>
                         @if (details.Assignment is { } currentAssignment) { <h3>Empresa y disponibilidad</h3><dl class="inventory-workbench__summary-facts"><div><dt>Empresa propietaria</dt><dd>@(currentAssignment.OwnerCompany ?? "No registrada")</dd></div><div><dt>Empresa usuaria</dt><dd>@(currentAssignment.UsingCompany ?? "No registrada")</dd></div><div><dt>Área administrativa del activo</dt><dd>@(currentAssignment.OwnerArea ?? "No registrada")</dd></div><div><dt>Disponibilidad registrada</dt><dd>@(currentAssignment.CustodyId is null ? "Libre" : "Ocupado")</dd></div><div><dt>Área del trabajador</dt><dd>@(currentAssignment.WorkerArea ?? "No registrada")</dd></div></dl><p class="inventory-workbench__honest-note">La empresa, el área, la ubicación y la custodia son datos independientes.</p> }
                     }
-                    else if (detailTab == 1) { <h3>Características técnicas</h3><dl class="inventory-workbench__facts"><div><dt>Procesador</dt><dd>@(details.Input.ProcessorName ?? details.Input.ProcessorModel ?? "No registrado")</dd></div><div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@(details.Input.RamModules.Count == 0 ? "Sin detalle" : string.Join(" + ", details.Input.RamModules.Select(x => FormatCapacity(x.CapacityGb))))</dd></div><div><dt>Sistema operativo</dt><dd>@(details.Input.OperatingSystem ?? "No registrado")</dd></div></dl> }
+                    else if (detailTab == 1) {
+                        @if(details.Input.TechnicalProfile=="Computer"){<h3>Características técnicas</h3><dl class="inventory-workbench__facts"><div><dt>Procesador</dt><dd>@(details.Input.ProcessorName ?? details.Input.ProcessorModel ?? "No registrado")</dd></div><div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@(details.Input.RamModules.Count == 0 ? "Sin detalle" : string.Join(" + ", details.Input.RamModules.Select(x => FormatCapacity(x.CapacityGb))))</dd></div><div><dt>Sistema operativo</dt><dd>@(details.Input.OperatingSystem ?? "No registrado")</dd></div></dl>}
+                        <h3>Características de la categoría</h3>
+                        @if(characteristicHistory.FirstOrDefault() is{} latest){<dl class="inventory-workbench__facts">@foreach(var fact in latest.Values){<div><dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd></div>}</dl>}else{<p>No hay valores adicionales registrados.</p>}
+                        @if(characteristicHistory.Count>0){<details><summary>Historial de características</summary>@foreach(var snapshot in characteristicHistory){<h4>Revisión @snapshot.Revision · @snapshot.Category</h4><p>@snapshot.AtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @snapshot.Actor · @snapshot.Reason</p><dl>@foreach(var fact in snapshot.Values){<dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd>}</dl>}</details>}
+                        @if(canWrite){<ReclassifyAsset EquipmentId="details.Id" Changed="ReclassifiedAsync" />}
+                    }
                     else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación física</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl> }
                     else if (detailTab == 3) { <h3>Historial técnico</h3>@if (details.History.Count == 0) { <p>No hay revisiones ni observaciones registradas.</p> } else { <ul class="inventory-workbench__history">@foreach (var entry in details.History) { <li>@entry</li> }</ul> } }
                     else if (detailTab == 4) { <EquipmentPhotos @key="details.Id" EquipmentId="details.Id" Changed="PhotosChangedAsync" /> }
@@ -194,11 +204,11 @@
     </div>
 
     <dialog @ref="formDialog" class="technical-preview @(quick ? "technical-preview--quick" : "")" aria-labelledby="technical-preview-title" aria-describedby="form-summary">
-    <form @onsubmit="SubmitAsync" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty">
+    <form novalidate @onsubmit="SubmitAsync" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty">
     <div class="technical-preview__top">
     <header class="technical-preview__header">
         <div>
-            <h2 id="technical-preview-title">@(editingId is null ? quick ? "Registro rápido" : "Nuevo equipo" : editingIsDraft ? "Retomar borrador" : "Editar equipo")</h2>
+            <h2 id="technical-preview-title">@(editingId is null ? quick ? "Registro rápido" : "Nuevo activo" : editingIsDraft ? "Retomar borrador" : "Editar activo")</h2>
             <p id="form-summary">@(editingIsDraft ? "Para finalizar: código, categoría, nombre y una fotografía principal confirmada. Puede guardar un borrador incompleto." : "Registro definitivo. Las revisiones y fotografías anteriores se conservan.")</p>
             @if (!canWrite) { <p role="status">Solo lectura: su perfil o la rama de pruebas no permiten guardar.</p> }
         </div>
@@ -234,16 +244,9 @@
                 </div>
                 <div class="field technical-preview__category">
                     <label for="technical-category">Categoría <span class="technical-preview__required">obligatoria</span></label>
-                    <select id="technical-category" required disabled="@(editingId is not null && !editingIsDraft)" @bind="selectedCategory" aria-describedby="@(editingId is not null ? "technical-category-help" : null)">
+                    <select id="technical-category" required disabled="@(editingId is not null && !editingIsDraft)" @bind="selectedCategory" @bind:after="CategoryChangedAsync" aria-describedby="@(editingId is not null ? "technical-category-help" : null)">
                         <option value="">Seleccione una categoría</option>
-                        <option value="desktop">Computadora de escritorio</option>
-                        <option value="laptop">Laptop</option>
-                        <option value="monitor">Monitor</option>
-                        <option value="camera">Cámara</option>
-                        <option value="external-disk">Disco externo</option>
-                        <option value="peripheral">Periférico</option>
-                        <option value="recording">Equipo de grabación</option>
-                        <option value="other">Otro dispositivo</option>
+                        @foreach(var c in categoryOptions.Where(c=>c.IsActive||c.Id.ToString()==selectedCategory)){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
                     </select>
                     @if (editingId is not null) { <small id="technical-category-help">@(editingIsDraft ? "Puede cambiar la categoría mientras sea borrador." : "La categoría se conserva después del alta.")</small> }
                 </div>
@@ -330,7 +333,8 @@
                 </fieldset>
                 }
 
-                @if (activeTab == 1 && selectedCategory is "desktop" or "laptop")
+                @if(activeTab==1){<fieldset class="technical-preview__section"><legend>Características de la categoría</legend><CharacteristicFields Fields="@(categorySchema?.Fields??[])" Values="CurrentCharacteristics" Changed="CharacteristicsChanged" /></fieldset>}
+                @if (activeTab == 1 && IsComputer)
                 {
                     <fieldset class="technical-preview__section" @oninput="MarkTechnicalDirty" @onchange="MarkTechnicalDirty">
                         <legend>Procesador y memoria</legend>
@@ -436,7 +440,7 @@
                 }
                 else if (activeTab == 1)
                 {
-                    <p class="registration-help">Esta categoría no tiene campos técnicos adicionales habilitados. Puedes continuar con control y fotografías.</p>
+                    <p class="registration-help">Perfil general: complete las características configuradas y continúe con control y fotografías. No se requieren datos informáticos.</p>
                 }
 
                 @if (activeTab == 2)
@@ -484,6 +488,7 @@
         }
         @if (editingIsDraft)
         {
+            @if(quick){<button type="button" class="btn btn-secondary" @onclick="()=>{quick=false;activeTab=1;}">Completar características y ficha</button>}
             <p class="registration-readiness" role="status">@(dirty && editingId is not null ? "Hay cambios sin guardar. Guarde el borrador antes de finalizar." : readiness?.Message ?? "Borrador: falta guardar y confirmar una fotografía principal para finalizar.")</p>
         }
     </div>
@@ -510,7 +515,7 @@
 </section>
 
 @code {
-    private static readonly string[] tabLabels = ["Identificación", "Características técnicas", "Control y fotografías"];
+    private static readonly string[] tabLabels = ["Identificación", "Características", "Control y fotografías"];
     private static readonly string[] detailLabels = ["Información general", "Características técnicas", "Condición y ubicación", "Historial técnico", "Fotografías", "Asignaciones"];
     private ElementReference formDialog;
     private ElementReference listPanel;
@@ -545,6 +550,17 @@
     private CancellationTokenSource? listQuery;
     private int listSequence;
     private IReadOnlyList<ConditionOption> conditionOptions = [];
+    private IReadOnlyList<CategoryItem> categoryOptions=[];
+    private CharacteristicSchema? categorySchema;
+    private IReadOnlyList<CharacteristicHistory> characteristicHistory=[];
+    private readonly Dictionary<string,List<CharacteristicInput>> characteristicDrafts=new();
+    private List<CharacteristicInput> CurrentCharacteristics => characteristicDrafts.TryGetValue(selectedCategory,out var values)?values:characteristicDrafts[selectedCategory]=[];
+    private int characteristicRevision;
+    private bool IsComputer=>categorySchema?.Category.Profile=="Computer";
+    private string CategoryIconFor(string name)=>categoryOptions.FirstOrDefault(c=>c.Name==name)?.Icon??CategoryIcon(CategoryKey(name));
+    private async Task CategoryChangedAsync(){categorySchema=Guid.TryParse(selectedCategory,out var id)?await CategoryCatalog.SchemaAsync(id):null;dirty=true;}
+    private void CharacteristicsChanged()=>dirty=true;
+    private async Task ReclassifiedAsync(){if(details is{} d)await OpenAsync(d.Id);await RefreshAsync();}
     private CancellationTokenSource? searchDelay;
     private IReadOnlyList<EquipmentRow> rows = [];
     private EquipmentDetails? details;
@@ -577,6 +593,7 @@
     protected override async Task OnInitializedAsync()
     {
         canWrite = await Inventory.CanWriteAsync();
+        try{categoryOptions=await CategoryCatalog.ListAsync();}catch{ /* List feedback reports migration/connection failure. */ }
         await RefreshAsync();
         try { companyOptions = await Assignments.OptionsAsync(DirectoryKind.Company, true);areaOptions = await Assignments.OptionsAsync(DirectoryKind.Area, true);workerOptions = await Assignments.OptionsAsync(DirectoryKind.Worker, true); } catch { /* Query feedback reports unavailable migration/connection. */ }
         try { conditionOptions = await Inventory.GetConditionOptionsAsync(); }
@@ -693,6 +710,7 @@
 
     private async Task OpenNewAsync(bool fast)
     {
+        categoryOptions=await CategoryCatalog.ListAsync();
         New();
         detailCloseRequested = true;
         quick = fast;
@@ -935,6 +953,7 @@
         draftKey = Guid.NewGuid(); draftRevision = 0; editingIsDraft = true; readiness = null;
         details = null;
         selectedCategory = "";
+        categorySchema=null;characteristicDrafts.Clear();characteristicRevision=0;characteristicHistory=[];
         assetCode = assetName = null;
         common = new CommonDraft();
         drafts.Clear();
@@ -958,7 +977,13 @@
             editingIsDraft = details.IsDraft; draftKey = id; draftRevision = details.RegistrationRevision; readiness = null;
             detailTab = 0;
             var input = details.Input;
-            selectedCategory = input.Category;
+            categoryOptions=await CategoryCatalog.ListAsync();
+            selectedCategory = input.CategoryId?.ToString()??categoryOptions.FirstOrDefault(c=>c.Name==details.Input.Category)?.Id.ToString()??input.Category;
+            if(!Guid.TryParse(selectedCategory,out _))selectedCategory=categoryOptions.FirstOrDefault(c=>c.Code.Equals(input.Category,StringComparison.OrdinalIgnoreCase))?.Id.ToString()??selectedCategory;
+            categorySchema=Guid.TryParse(selectedCategory,out var selectedId)?await CategoryCatalog.SchemaAsync(selectedId):null;
+            characteristicDrafts.Clear();characteristicDrafts[selectedCategory]=input.Characteristics;
+            characteristicRevision=input.ExpectedCharacteristicRevision??0;
+            characteristicHistory=await CategoryCatalog.HistoryAsync(id);
             assetCode = input.Code;
             assetName = input.Name;
             drafts.Clear();
@@ -1044,7 +1069,7 @@
         var committed = false;
         try
         {
-            var technical = selectedCategory is "desktop" or "laptop" ? Current : new TechnicalDraft();
+            var technical = IsComputer ? Current : new TechnicalDraft();
             var pending = new HashSet<string>(originalPending);
             var notApplicable = new HashSet<string>(originalNotApplicable);
             void State(string key, string state)
@@ -1057,7 +1082,7 @@
             State("physical_condition", common.PhysicalState);
             State("operational_condition", common.OperationalState);
             State("verification", common.VerifyNow ? "unrecorded" : common.VerificationState);
-            if (selectedCategory is "desktop" or "laptop")
+            if (IsComputer)
             {
                 State("ram", technical.RamState); State("storage", technical.StorageState); State("operating_system", technical.OsState);
             }
@@ -1065,6 +1090,8 @@
             var input = new EquipmentInput
             {
                 Code = assetCode ?? "", Name = assetName ?? "", Category = selectedCategory,
+                CategoryId=Guid.TryParse(selectedCategory,out var chosen)?chosen:null,TechnicalProfile=categorySchema?.Category.Profile??"General",
+                ExpectedCategoryRevision=categorySchema?.Category.Revision,UpdateCharacteristics=true,ExpectedCharacteristicRevision=characteristicRevision,Characteristics=CurrentCharacteristics,
                 Brand = common.Brand, Model = common.Model, Serial = common.Serial,
                 SerialStatus = common.SerialState, Site = common.City, Location = common.Location,
                 PhysicalCondition = common.PhysicalCondition, OperationalCondition = common.OperationalCondition,
@@ -1072,7 +1099,7 @@
                 ProcessorManufacturer = technical.ProcessorManufacturer, ProcessorModel = technical.ProcessorModel,
                 ProcessorName = technical.ProcessorName, TotalRamGb = technical.EffectiveRam,
                 RamModulesComplete = modules.Count > 0 && technical.RamModulesComplete,
-                UpdateTechnicalData = editingId is null || ((selectedCategory is "desktop" or "laptop") && technical.IsDirty),
+                UpdateTechnicalData = editingId is null || (IsComputer && technical.IsDirty),
                 ExpectedTechnicalRevision = technical.ExpectedRevision,
                 OperatingSystem = technical.OperatingSystem,
                 RamModules = modules,
@@ -1095,7 +1122,8 @@
                 var saved = await Inventory.GetAsync(savedId);
                 if (saved is not null)
                 {
-                    if (selectedCategory is "desktop" or "laptop") HydrateTechnical(Current, saved.Input);
+                    if (IsComputer) HydrateTechnical(Current, saved.Input);
+                    characteristicRevision=saved.Input.ExpectedCharacteristicRevision??0;
                     if (details?.Id == savedId) details = saved;
                 }
             }
@@ -1169,17 +1197,7 @@
     }
 
     private string selectedCategory = "";
-    private string CategoryLabel => selectedCategory switch
-    {
-        "desktop" => "Computadora de escritorio",
-        "laptop" => "Laptop",
-        "monitor" => "Monitor",
-        "camera" => "Cámara",
-        "external-disk" => "Disco externo",
-        "peripheral" => "Periférico",
-        "recording" => "Equipo de grabación",
-        _ => "Otro dispositivo"
-    };
+    private string CategoryLabel => categorySchema?.Category.Name??"Categoría no seleccionada";
     private string? assetCode;
     private string? assetName;
     private CommonDraft common = new();
@@ -1230,7 +1248,7 @@
             if (common.PhysicalState == "pending") pending.Add("Condición física");
             if (common.OperationalState == "pending") pending.Add("Condición operativa");
             if (!common.VerifyNow && common.VerificationState == "pending") pending.Add("Verificación técnica");
-            if (selectedCategory is "desktop" or "laptop")
+            if (IsComputer)
             {
                 if (Current.RamState == "pending") pending.Add("RAM");
                 if (Current.StorageState == "pending") pending.Add("Discos");

@@ -1,5 +1,6 @@
 # Retiro controlado de los fixtures de asignaciones — preparado, NO ejecutado
 
+**Alcance preservado:** esta lista sigue limitada a los nueve activos/ocho fotos de asignaciones. La validación posterior de categorías del2026-11-27 generó otros **seis activos/seis fotos**, cuatro categorías y relaciones propias, identificados en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md` y su manifiesto. No mezclar ni extender la lista por prefijos. El esquema incorpora más tablas inmutables: cualquier futura purga debe recalcular todas las FKs/snapshots y revisar su autorización. Ninguna eliminación se ejecutó en esa validación.
 Auditoría: **2026-11-17, 18:19 UTC**, exclusivamente `test-migracion-inicial`, `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, base `neondb`, TLS VerifyFull. Ninguna eliminación PostgreSQL/Cloudinary, desactivación de catálogo ni cambio de trigger se ejecutó.
 
 ## 1. Lista cerrada de nueve equipos

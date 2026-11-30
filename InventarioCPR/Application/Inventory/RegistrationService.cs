@@ -6,6 +6,7 @@ using InventarioCPR.Infrastructure.Persistence.Models;
 using InventarioCPR.Infrastructure.Photos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using InventarioCPR.Application.Categories;
 
 namespace InventarioCPR.Application.Inventory;
 
@@ -17,13 +18,17 @@ public sealed partial class InventoryService
         ? JsonSerializer.Deserialize<EquipmentInput>(json) ?? new()
         : new EquipmentInput { Code = equipment.Code, Name = equipment.Name, Category = "other" };
 
-    private static async Task<EquipmentCategory> RegistrationCategoryAsync(InventoryDbContext db, string key, CancellationToken ct)
+    private static async Task<EquipmentCategory> RegistrationCategoryAsync(InventoryDbContext db, string key, CancellationToken ct, Guid? categoryId = null)
     {
-        var name = Categories.GetValueOrDefault(key) ?? Categories["other"];
+        if(categoryId is{} id)return await CategoryService.LockCategory(db,id,ct);
+        if(Guid.TryParse(key,out var parsed))return await CategoryService.LockCategory(db,parsed,ct);
+        // Compatibility resolver for drafts saved by old binaries. Never map an unknown key to Other.
+        if(string.IsNullOrEmpty(key))key="other";
+        var name = Categories.GetValueOrDefault(key) ?? throw new InventoryValidationException("Categoría desconocida; seleccione una categoría del catálogo.");
         var category = db.Categories.Local.FirstOrDefault(x => x.Name == name) ??
             await db.Categories.SingleOrDefaultAsync(x => x.Name == name, ct);
-        if (category is not null) return category;
-        category = new EquipmentCategory { Id = Guid.NewGuid(), Name = name, TechnicalProfile = key is "desktop" or "laptop" ? "Computer" : "General" };
+        if (category is not null) return await CategoryService.LockCategory(db,category.Id,ct);
+        category = new EquipmentCategory { Id = Guid.NewGuid(), Name = name, Code=key.ToUpperInvariant(), TechnicalProfile = key is "desktop" or "laptop" ? "Computer" : "General" };
         db.Categories.Add(category);
         return category;
     }
@@ -37,7 +42,7 @@ public sealed partial class InventoryService
         // are emitted until strict validation succeeds at finalization.
         var json = JsonSerializer.Serialize(input);
         if (json.Length > 65536 || input.Code.Length > 80 || input.Name.Length > 200 || input.Category.Length > 40 ||
-            input.RamModules.Count > 32 || input.StorageUnits.Count > 32)
+            input.RamModules.Count > 32 || input.StorageUnits.Count > 32 || input.Characteristics.Count>100 || input.Characteristics.Any(v=>v.Options.Count>100))
             throw new InventoryValidationException("El borrador supera el tamaño permitido. Revise los campos y componentes.");
         await using var db = await contexts.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -63,7 +68,12 @@ public sealed partial class InventoryService
             }
             equipment.Code = Clean(input.Code) ?? $"~BORRADOR-{draftId:N}";
             equipment.Name = Clean(input.Name) ?? "Borrador sin nombre";
-            equipment.Category = await RegistrationCategoryAsync(db, input.Category, ct);
+            var previousCategory=equipment.CategoryId;
+            equipment.Category = await RegistrationCategoryAsync(db, input.Category, ct,input.CategoryId);
+            if(!equipment.Category.IsActive && (previousCategory!=equipment.Category.Id||equipment.RegistrationRevision==0))
+                throw new InventoryValidationException("La categoría está desactivada para altas nuevas.");
+            // Persist the submitted draft verbatim, including its schema revision. This preserves
+            // lost-response retries made by old clients that do not send a CategoryId.
             equipment.DraftPayload = json;
             equipment.RegistrationRevision++;
             equipment.RegistrationUpdatedAtUtc = DateTimeOffset.UtcNow;
@@ -91,6 +101,7 @@ public sealed partial class InventoryService
         try
         {
             var input = equipment.DraftPayload is null ? (await GetAsync(id, ct))!.Input : ReadDraft(equipment);
+            await ValidateCategoryReadinessAsync(db,equipment,input,ct);
             ValidateDraftForFinalization(input);
             valid = true;
         }
@@ -114,6 +125,7 @@ public sealed partial class InventoryService
         // An older deployed binary can save after the schema upgrade without a JSON payload.
         // Rehydrate its existing facts instead of inventing a category or dropping technical data.
         var input = equipment.DraftPayload is null ? (await GetAsync(id, ct))!.Input : ReadDraft(equipment);
+        await ValidateCategoryReadinessAsync(db,equipment,input,ct);
         ValidateDraftForFinalization(input);
         input.UpdateTechnicalData = true;
         input.ExpectedTechnicalRevision ??= 0;
@@ -128,6 +140,16 @@ public sealed partial class InventoryService
         Validate(input);
         if ((Clean(input.PhysicalCondition) is not null || Clean(input.OperationalCondition) is not null) && Clean(input.Inspector) is null)
             throw new InventoryValidationException("Indique la persona que inspeccionó las condiciones antes de finalizar.");
+    }
+
+    private static async Task ValidateCategoryReadinessAsync(InventoryDbContext db,Equipment equipment,EquipmentInput input,CancellationToken ct)
+    {
+        var category=await db.Categories.AsNoTracking().SingleAsync(x=>x.Id==equipment.CategoryId,ct);
+        if(!category.IsActive)throw new InventoryValidationException("La categoría está desactivada; seleccione otra antes de finalizar.");
+        input.CategoryId=category.Id;input.TechnicalProfile=category.TechnicalProfile;
+        var fields=await CategoryService.Fields(db,category.Id,ct);
+        if(fields.Count>0&&input.ExpectedCategoryRevision!=category.Revision)throw new InventoryValidationException("Las características de la categoría cambiaron; revise y guarde el borrador.");
+        foreach(var field in fields.Where(f=>f.IsActive))CategoryService.Parse(field,input.Characteristics.SingleOrDefault(v=>v.Key==field.Key)??new(){Key=field.Key},field.IsRequired);
     }
 
     internal static Task<PhotoEvidence?> ConfirmedPrincipalAsync(InventoryDbContext db, Guid id, CancellationToken ct) =>

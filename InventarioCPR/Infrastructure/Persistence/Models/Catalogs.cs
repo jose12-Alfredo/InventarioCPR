@@ -6,6 +6,11 @@ public sealed class EquipmentCategory
     public string Name { get; set; } = null!;
     // Metadata for future forms; existing computer technical editing remains unchanged.
     public string TechnicalProfile { get; set; } = "General";
+    public string Code { get; set; } = "";
+    public string? Description { get; set; }
+    public string Icon { get; set; } = "inventory";
+    public bool IsActive { get; set; } = true;
+    public int Revision { get; set; }
 }
 
 public sealed class EquipmentBrand

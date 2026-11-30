@@ -74,7 +74,7 @@ public sealed class AssignmentTests
         var script=migrator.GenerateScript("20261112200209_EquipmentDraftFinalization","20261116181150_CompaniesAndEquipmentCustodies",MigrationsSqlGenerationOptions.Idempotent);
         Assert.DoesNotContain("INSERT INTO companies",script);Assert.DoesNotContain("access_users",script);Assert.DoesNotContain("security.",script);
         await db.Database.ExecuteSqlRawAsync(script);await db.Database.ExecuteSqlRawAsync(script);
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync());Assert.Equal(3,await db.Equipment.CountAsync());Assert.Equal(2,await db.StaffMembers.CountAsync());
+        Assert.Contains("20261116181150_CompaniesAndEquipmentCustodies",await db.Database.GetAppliedMigrationsAsync());Assert.DoesNotContain("20261116181150_CompaniesAndEquipmentCustodies",await db.Database.GetPendingMigrationsAsync());Assert.Equal(3,await db.Equipment.CountAsync());Assert.Equal(2,await db.StaffMembers.CountAsync());
         Assert.Empty(await db.Companies.ToListAsync());Assert.Empty(await db.Custodies.ToListAsync());Assert.Empty(await db.Operations.ToListAsync());
         Assert.All(await db.Equipment.ToListAsync(),equipment=>Assert.True(equipment.NeedsCustodyReconciliation));
     }

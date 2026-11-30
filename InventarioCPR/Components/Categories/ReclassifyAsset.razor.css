@@ -1,0 +1,4 @@
+.reclassify-asset { margin-top:1.5rem; border-top:1px solid var(--cpr-border); padding-top:1rem; }
+.reclassify-asset summary { cursor:pointer; min-height:2.75rem; padding:.75rem 0; color:var(--cpr-violet-dark); }
+.reclassify-asset select,.reclassify-asset textarea { width:100%; min-height:2.75rem; margin:.5rem 0 1rem; padding:.65rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-surface); color:var(--cpr-text); font:inherit; }
+.reclassify-asset [role=alert] { color:var(--cpr-danger); }

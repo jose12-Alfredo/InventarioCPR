@@ -7,6 +7,7 @@ using System.Globalization;
 using InventarioCPR.Application.Photos;
 using InventarioCPR.Application.Security;
 using InventarioCPR.Application.Assignments;
+using InventarioCPR.Application.Categories;
 
 namespace InventarioCPR.Application.Inventory;
 
@@ -66,7 +67,8 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 (x.Brand != null && x.Brand.Name.ToLower().Contains(term)) ||
                 (x.CommercialModel != null && x.CommercialModel.Name.ToLower().Contains(term)));
         }
-        if (!string.IsNullOrWhiteSpace(category) && Categories.TryGetValue(category, out var categoryName))
+        if(Guid.TryParse(category,out var categoryId))equipment=equipment.Where(x=>x.CategoryId==categoryId);
+        else if (!string.IsNullOrWhiteSpace(category) && Categories.TryGetValue(category, out var categoryName))
             equipment = equipment.Where(x => x.Category.Name == categoryName);
         if (scope.OwnerCompanyId is { } owner) equipment = equipment.Where(x => x.OwnerCompanyId == owner);
         if (scope.WithoutOwnerCompany) equipment = equipment.Where(x => x.OwnerCompanyId == null);
@@ -147,7 +149,10 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (equipment is null) return null;
         if (equipment.RegistrationState == EquipmentRegistrationState.Draft && equipment.DraftPayload is not null)
-            return new EquipmentDetails(id, ReadDraft(equipment), [], null, true, equipment.RegistrationRevision, true);
+        {
+            var draft=ReadDraft(equipment);draft.CategoryId=equipment.CategoryId;draft.TechnicalProfile=equipment.Category.TechnicalProfile;
+            return new EquipmentDetails(id,draft,[],null,true,equipment.RegistrationRevision,true);
+        }
         var latest = equipment.TechnicalConfigurations.SingleOrDefault(x => x.EffectiveToUtc is null);
         var inspection = equipment.Inspections.OrderByDescending(x => x.InspectedAtUtc).ThenByDescending(x => x.Id).FirstOrDefault();
         var location = await db.LocationObservations.AsNoTracking().Include(x => x.Location).ThenInclude(x => x.Site)
@@ -166,7 +171,8 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var input = new EquipmentInput
         {
             Code = equipment.Code, Name = equipment.Name,
-            Category = Categories.FirstOrDefault(x => x.Value == equipment.Category.Name).Key ?? "other",
+            Category = Categories.FirstOrDefault(x => x.Value == equipment.Category.Name).Key ?? equipment.CategoryId.ToString(),
+            CategoryId=equipment.CategoryId,TechnicalProfile=equipment.Category.TechnicalProfile,ExpectedCategoryRevision=equipment.Category.Revision,
             Brand = equipment.Brand?.Name, Model = equipment.CommercialModel?.Name,
             Serial = equipment.SerialNumber,
             SerialStatus = equipment.SerialAvailability switch
@@ -197,6 +203,9 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 .Select(x => x.FieldKey).ToList(),
             Verifier = verification?.Verifier.Name
         };
+        var attributes=await CategoryService.Current(db,id,cancellationToken);
+        input.ExpectedCharacteristicRevision=attributes?.Revision??0;
+        if(attributes?.CategoryId==equipment.CategoryId)input.Characteristics=attributes.Values.Select(CategoryService.Input).ToList();
         var history = equipment.TechnicalConfigurations.OrderByDescending(x => x.Revision)
             .Select(x => $"Revisión {x.Revision} · {x.EffectiveFromUtc:yyyy-MM-dd HH:mm} UTC · RAM: " +
                 (x.TotalRamGb is null ? "no registrada" :
@@ -257,11 +266,18 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                     throw new InventoryValidationException("Utilice Finalizar registro para este borrador.");
                 if (finalize && equipment.RegistrationRevision != draftRevision)
                     throw new InventoryValidationException("El borrador cambió en otra sesión. Vuelva a abrirlo antes de finalizar.");
-                if (equipment.Category.Name != Categories[input.Category])
+                var selected=await RegistrationCategoryAsync(db,input.Category,cancellationToken,input.CategoryId);
+                input.TechnicalProfile=selected.TechnicalProfile;
+                Validate(input);
+                if(selected.TechnicalProfile!="Computer" && (input.TotalRamGb is not null||input.RamModules.Count>0||input.StorageUnits.Count>0||
+                    Clean(input.ProcessorName)is not null||Clean(input.ProcessorModel)is not null||Clean(input.ProcessorManufacturer)is not null||Clean(input.OperatingSystem)is not null))
+                    throw new InventoryValidationException("La ficha informática no corresponde al perfil de esta categoría.");
+                if (equipment.CategoryId != selected.Id)
                 {
                     if (!finalize) throw new InventoryValidationException("No cambie la categoría de un expediente existente.");
-                    equipment.Category = await RegistrationCategoryAsync(db, input.Category, cancellationToken);
+                    equipment.Category = selected;
                 }
+                if(finalize&&!selected.IsActive)throw new InventoryValidationException("La categoría está desactivada.");
                 if (equipment.RequiresRegistrationPhoto)
                     await ConfirmRegistrationPhotoAsync(db, equipment.Id, cancellationToken);
             }
@@ -418,6 +434,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 equipment.RegistrationRevision++;
                 equipment.RegistrationUpdatedAtUtc = now;
             }
+            await CategoryService.SaveValues(db,equipment,input,finalize,access,cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return equipment.Id;
@@ -507,7 +524,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
             if (value?.Trim().Length > max)
                 throw new InventoryValidationException($"{label}: máximo {max} caracteres.");
         }
-        if (string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Name) || !Categories.ContainsKey(x.Category))
+        if (string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Name) || (x.CategoryId is null&&!Categories.ContainsKey(x.Category)&&!Guid.TryParse(x.Category,out _)))
             throw new InventoryValidationException("Código, categoría y nombre descriptivo son obligatorios.");
         Length(x.Code, 80, "Código"); Length(x.Name, 200, "Nombre");
         Length(x.Brand, 120, "Marca"); Length(x.Model, 160, "Modelo"); Length(x.Serial, 160, "Serie");
@@ -555,7 +572,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         {
             Length(disk.Technology, 80, "Tipo de disco"); Length(disk.Interface, 80, "Interfaz");
         }
-        if (x.Category is not ("desktop" or "laptop") &&
+        if (x.CategoryId is null && !Guid.TryParse(x.Category,out _) && x.Category is not ("desktop" or "laptop") &&
             (x.TotalRamGb is not null || x.RamModules.Count > 0 || x.StorageUnits.Count > 0 ||
              Clean(x.ProcessorManufacturer) is not null || Clean(x.ProcessorModel) is not null ||
              Clean(x.ProcessorName) is not null || Clean(x.OperatingSystem) is not null))

@@ -12,7 +12,7 @@ El usuario principal es el personal de Inventario/TI del consorcio publicitario.
 
 ## Product Purpose
 
-InventarioCPR controla los activos tecnologicos, sus responsables, condiciones, mantenimientos, costos y evidencias durante toda su vida util. El exito consiste en mantener un expediente digital permanente y una trazabilidad historica confiable de cada equipo.
+InventarioCPR controla activos fisicos empresariales, sus responsables, condiciones y evidencias durante toda su vida util. Categorias y caracteristicas configurables permiten registrar bienes generales; el perfil informatico conserva su ficha especializada. El exito consiste en mantener un expediente digital permanente y una trazabilidad historica confiable de cada activo.
 
 ## Positioning
 
@@ -27,7 +27,7 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 - Blazor Web App con C#, ASP.NET Core e interactividad Interactive Server.
 - Arquitectura monolitica modular con PostgreSQL/Entity Framework Core; Identity separado de los trabajadores y fotografias privadas en Cloudinary.
 - Validaciones criticas en servidor, transacciones y conservacion del historial. Disponibilidad exclusivamente Libre/Ocupado derivada de custodia principal; empresas propietaria/usuaria y areas son independientes.
-- Inicio e Inventario existentes; Asignaciones y catalogos empresariales implementados y validados con migracion autorizada solo en Neon test-migracion-inicial. El modulo sigue pendiente de publicacion autorizada. Mantenimientos y formularios de otros tipos de activos siguen siendo fases futuras.
+- Inicio, Inventario y Asignaciones existentes; empresas/custodias publicadas anteriormente. Categorias dinamicas y formularios generales implementados y validados en Neon/Cloudinary reales, con migracion aplicada solo a test-migracion-inicial y UI probada desde HTTPS local. Codigo nuevo sin publicar. Computer completo conservado. Mantenimientos y lotes/stock siguen siendo futuros.
 - No deben presentarse acciones simuladas como si guardaran informacion.
 - Las reglas confirmadas, propuestas y pendientes conservan la clasificacion de `BUSINESS_RULES.md`.
 
@@ -43,6 +43,7 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 - Reglas y alcance: `BUSINESS_RULES.md`.
 - Estado y decisiones del proyecto: `.opencode/MEMORY.md`.
 - Las pruebas usan fixtures etiquetados: PostgreSQL local desechable y validacion remota autorizada exclusivamente en test-migracion-inicial. No inventar indicadores ni extrapolar esos fixtures a catalogos empresariales reales. Resultados y limites: `ASSIGNMENTS.md` y `ASSIGNMENTS_NEON_VALIDATION.md`.
+- Categorias dinamicas conserva evidencia local simulada y una fase real posterior autorizada, separadas. Uso en `DYNAMIC_CATEGORIES.md`; migracion/fixtures/fotos/resultados reales en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. No se publico codigo de esta fase ni se cargaron catalogos empresariales definitivos.
 
 ## Product Principles
 

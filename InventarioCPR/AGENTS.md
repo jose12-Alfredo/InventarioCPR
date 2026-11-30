@@ -1,5 +1,27 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Autorización posterior: publicar categorías dinámicas
+
+- Tras aprobar la validación real, el usuario pidió **«subilo»**. Se autoriza commit/push de los cambios revisados a main y comprobar el auto-deploy existente de Render. Esta instrucción supera únicamente las prohibiciones históricas de publicación que siguen debajo. No autoriza nuevas migraciones, cambios de variables/credenciales/production ni eliminar fixtures.
+
+## Estado vigente: categorías dinámicas validadas con Neon real (2026-11-27)
+
+- Usuario autorizó exclusivamente **20261127183955_DynamicAssetCategories** en test-migracion-inicial, br-flat-smoke-b4kdmosq. Se confirmó endpoint ep-raspy-dream-b476uukh/VerifyFull, respaldo de36tablas/574filas recuperado localmente, aplicación transaccional y postflight: cero pendientes/12triggers nuevos. No repetir la migración ni extender permiso a otra rama.
+- Auditoría final conserva las filas previas de40tablas,55activos/21fotos originales, Identity/llavero/historial intactos. Estado actual61activos/27fotos: seis activos/seis fotos nuevos ficticios, cuatro categorías creadas completamente desde UI. Manifiesto exacto y límites en **DYNAMIC_CATEGORIES_NEON_VALIDATION.md**; prefijo VALIDA_CAT_32DA957C, más dos regresiones PRUEBA_/REG_SIMPLE_META_ identificadas por ID.
+- Suite Release **99 aprobadas/0 fallidas/0 omitidas** con opt-ins autorizados. UI real desde HTTPS local, Neon/Cloudinary reales: **162 checks responsive**, Axe0/overflow0/pageErrors0,35comprobaciones funcionales, reclasificación preservando ID exacto de custodia/código/foto/empresa/ubicación, transferir/devolver y borradores anteriores sin guardar. DP descifrado en dos procesos, sin claves nuevas.
+- Dos correcciones accesibles necesarias en TechnicalFormPreview: nombre de acción de foto coincide también durante carga y tarjetas móviles usan contenido nativo+prefijo sr-only, sin aria-label abreviado. Impeccable detector[], reviewer ship y fixes resueltos; DESIGN solo prosa. Helper opt-in de fotos revisa schema revision y admite carpeta de validación explícita; no omite requisitos.
+- **Siguen prohibidos commit/push/despliegue, cambios de production/credenciales y eliminación de fixtures.** No se pidieron contraseñas ni modificó DP. La UI nueva se validó en localhost7461, no se publicó en Render. La autorización anterior de publicación no cubre este trabajo. Cualquier limpieza/reclasificación de activos anteriores requiere su propia autorización.
+
+## Histórico: Build local de categorías dinámicas (2026-11-27)
+
+- Usuario aprobó catálogo configurable, ocho tipos de características, límites y vista previa. La prohibición inicial de Neon se levantó únicamente para la validación descrita arriba; siguen prohibidos production, commit/push/despliegue y cambios DP.
+- Administrador **y Sistemas** administran categorías/características; Consulta lee. Reutilizar actor Identity, revisiones y auditoría. El formulario común solo registra valores, nunca definiciones administrativas.
+- Modelo relacional versionado: EquipmentCategory/CategoryAttributeDefinition y cuatro tablas generales, separadas de TechnicalConfiguration. UI/nuevas categorías por ID; diccionario de ocho claves solo para borradores anteriores. Nunca convertir claves desconocidas en Otros silenciosamente.
+- Obligatorios nuevos sin bloqueo retroactivo de definitivos. Desactivar conserva valores; tipo/unidad estables, sin conversiones. Validar mínimo/máximo y longitud en servidor. Código/ID del activo se conservan y no se generan por categoría.
+- Computer conserva ficha completa; General no muestra informática. No duplicar marca/modelo/serie ni técnica. Reclasificación separada con preview, motivo/historia/requisitos destino: mismo perfil y sin atributos técnicos antiguos sin mapeo. No cambia empresas, custodias o fotos.
+- Migración **20261127183955_DynamicAssetCategories** aplicada posteriormente solo a la rama autorizada; SQL DynamicAssetCategories.review.sql conservado. No ejecutar en otro destino sin autorización. Uso en DYNAMIC_CATEGORIES.md, esquema DYNAMIC_CATEGORY_SCHEMA.md y evidencia real DYNAMIC_CATEGORIES_NEON_VALIDATION.md.
+- Suite local Release: **89 aprobadas / 0 fallidas / 10 omitidas de 99**, diez casos nuevos. Navegador **60 checks (54+6)**, Axe0/overflow0/errores0, UI ocho tipos/preview/borrador/foto/finalización/recuperación, permisos y reclasificación end-to-end. Impeccable detector[], revisión independiente ship y delta aprobado; capturas ignoradas .impeccable/review/categories-*. No equivalen a servicios externos/cámara física.
+
 ## Preparación final de publicación — 2026-11-17
 
 - Autorización posterior vigente: el usuario pidió «desplegar» y confirmó expresamente **Sí, commit y push** y **Sí, todo confirmado** para destino test-migracion-inicial, C+A/B y resolución de la credencial expuesta. Se permite publicar los archivos revisados y comprobar Render. Las prohibiciones de publicación siguientes describen la fase de preparación anterior; siguen prohibidos borrar fixtures, cambiar production o modificar secretos sin autorización específica. La configuración efectiva fue confirmada por el titular, no inspeccionada por el agente.
@@ -19,7 +41,7 @@
 - Asignar/transferir/devolver requiere actor Identity autorizado, transacción, revisión/custodia esperada y recibo idempotente. Una transferencia cierra/abre atómicamente; no borrar auditoría ni modificar periodos cerrados.
 - Conservar registro rápido/completo, fotografía obligatoria y expediente en ventana amplia; no introducir panel lateral permanente. Asignaciones se gestiona en flujo separado `/asignaciones`.
 - Migración `20261116181150_CompaniesAndEquipmentCustodies` aplicada y validada con autorización el 2026-11-17 **solo en `test-migracion-inicial`** (`br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`). No repetirla ni ejecutarla en otra rama sin autorización. No hay autorización de commit/push/despliegue ni conciliación de activos anteriores. Procedimiento/evidencia en `ASSIGNMENTS.md` y `ASSIGNMENTS_NEON_VALIDATION.md`.
-- Futuras categorías se apoyan en Equipment general y perfil técnico separado. No renombrar tablas ni rehacer informática funcional como efecto secundario. No afirmar implementados formularios de muebles/electrodomésticos.
+- Categorías generales/perfiles se implementan localmente: se pueden registrar muebles/electrodomésticos configurando el catálogo, no mediante formularios especializados programados por tipo. No renombrar tablas ni rehacer informática. No hay módulo de lotes/almacén.
 
 ## UI, UX y responsive
 

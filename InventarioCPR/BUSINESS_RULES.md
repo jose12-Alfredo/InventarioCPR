@@ -1,5 +1,31 @@
 # Reglas de negocio - InventarioCPR
 
+## Decisión vigente — categorías dinámicas (2026-11-27)
+
+**Validación real posterior aprobada:** usuario autorizó/aplicó exclusivamente DynamicAssetCategories en test-migracion-inicial tras identidad/SQL/respaldo recuperable. Cuatro categorías ficticias creadas desde UI, valores/fotos/custodias/historia comprobados;99tests Release y162checks responsive aprobados. Datos anteriores conservados; no categorías empresariales definitivas, cambios DP/production ni commit/push/despliegue. Evidencia `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. Esta autorización puntual supera únicamente la restricción inicial de acceso/migración a esa rama de la fase local siguiente.
+
+Plan y Build aprobados: Administrador y Sistemas administran; requisitos nuevos sin bloqueo retroactivo; reclasificación separada compatible. Sustituye limitaciones anteriores de lista cerrada/aplazamiento de registro general, sin cambiar custodia/fotografías/historia. No autoriza Neon, production, commit/push/despliegue ni cambios DP. Implementación `DYNAMIC_CATEGORIES.md`, esquema `DYNAMIC_CATEGORY_SCHEMA.md`.
+
+### RN-123 — Categorías y perfiles configurables (confirmada e implementada localmente)
+
+Código administrativo único estable, nombre/descripción editables, actividad e icono seguro. Perfil General sin informática y Computer con ficha completa. Crear categorías/atributos no requiere tablas ni migraciones por bien después de activar el esquema. Categorías no se borran; perfil de categoría usada no cambia silenciosamente.
+
+### RN-124 — Características tipadas y validación (confirmada e implementada localmente)
+
+Texto corto/largo, entero, decimal, fecha, Sí/No, lista/multiselección; ayuda/unidad/requisitos/orden/actividad. Mínimo/máximo y longitud máxima opcionales, validados en servidor. No convertir definitivos a texto universal ni aceptar definiciones administrativas desde el registro común. No duplicar campos generales/informáticos.
+
+### RN-125 — Evolución sin pérdida ni bloqueo retroactivo (confirmada e implementada localmente)
+
+Claves estables, definiciones/opciones versionadas y snapshots inmutables. Desactivar conserva historia; valores no modificados conservan definición/opción anterior. Un nuevo obligatorio no invalida ni bloquea otras ediciones de definitivos anteriores. Tipo/unidad diferentes requieren otra característica. No rellenar, truncar o convertir datos pasados automáticamente; nuevas altas/reclasificaciones cumplen requisitos vigentes.
+
+### RN-126 — Reclasificación y código del activo (confirmada e implementada localmente)
+
+Acción separada con vista previa, revisión, requisitos destino, motivo y auditoría. Mantener código/ID, fotos, empresas/áreas, custodias e historia de origen. No inferir correspondencia por etiqueta. Cambios de perfil y atributos técnicos históricos sin mapeo se bloquean, no son conversiones universales implementadas. No generar código patrimonial por categoría.
+
+### RN-127 — Individuales y cantidades (confirmada para esta fase)
+
+Un registro por activo que requiera foto, custodio o movimiento propio. No introducir cantidad agregada que simule asignación individual. Lotes, stock, divisiones y reservas documentados como futuro, no implementados.
+
 ## Decisión vigente — empresas y asignaciones (2026-11-16)
 
 El usuario aprobó implementar esta fase y posteriormente validarla con Neon real. RN-118 a RN-122 y el modelo de disponibilidad de dos estados de esta revisión sustituyen propuestas anteriores incompatibles. Implementación en `ASSIGNMENTS.md`; migración aplicada el 17 de noviembre exclusivamente a `test-migracion-inicial`, con evidencia en `ASSIGNMENTS_NEON_VALIDATION.md`. La confirmación de las denominaciones CPRSA/DMA/MAA y la conciliación física real siguen pendientes: los catálogos de validación son ficticios, no precargas empresariales.

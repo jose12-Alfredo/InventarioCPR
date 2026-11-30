@@ -1,4 +1,5 @@
 using InventarioCPR.Application.Assignments;
+using InventarioCPR.Application.Categories;
 
 namespace InventarioCPR.Application.Inventory;
 
@@ -7,6 +8,12 @@ public sealed class EquipmentInput
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Category { get; set; } = "";
+    public Guid? CategoryId { get; set; }
+    public int? ExpectedCategoryRevision { get; set; }
+    public string TechnicalProfile { get; set; } = "General";
+    public bool UpdateCharacteristics { get; set; }
+    public int? ExpectedCharacteristicRevision { get; set; }
+    public List<CharacteristicInput> Characteristics { get; set; } = [];
     public string? Brand { get; set; }
     public string? Model { get; set; }
     public string? Serial { get; set; }

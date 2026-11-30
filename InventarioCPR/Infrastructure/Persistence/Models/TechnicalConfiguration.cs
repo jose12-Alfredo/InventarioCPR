@@ -1,7 +1,7 @@
 namespace InventarioCPR.Infrastructure.Persistence.Models;
 
 public enum DataAvailability { NotRecorded, Recorded, NotApplicable, PendingVerification }
-public enum TechnicalValueKind { Text, Number, Boolean }
+public enum TechnicalValueKind { Text, Number, Boolean, LongText, Integer, Date, Select, MultiSelect }
 
 // Each revision is a complete snapshot. Do not update previous revisions when components change.
 public sealed class TechnicalConfiguration
@@ -63,6 +63,14 @@ public sealed class CategoryAttributeDefinition
     public string Label { get; set; } = null!;
     public TechnicalValueKind ValueKind { get; set; }
     public string? Unit { get; set; }
+    public string? Help { get; set; }
+    public bool IsRequired { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int SortOrder { get; set; }
+    public decimal? Minimum { get; set; }
+    public decimal? Maximum { get; set; }
+    public int? MaxLength { get; set; }
+    public ICollection<CategoryAttributeOption> Options { get; set; } = new List<CategoryAttributeOption>();
 }
 
 public sealed class TechnicalAttributeValue

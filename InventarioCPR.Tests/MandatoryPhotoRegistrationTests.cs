@@ -33,7 +33,8 @@ public sealed class MandatoryPhotoRegistrationTests
         var id = Guid.NewGuid(); var category = Guid.NewGuid(); var inspector = Guid.NewGuid();
         using (var seed = f.Db())
         {
-            seed.Categories.Add(new EquipmentCategory { Id = category, Name = "Laptop" });
+            // Existing Laptop categories were backfilled as Computer by CompaniesAndEquipmentCustodies.
+            seed.Categories.Add(new EquipmentCategory { Id = category, Name = "Laptop", TechnicalProfile = "Computer" });
             seed.StaffMembers.Add(new StaffMember { Id = inspector, Name = "Inspector ficticio anterior" });
             await seed.SaveChangesAsync();
             // Same INSERT shape as the previously deployed application: new columns use DB defaults.

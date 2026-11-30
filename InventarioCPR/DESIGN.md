@@ -222,7 +222,9 @@ El shell usa sidebar fija en escritorio, topbar persistente y un lienzo central 
 
 Los cortes son guiados por el contenido. En inventario, el listado mantiene todo su espacio y el expediente se abre en una ventana modal amplia y centrada en escritorio y tablet, con foto e identidad lado a lado. En celular, el detalle ocupa la pantalla completa, con cabecera y acciones persistentes y un cuerpo desplazable. El listado cambia de tabla a tarjetas segun el ancho disponible de su contenedor; no reserva una columna para el detalle. A 48rem, la sidebar se reemplaza por un menu movil nativo con `details`. En los telefonos mas estrechos, filtros, formularios y acciones ocupan una sola columna cuando dos columnas ya no conservan etiquetas completas.
 
-La tabla de Inventario conserva nueve columnas: Foto, Codigo, Equipo, Categoria, Area, Responsable, Condicion, Disponibilidad y Acciones. Cambia a tarjetas cuando el contenedor del listado mide como maximo 61.99rem; las tarjetas usan dos columnas entre 42rem y 61.99rem y una por debajo de 42rem. Es una regla de ancho de contenedor, no una reserva de espacio para un panel lateral.
+La tabla de Inventario conserva nueve columnas: Foto, Codigo, Activo, Categoria, Area, Responsable, Condicion, Disponibilidad y Acciones. Cambia a tarjetas cuando el contenedor del listado mide como maximo 61.99rem; las tarjetas usan dos columnas entre 42rem y 61.99rem y una por debajo de 42rem. Es una regla de ancho de contenedor, no una reserva de espacio para un panel lateral.
+
+En Categorias, catalogo y editor comparten una superficie blanca en dos columnas; se apilan a 64rem o menos. El catalogo usa dos columnas de tarjetas en ese tramo y una a 40rem o menos, donde tambien se apilan los campos del editor y las opciones de seleccion. Los campos compartidos de caracteristicas pasan de dos columnas a una a 48rem o menos. Las acciones y los selectores de seccion permiten ajuste de linea, con seleccion violeta y foco visible.
 
 ### Regla responsive e Impeccable
 
@@ -253,7 +255,7 @@ Los controles usan esquinas compactas de 0.5rem, los paneles 0.75rem y los bloqu
 ## Components
 
 ### Indicadores y filtros de inventario
-- Exactamente tres indicadores compactos e interactivos: Total de equipos, Equipos libres y Equipos ocupados. Mantienen tres columnas en celular con etiqueta y cifra apiladas dentro del control; numeros tabulares y seleccion violeta explicita.
+- Exactamente tres indicadores compactos e interactivos: Total de activos, Activos libres y Activos ocupados. Mantienen tres columnas en celular con etiqueta y cifra apiladas dentro del control; numeros tabulares y seleccion violeta explicita. La accion de alta completa se llama Nuevo activo y la columna general, Activo.
 - Valores de PostgreSQL sobre definitivos, segun empresa/filtros y antes de paginar. Libres + Ocupados = Total; la disponibilidad se aplica a las filas despues del desglose. Conciliacion pendiente se comunica aparte, no como cuarto indicador o tercer estado.
 - Empresa propietaria en filtros principales; empresa usuaria, area del activo, responsable y disponibilidad en filtros desplegables. Empresa y area no sustituyen la custodia.
 
@@ -261,11 +263,24 @@ Los controles usan esquinas compactas de 0.5rem, los paneles 0.75rem y los bloqu
 - Ruta `/asignaciones`, con acceso al equipo desde `/asignaciones?equipo={id}` dentro del expediente amplio existente.
 - Operaciones e historial y Empresas, personal y areas son vistas separadas con seleccion visible. Los catalogos usan lista/editor en dos columnas y se apilan bajo 48rem, sin agregar un lateral permanente al listado de inventario.
 
+### Catalogo de categorias
+- Ruta `/categorias`, con busqueda, Nueva categoria y lista con codigo, estado, perfil y conteos de definitivos y borradores. La escritura del catalogo corresponde a Administrador y Sistemas; los controles de escritura quedan deshabilitados sin permiso.
+- Datos, Características y Vista previa organizan el editor con seleccion explicita; las dos ultimas se habilitan tras guardar la categoria. Datos conserva codigo estable, nombre visible, descripcion opcional, icono, perfil especializado y activacion para nuevas altas.
+- Caracteristicas muestra identificador, tipo, obligatoriedad y estado; permite editar una por vez y reordenar con Subir/Bajar. Orden y validaciones opcionales se despliega con `details`: minimo/maximo solo para numeros y longitud maxima solo para texto. Las listas muestran su editor de opciones segun el tipo. Los nuevos requisitos no bloquean retroactivamente los definitivos anteriores.
+- Vista previa muestra las caracteristicas guardadas con el mismo componente de campos usado en registro y reclasificacion; no registra activos. Para el perfil informatico, un aviso describe el formulario especializado adicional, sin reproducirlo en esta vista.
+
+### Caracteristicas y registro de activos
+- El renderer compartido ofrece ocho tipos con controles nativos: Texto corto, Texto largo, Número entero, Número decimal, Fecha, Sí / No, Lista desplegable y Selección múltiple. Cada campo muestra etiqueta, unidad cuando existe, obligatoriedad y ayuda con los limites configurados; las opciones historicas seleccionadas se identifican y quedan deshabilitadas.
+- El registro conserva las modalidades rapida y completa; la completa se organiza en Identificación, Características y Control y fotografías, con progreso por pasos en celular. Marca, modelo y serie siguen siendo datos generales, sin duplicarlos como caracteristicas.
+- General muestra las caracteristicas configuradas sin procesador, RAM, discos ni sistema operativo. Informatica conserva esos campos especializados, modulos y detalles avanzados junto a las caracteristicas de categoria. El expediente mantiene su ventana amplia y el historial de caracteristicas, sin panel lateral permanente.
+- La reclasificacion se abre explicitamente desde Cambiar categoría con revisión de compatibilidad dentro del expediente. Muestra destino y resultado de compatibilidad antes de ofrecer los campos de destino, el motivo y Confirmar cambio de categoría; conserva codigo e historia y no copia valores por coincidencia de nombres.
+
 ### Buttons
 - **Shape:** rectangulo compacto con esquinas suaves y altura minima de 2.875rem.
 - **Primary:** violeta CPR, texto blanco y sombra corta; se oscurece al pasar el puntero.
 - **Focus:** contorno violeta visible fuera del control.
 - **Disabled:** fondo gris, texto atenuado y cursor de no disponible; nunca aparenta ejecutar una accion.
+- **Nombre accesible de la foto:** incluye el texto visible en cada estado. Durante la carga conserva «Cargando fotografía…» junto a la accion «Ver imagen completa» y el nombre del activo; al cargar conserva la accion y el activo.
 
 ### Chips
 - **Style:** capsula blanca o tonal con borde de un pixel, punto de estado y etiqueta breve.
@@ -276,6 +291,7 @@ Los controles usan esquinas compactas de 0.5rem, los paneles 0.75rem y los bloqu
 - **Background:** papel blanco sobre lienzo frio.
 - **Shadow Strategy:** ambiental y subordinada al borde.
 - **Internal Padding:** de 1.25rem a 2rem segun densidad.
+- **Tarjetas de inventario en celular:** el boton obtiene su nombre accesible del contenido visible y antepone «Ver expediente de» solo para lectores de pantalla; no sustituye ese contenido con un `aria-label`.
 
 ### Inputs / Fields
 - **Style:** borde tecnico, fondo gris muy claro y etiqueta encima.

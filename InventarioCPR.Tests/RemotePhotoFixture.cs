@@ -23,7 +23,8 @@ internal static class RemotePhotoFixture
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Inventory:PhotosEnabled"] = "true", ["Security:EnableIdentity"] = "true",
-            ["Cloudinary:TestAssetFolder"] = "inventariocpr-pruebas/asignaciones-20261117"
+            ["Cloudinary:TestAssetFolder"] = Environment.GetEnvironmentVariable("INVENTARIOCPR_VALIDATION_PHOTO_FOLDER")
+                ?? "inventariocpr-pruebas/asignaciones-20261117"
         }).Build();
 
     internal static InventoryService CreateService(IDbContextFactory<InventoryDbContext> factory, IConfiguration original, IInventoryAccess access)
@@ -77,6 +78,20 @@ internal static class RemotePhotoFixture
         }
         var storage = new CloudinaryPhotoStorage(config, provider.GetRequiredService<IHttpClientFactory>());
         var photos = new EquipmentPhotoService(factory, photoAccess, storage, config, new PhotoWorkGate());
+        var inventory = new InventoryService(factory, config, access, storage);
+        var opened = (await inventory.GetAsync(id))!;
+        if (opened.IsDraft && opened.Input.CategoryId is { } categoryId)
+        {
+            await using var schema = await factory.CreateDbContextAsync();
+            var revision = await schema.Categories.Where(c => c.Id == categoryId).Select(c => c.Revision).SingleAsync();
+            // Old opt-in fixtures submit the legacy category key. Explicitly review the current
+            // category schema before finalizing; never bypass dynamic required-field validation.
+            if (opened.Input.ExpectedCategoryRevision != revision)
+            {
+                opened.Input.ExpectedCategoryRevision = revision;
+                await inventory.SaveDraftAsync(opened.Input, id, opened.RegistrationRevision);
+            }
+        }
         var upload = (await photos.ReserveAsync(principal, id, new(Guid.NewGuid(), [new("FIXTURE_ASIGNACIONES.png", "General", "Imagen ficticia de validación autorizada.", "Archivo")]), default)).Single();
         using var bitmap = new SKBitmap(400, 240);
         using (var canvas = new SKCanvas(bitmap)) canvas.Clear(SKColors.SlateBlue);
@@ -84,7 +99,6 @@ internal static class RemotePhotoFixture
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = new MemoryStream(data.ToArray());
         await photos.UploadAsync(principal, id, upload.Id, stream, default);
-        var inventory = new InventoryService(factory, config, access, storage);
         var ready = await inventory.GetRegistrationReadinessAsync(id);
         if (!ready.CanFinalize) throw new InvalidOperationException("El fixture no cumple los requisitos de finalización.");
         // A new authenticated CDN asset may not yet be readable. Retry the same finalized request,
