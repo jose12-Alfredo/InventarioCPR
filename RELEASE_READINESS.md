@@ -1,73 +1,92 @@
-# INVENTARIO CPR — informe final de preparación para publicación
+# InventarioCPR — preparación final de publicación
 
-**Nota de versión posterior (2026-11-27):** este informe describe la preparación anterior a `8013c49`. Después se autorizó/aplicó exclusivamente `20261127183955_DynamicAssetCategories` a test-migracion-inicial y se validó el worktree mediante HTTPS local con Neon/Cloudinary reales (99/0/0,162checks). Evidencia `InventarioCPR/DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. No hay autorización actual de commit/push/despliegue: el esquema actualizado no publica código ni autoriza otro destino. Las cifras siguientes son historia de la preparación anterior.
-**Fecha: 17 de noviembre de 2026. Estado: código preparado; publicación condicionada a seguridad/configuración y confirmación del destino.** No se hizo commit, push, despliegue, eliminación, rotación ni cambio de variables. No se modificó production.
+**Autorización posterior01/12/2026:** el usuario autorizó commit/push a main con código, migraciones, pruebas y Markdown. Al consultar la verificación privada Auto-Deploy indicó proceder directamente a GitHub. Se mantiene el límite de evidencia: variables y SHA Live de Render no inspeccionados, sin cambios de configuración ni deploy manual. BuildRelease de01/12 correcto0errores/0advertencias y revisión de archivos previa al commit. Los estados de autorización siguientes corresponden al cierre de preparación anterior.
 
-**Autorización posterior de publicación (2026-11-17):** el usuario solicitó desplegar y autorizó expresamente commit y push a main. Confirmó que Database/Data Protection usan test-migracion-inicial, que C+A/B están configurados y que resolvió la credencial Neon expuesta. Son confirmaciones del titular, no una inspección del dashboard por el agente. Se autoriza publicar los cambios revisados y comprobar el despliegue; la purga de fixtures y cambios de production siguen fuera de alcance. El estado descrito en el informe siguiente corresponde al cierre previo a esa autorización; el push y la verificación pública se registrarán en el resultado de publicación.
+**30 de noviembre de2026. Validación de fichas aprobada por el usuario; preparación completada, publicación aún NO autorizada.** No commit, push, despliegue, modificaciones de production, cambios de secretos ni eliminación de datos/fotos. No se desarrollaron funcionalidades nuevas en esta preparación.
 
-## 1. Código y base de datos
+## 1. Resultado ejecutivo
 
-La auditoría utilizó transacción PostgreSQL **RepeatableRead READ ONLY** y confirmó TLS VerifyFull, rama `test-migracion-inicial` (`br-flat-smoke-b4kdmosq`), endpoint `ep-raspy-dream-b476uukh`, base `neondb`.
+| Aspecto | Estado real |
+|---|---|
+| Fichas configurables | Implementadas y validadas: categorías vacías, ocho tipos, adaptadores, grupos, biblioteca/versiones explícitas y duplicación |
+| Suite funcional autorizada | **107 aprobadas /0 fallidas /0 omitidas**, TRX conservado; no se repitieron pruebas persistentes para generar más fixtures |
+| UI real | **132 checks responsive /42funcionales**, seis tamaños, Axe0/overflow0/pageErrors0; revisión visual ship, P2solapamiento resuelto |
+| Último Build Release | Correcto, **0errores/0advertencias**,30/11 |
+| Último Publish Release | Correcto,190archivos, bootBlazor y SkiaLinux incluidos, sin archivos privados/Development/opencode en el paquete |
+| Dependencias NuGet | Sin vulnerabilidades conocidas en ambos proyectos, incluidas transitivas, según fuentes consultadas30/11 |
+| Neon autorizado | **6migraciones Inventario +1Identity +1DP**, cero pendientes y cero diferencias de modelo en los tres contextos |
+| Conservación |42tablas/1145filas actuales; baseline validado conservado; ningún trigger deshabilitado;64activos/30fotos |
+| GitHub main | `fb40096dcdbcffd5138527797f0df438850f3e96`, confirmado con `git ls-remote`; HEADlocal idéntico, cambios de fichas solo en worktree |
+| Render público | healthz204, acceso200, Blazor200, CSS200, categorías anónimas302a acceso; no prueba sesión privada/configuración ni SHA Live exacto |
+| Publicación | **Lista técnicamente para programar**, condicionada a los pasos manuales y autorización descritos abajo |
 
-| Contexto / historial | Migraciones aplicadas | Pendientes / cambios modelo |
+Detalle funcional: `InventarioCPR/CONFIGURABLE_FORMS_NEON_VALIDATION.md`. La cámara física, Safari y el arranque Docker/Linux se comprueban en la ventana autorizada; publish Windows con SkiaLinux incluido no certifica su ejecución.
+
+## 2. Revisión Git y secretos
+
+Se revisaron los cambios de Application, componentes compartidos de preview/captura/edición, administración, mapping/modelos, snapshot, migración/designer/SQL y los tests adaptados/nuevos. Los cambios corresponden a ficha explícita, grupos/biblioteca y conservación. La migración DynamicAssetCategories/designer/SQL aplicada y el código Data Protection permanecen sin diferencias. No se cambiaron Dockerfile, dependencias o políticas Identity para esta preparación.
+
+Incluye el módulo y su documentación revisados; **excluir `design_referencias/`**, material ajeno del usuario. Sin staging ni commits. Los archivos nuevos de código/migración deben incluirse expresamente en el commit futuro: no basta revisar `git diff --stat`, que omite untracked. La lista exacta con hashes está en `release-files.result.json` externo.
+
+Auditoría final de candidatos versionables: **235archivos,234de texto**, patrones de credenciales/llaves y comparación exacta contra8valores secretos locales distintos, **cero coincidencias reales**. Cuatro avisos genéricos revisados fueron placeholders de tests `.invalid`, ejemplo `usuario:contraseña` y variable local `password`, no credenciales. No se imprimieron valores. Manifiesto final:34archivos tracked modificados y18nuevos previstos, sin staging; excluye material ajeno `design_referencias/`. No se afirma que este control certifique todos los secretos históricos del repositorio.
+
+Paquete Release:190archivos, sin PFX/PEM/keys/.env/secrets/Development/TRX/opencode. Ensamblado SHA-256 `231384fc922c2ad2d1c43d775f9514fa4bfac48795e3430896788c10918ca9b4`. El paquete no es un despliegue. Docker no está disponible en esta máquina; el build Linux se verificará en Render tras autorizarlo.
+
+## 3. Neon y compatibilidad con la versión publicada
+
+Auditoría20:44UTC mediante conexiones con `default_transaction_read_only=on`; comprobó branch/base/endpoint/TLS, RepeatableRead,42tablas y los tres historiales:
+
+- Inventario: InitialInventorySchema, EquipmentPhotoHistory, EquipmentDraftFinalization, CompaniesAndEquipmentCustodies, DynamicAssetCategories y **ConfigurableCategoryForms**.
+- Identity: AddIdentityAccess.
+- DP: PersistProtectionKeys en schema security.
+
+**No ejecutar migraciones para publicar a esta rama.** No repetir scripts, Down, consolidación ni generación de otra migración. Otro destino necesita autorización y comprobación propias; production queda fuera de alcance.
+
+Se compiló una copia aislada del commit `fb40096` y se ejercitó contra la rama con conexiones **READ ONLY**: lectura básica de un expediente antiguo y del nuevo correcta. Sin embargo, la ficha A contiene20definiciones,12de las cuales el código anterior trata como escalares al ignorar ControlKind/GroupKey. No conoce biblioteca, filas repetidas ni la nueva autorización por bloques. **Compatibilidad SQL de lectura básica no equivale a compatibilidad funcional; no es seguro usarlo para nuevas escrituras/configuración.**
+
+Por ello, si Render sigue ejecutando esa versión contra esta rama, coordinar una ventana sin altas/ediciones/configuración hasta actualizar. No se cambió el servicio ni se suspendieron escrituras desde esta tarea. Reversión: conservar esquema/datos y corregir hacia adelante con binario compatible; fb40096 no se certifica como rollback operativo.
+
+## 4. Render y configuración: verificado frente a pendiente
+
+No hay API key Render ni sesión de dashboard en esta sesión. GitHub CLI portable está disponible pero sin login API; tampoco se pudo usar la credencial no interactiva existente para consultar deployments/checks. **Sí** se confirmó main por protocolo Git. No se pidió una contraseña o token por chat ni se cambió autenticación.
+
+| Área | Verificado | Intervención estrictamente pendiente |
 |---|---|---|
-| InventoryDbContext / `public.__EFMigrationsHistory` | `20261028145612_InitialInventorySchema`; `20261109161923_EquipmentPhotoHistory`; `20261112200209_EquipmentDraftFinalization`; `20261116181150_CompaniesAndEquipmentCustodies` | **0 / ninguno** |
-| AccessDbContext / `public.__AuthMigrationsHistory` | `20261028212902_AddIdentityAccess` | **0 / ninguno** |
-| ProtectionDbContext / `security.__DataProtectionMigrationsHistory` | `20261112184907_PersistProtectionKeys` | **0 / ninguno** |
+| PostgreSQL | Conexión local autorizada operativa, VerifyFull/branch/endpoint correctos | En Render contrastar host/base/rol efectivos de Database y DP opcional, sin copiar valores; no asumirlos por healthz |
+| DP |2claves históricas conservadas, descifrado/roundtrip entreprocesos aprobado sin generación automática | Confirmar que Render conserva UseDatabase, ApplicationNameInventarioCPR y C+A/B ya configurados |
+| Certificado C | Existe localmente, privada válida; RSA3072 hasta2028-11-13 | Comparar huella pública con el C custodiado/configurado; no generar uno nuevo |
+| Históricos A/B | Existentes con privada, hasta2027-11-12; ambos necesarios para llavero anterior | Mantenerlos en Render; no eliminarlos por tener C |
+| Cloudinary |30evidencias reales verificadas image/authenticated y versión correcta; cuenta local funciona | Confirmar mismo CloudName y consumidores actuales en Render, sin exposición de ApiSecret; TestAssetFolder solo piloto |
+| Identity |1cuenta; historial al día; sin secretos locales bootstrap/reset; password antigua ya sustituida según evidencia histórica | Login normal por titular tras deploy; confirmar custodia, no resetear por rutina ni crear otra cuenta |
+| Credencial Neon expuesta | **Titular confirmó resolución17/11**; no hay motivo nuevo para repetir rotación | Contrastar privadamente el registro de resolución/consumidores si falta evidencia efectiva; no probar la contraseña anterior |
+| Variables | Nombres/requisitos contrastados con código y tabla de DEPLOYMENT | Ver Environment+Environment Groups y deployment Live/SHA/Auto-Deploy reales; corregir solo diferencias confirmadas tras autorización |
 
-Las filas anteriores de las **36 tablas** siguen conservadas frente al baseline postmigración; Identity, claves y sus historiales sin cambios. Estado: **55 equipos / 21 fotos**, incluidos los nueve equipos/ocho fotos nuevos ficticios. No hace falta otra migración para publicar este código **contra esta rama**. Esto no certifica ninguna otra rama ni el destino interno actual de Render.
+Huellas públicas locales: C=`706B371E6580DDE62ED067080A555A62ED6E8388`, A=`DAEB96A2C56AE47583DD48D86E1ABF081E524B6B`, B=`D501CEE94D9D67649183E7514A5C9F187B09C20A`. No son certificados privados ni reemplazan su custodia. Revisar `InventarioCPR/CREDENTIAL_ROTATION.md` solo si aparece una diferencia pendiente; no volver a importar variables o rotar secretos resueltos.
 
-También se comprobaron los **tres triggers de asignaciones habilitados** y cuatro índices únicos críticos válidos (código, empresa, principal fotográfica y custodia activa), mediante otra transacción READ ONLY.
+## 5. Datos de prueba y operación empresarial
 
-| Módulo | Estado comprobado | Pendiente |
-|---|---|---|
-| Empresas y áreas | Catálogos dinámicos, revisiones y auditoría | Confirmar nombres legales y datos reales |
-| Trabajadores | Sin requerir Identity; área/habilitación controladas | Revisar personas reales y homónimos |
-| Custodias | Asignar/transferir/devolver, historial, concurrencia/idempotencia validados | Conciliación física |
-| Disponibilidad | Solo Libre/Ocupado; definitivos y totales coherentes | No confundir Libre digital con comprobación física |
-| Fotos | Principal real obligatoria; ocho recursos nuevos aún existentes authenticated con versiones correctas | Retiro autorizado de fixtures, teléfono físico pendiente |
-| Data Protection | Llavero preservado; certificado C y A/B disponibles localmente, válidos y con privada | Verificar configuración efectiva del servicio Render |
+Inventario consolidado en **`InventarioCPR/TEST_DATA_INVENTORY_20261130.md`**, con59activos ficticios explícitos y5EQpor confirmar,6empresas ficticias,22personas ficticias/4por confirmar y6categorías ficticias/5compartidas o por confirmar. También identifica departamentos/áreas/sedes/ubicaciones/marcas/modelos y biblioteca en manifiesto privado.
 
-### Comprobaciones de esta preparación
+Cloudinary:30evidencias localizadas en siete carpetas de validación,29sobre activos ficticios y1enEQ-5por confirmar.34reservas/public_id conocidos, cuatro sin evidencia y sin recurso actual; no se hizo barrido global de toda la cuenta. No destruir ni reutilizar datos de prueba como hechos empresariales.
 
-- Publish Release aislado correcto; runtime `wwwroot/_framework/blazor.web.js` y bibliotecas Skia Linux incluidos. Sin certificados, archivos privados, secretos o configuración Development en el paquete revisado.
-- Suite segura sin opt-ins: **54 aprobadas, 0 fallidas, 35 omitidas**. No se repitieron pruebas persistentes que crearían más fixtures.
-- Auditoría NuGet, incluidos paquetes transitivos: **sin vulnerabilidades conocidas** en ambos proyectos según los orígenes consultados; no sustituye la revisión de credenciales/configuración.
-- La validación inmediatamente anterior conserva su resultado **89 aprobadas / 0 fallidas / 0 omitidas**, 23 checks reales de servicio y 78 web, documentado en `InventarioCPR/ASSIGNMENTS_NEON_VALIDATION.md`.
-- Docker no está instalado en esta sesión; el build/arranque Linux y bibliotecas nativas se deberán comprobar en Render. No se certifica por un publish de Windows.
-- GET público actual: `/healthz` **204**, `/acceso` **200**, `/_framework/blazor.web.js` **200**, con TLS verificado. No demuestra qué commit, variables o conexión Neon tiene Render; no se usó una sesión autenticada de producción.
+Procedimiento seguro actualizado en **`InventarioCPR/TEST_DATA_RETIREMENT.md`**: aprobación por IDs, clausura de FKs/referencias lógicas, congelación de escritores, respaldo42tablas+bytes de fotos, recuperación/limpieza ensayadas en copia, excepción de inmutabilidad expresamente autorizada, conservación por hashes, fases SQL/Cloudinary separadas y catálogos compartidos protegidos. **No se ejecutó limpieza ni ensayo de purga**. El respaldo de migración y el snapshot de auditoría no sustituyen el respaldo de esa futura operación.
 
-## 2. Seguridad y Render: condiciones pendientes
+Para comenzar con activos reales: el titular debe confirmar destino operativo (la rama auditada sigue siendo de pruebas), estrategia para los fixtures, nombres de empresas/personas/áreas y fichas reales, y conciliación de los5EQ. No se precargaron CPRSA/DMA/MAA ni custodios/fechas supuestos. Los módulos ya permiten registrar esos catálogos sin nueva funcionalidad.
 
-1. **Confirmar en el dashboard el servicio, rama Git, deployment/commit y endpoint Neon efectivos.** Si no coincide con la rama autorizada, detener este plan; no migrar ni cambiar production. ASPNETCORE_ENVIRONMENT=Production no identifica la rama PostgreSQL.
-2. **Rotar la credencial PostgreSQL expuesta**, después de identificar rol/consumidores y descartar impacto en production. No se cambió en esta preparación. Procedimiento en `InventarioCPR/CREDENTIAL_ROTATION.md`.
-3. La contraseña Identity expuesta anteriormente ya fue sustituida según la evidencia de `SECURITY.md`; no existen secretos locales de bootstrap/reset. Confirmar custodia de la contraseña vigente; no repetir el reset por rutina. Inventariar exposición/rotación Cloudinary y revocar credenciales anteriores si corresponde, sin cambiar evidencias.
-4. Verificar el certificado activo **C** (RSA3072, válido hasta **2028-11-13 16:16:56 UTC**) y los históricos **A/B** (hasta 2027-11-12, necesarios para leer las dos claves existentes). Ya existen; no pedir/generar otro certificado como requisito rutinario.
-5. Comparar las variables exactas y respaldar configuración/versión de reversión. Detener auto-deploy antes de un futuro push autorizado; no se cambió ahora.
+## 6. Qué falta exactamente para publicar
 
-La actualización exacta, responsables, variables y reversión están en **`DEPLOYMENT.md`**. Seguridad pendiente no significa que haya una migración nueva por desarrollar.
+1. **Titular en Render:** confirmar servicio/repositorio/main, SHA Live y Auto-Deploy; host/base/rol efectivos, DP C+A/B y Cloudinary/Identity/flags según tabla. Basta informar estado/huellas públicas, nunca valores. Si todo coincide, no cambiar configuración.
+2. **Coordinar ventana sin escritores:** el binario anterior no debe editar fichas nuevas. Capturar deployment/configuración de retorno y un respaldo actual recuperable; decidir Auto-Deploy antes del futuro push. Cambiar Auto-Deploy/suspender servicio requiere autorización; no se ejecutó.
+3. **Autorizar explícitamente commit y push y el despliegue.** Revisar/stagear solo los archivos previstos; excluir material ajeno/privado. Registrar SHA definitivo y desplegar ese SHA. No ejecutar migraciones.
+4. **Verificar en Render:** build Docker/Skia/Live, login del titular, WebSocketWSS, formularios configurados/historia, fotos privadas, totales/roles, reinicio y dispositivo físico. No generar otros fixtures sin autorización específica.
+5. **Habilitación empresarial:** confirmar destino y catálogos reales y tratamiento autorizado de pruebas. Publicar no limpia la base ni convierte su contenido en inventario real certificado. La eventual limpieza tiene autorización/ventana propias.
 
-## 3. Datos reales y fixtures
+No falta desarrollar otra funcionalidad para publicar este alcance. Quedan decisiones operativas y comprobación de configuración privada; no se certifica su resolución mediante el endpoint público. Procedimiento exacto y recuperación: **`DEPLOYMENT.md`**.
 
-- Nueve equipos y ocho fotos identificados por IDs en **`InventarioCPR/TEST_DATA_RETIREMENT.md`**; procedimiento con respaldo, relaciones, excepción auditada y fases PostgreSQL/Cloudinary. **No se eliminó nada.**
-- Hoja de 46 filas exportada y guía operativa en **`InventarioCPR/CONCILIATION_GUIDE.md`**. No hay importación automática ni cambios masivos de responsables.
-- **Hallazgo de calidad de datos:** 41 de esos 46 registros anteriores tienen marcadores de pruebas de fases previas. No equivalen a 46 activos empresariales certificados. Están señalados para revisión y fuera de la purga de nueve equipos; los otros cinco también requieren confirmación.
-- CPRSA/DMA/MAA pueden registrarse en el catálogo existente con nombre visible libre; razón social/identificador fiscal opcionales. No se cargaron sin confirmación.
+## Evidencia local privada
 
-## 4. Orden para una publicación futura autorizada
+`C:\Users\jose1\AppData\Local\Temp\opencode\forms-neon-validation-20261130`:
 
-Confirmar destino/configuración y recuperación → resolver credenciales expuestas → decidir tratamiento de fixtures/preparar catálogos confirmados → revisar diff y autorizar commit/push → desplegar el commit exacto desde Render → smoke tests y reinicio controlado → habilitar uso empresarial después de conciliar los activos reales.
+`forms-neon-release.trx`, `browser-final.result.json`, `release-audit.result.json`, `legacy-compatibility.result.json`, `github-review.result.json`, `render-public.result.json`, `release-files.result.json`, `release-exact-secrets.result.json`, `release-artifact.result.json`, `release-cloud.result.json`; manifiestos/snapshot privados y FKs. Las herramientas de revisión son temporales externas, no código empresarial nuevo.
 
-El retiro de fixtures no se mezcla con el despliegue ni se ejecuta por arrancar. Se puede evaluar un piloto con fixtures claramente reconocidos, pero no presentarlo como inventario empresarial limpio.
-
-## Evidencia de esta auditoría
-
-Directorio privado: `C:\Users\jose1\AppData\Local\Temp\opencode\assignments-neon-validation\`.
-
-- `release-audit.result.json`: historiales, conservación, conteos y metadata de certificados, sin secretos.
-- `release-schema.result.json`: triggers habilitados e índices únicos críticos válidos.
-- `release-fixture-manifest.json`: nueve equipos, ocho fotos y recursos exactos, más marcadores previos fuera de alcance.
-- `release-related.private.json`: relaciones y FKs para revisión de mantenimiento.
-- `conciliacion-46-equipos.csv`: hoja UTF-8 separada por `;`, editable localmente, sin importador.
-
-Los respaldos, hojas de datos, certificados y cookies permanecen fuera de Git. La preparación solo cambió documentación y herramientas temporales de auditoría; no modificó módulos ni empezó formularios de muebles/electrodomésticos.
+Las evidencias de fases anteriores permanecen en los informes históricos correspondientes. Las antiguas cifras/migraciones pendientes/rotaciones por hacer no sustituyen este estado vigente.

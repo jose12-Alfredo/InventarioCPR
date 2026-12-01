@@ -10,7 +10,7 @@ namespace InventarioCPR.Application.Categories;
 public sealed partial class CategoryService
 {
     internal static async Task<AssetCharacteristicRevision?> Current(InventoryDbContext db,Guid equipment,CancellationToken ct)
-        => await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.Values).ThenInclude(x=>x.Definition)
+        => await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition)
             .Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
             .Where(x=>x.EquipmentId==equipment).OrderByDescending(x=>x.Revision).FirstOrDefaultAsync(ct);
 
@@ -60,33 +60,50 @@ public sealed partial class CategoryService
 
     internal static async Task SaveValues(InventoryDbContext db,Equipment e,EquipmentInput input,bool finalize,IInventoryAccess access,CancellationToken ct)
     {
-        var fields=await Fields(db,e.CategoryId,ct);var old=await Current(db,e.Id,ct);
-        if(!input.UpdateCharacteristics&&!finalize)return;
+        var all=await Fields(db,e.CategoryId,ct);var old=await Current(db,e.Id,ct);if(!input.UpdateCharacteristics&&!finalize)return;
         Require(input.ExpectedCharacteristicRevision is null&&old is null||input.ExpectedCharacteristicRevision==(old?.Revision??0),"Las características del activo cambiaron. Reabra el expediente.");
-        Require(fields.Count==0||input.ExpectedCategoryRevision==e.Category.Revision,"Las características de la categoría cambiaron. Recargue y revise los requisitos.");
-        Require(input.Characteristics.Count<=100&&input.Characteristics.Select(x=>x.Key).Distinct().Count()==input.Characteristics.Count,"Características duplicadas o demasiados valores.");
-        var oldValues=old?.CategoryId==e.CategoryId?old.Values.ToList():[];
-        var values=new List<AssetCharacteristicValue>();
-        foreach(var unknown in input.Characteristics.Where(i=>fields.All(d=>d.Key!=i.Key)))Require(oldValues.Any(v=>v.Definition.Key==unknown.Key&&Same(Input(v),unknown)),"Característica ajena a la categoría.");
-        foreach(var d in fields)
+        Require(all.Count==0||input.ExpectedCategoryRevision==e.Category.Revision,"La ficha cambió. Recargue sus características.");
+        var previousValues=old?.CategoryId==e.CategoryId?old.Values.ToList():[];var previousRows=old?.CategoryId==e.CategoryId?old.GroupRows.ToList():[];
+        var values=new List<AssetCharacteristicValue>();var groupRows=new List<AssetCharacteristicGroupRow>();
+        void ScalarSet(IReadOnlyList<CategoryAttributeDefinition> fields,List<CharacteristicInput> entries,List<AssetCharacteristicValue> past,Guid? row,bool strict)
         {
-            var previous=oldValues.SingleOrDefault(v=>v.Definition.Key==d.Key);var given=input.Characteristics.SingleOrDefault(i=>i.Key==d.Key);
-            if(!d.IsActive){Require(given is null||previous is not null&&Same(Input(previous),given),$"{d.Label}: característica desactivada.");if(previous is not null)values.Add(Copy(previous));continue;}
-            if(!finalize&&previous is not null&&(given is null||Same(Input(previous),given))){values.Add(Copy(previous));continue;}
-            var parsed=Parse(d,given??(previous is null?new(){Key=d.Key}:Input(previous)),finalize&&d.IsRequired);if(parsed is not null)values.Add(parsed);
+            Require(entries.Count<=100&&entries.Select(v=>v.Key).Distinct().Count()==entries.Count,"Características duplicadas o demasiados valores.");
+            foreach(var unknown in entries.Where(v=>fields.All(d=>d.Key!=v.Key)))Require(past.Any(p=>p.Definition.Key==unknown.Key&&Same(Input(p),unknown)),"Característica ajena a la ficha.");
+            foreach(var d in fields){var prior=past.SingleOrDefault(v=>v.Definition.Key==d.Key);var given=entries.SingleOrDefault(v=>v.Key==d.Key);AssetCharacteristicValue? value;
+                if(!d.IsActive){Require(given is null||prior is not null&&Same(Input(prior),given),$"{d.Label}: característica desactivada.");value=prior is null?null:Copy(prior);}
+                else if(!strict&&prior is not null&&(given is null||Same(Input(prior),given)))value=Copy(prior);
+                else value=Parse(d,given??(prior is null?new(){Key=d.Key}:Input(prior)),strict&&d.IsRequired);
+                if(value is not null){value.GroupRowId=row;values.Add(value);}}
+            foreach(var v in past.Where(v=>fields.All(d=>d.Key!=v.Definition.Key))){var copy=Copy(v);copy.GroupRowId=row;values.Add(copy);}
         }
-        // Existing historical keys remain even if an older client did not render them.
-        foreach(var v in oldValues.Where(v=>fields.All(d=>d.Key!=v.Definition.Key)))values.Add(Copy(v));
-        var changed=old is null?values.Count>0:old.CategoryId!=e.CategoryId||oldValues.Count!=values.Count||values.Any(v=>oldValues.All(o=>o.DefinitionId!=v.DefinitionId||o.TextValue!=v.TextValue||o.IntegerValue!=v.IntegerValue||o.DecimalValue!=v.DecimalValue||o.DateValue!=v.DateValue||o.BooleanValue!=v.BooleanValue||o.IsSelection!=v.IsSelection||!o.Selections.Select(s=>s.OptionId).Order().SequenceEqual(v.Selections.Select(s=>s.OptionId).Order())));
+        ScalarSet(all.Where(d=>d.ControlKind==FormKinds.Simple&&d.GroupKey==null).ToList(),input.Characteristics,previousValues.Where(v=>v.GroupRowId==null).ToList(),null,finalize);
+        Require(input.CharacteristicGroups.Count<=100&&input.CharacteristicGroups.Select(g=>g.Key).Distinct().Count()==input.CharacteristicGroups.Count,"Grupos duplicados o demasiados.");
+        foreach(var unknown in input.CharacteristicGroups)Require(all.Any(d=>d.Key==unknown.Key&&d.ControlKind==FormKinds.Group),"Grupo ajeno a la categoría.");
+        foreach(var group in all.Where(d=>d.ControlKind==FormKinds.Group&&d.GroupKey==null))
+        {
+            var submitted=input.CharacteristicGroups.SingleOrDefault(g=>g.Key==group.Key);var past=previousRows.Where(r=>r.GroupKey==group.Key).OrderBy(r=>r.SortOrder).ToList();
+            var unchanged=!finalize&&submitted is not null&&submitted.Rows.Count==past.Count&&submitted.Rows.Select((r,i)=>r.Id==past[i].OccurrenceId&&r.Values.All(v=>previousValues.Any(p=>p.GroupRowId==past[i].Id&&p.Definition.Key==v.Key&&Same(Input(p),v))||string.IsNullOrWhiteSpace(v.Value)&&v.Options.Count==0&&!previousValues.Any(p=>p.GroupRowId==past[i].Id&&p.Definition.Key==v.Key))).All(x=>x);
+            if(!group.IsActive||submitted is null||unchanged)
+            {
+                Require(!finalize||!group.IsActive||Math.Max(group.MinItems,group.IsRequired?1:0)==0||past.Count>0,$"{group.Label}: complete el grupo obligatorio.");
+                Require(group.IsActive||submitted is null||submitted.Rows.Count==past.Count&&submitted.Rows.Select((r,i)=>r.Id==past[i].OccurrenceId&&r.Values.All(v=>previousValues.Any(p=>p.GroupRowId==past[i].Id&&p.Definition.Key==v.Key&&Same(Input(p),v)))).All(v=>v),"No cambie un grupo desactivado.");
+                foreach(var r in past){var copy=new AssetCharacteristicGroupRow{Id=Guid.NewGuid(),CategoryId=e.CategoryId,GroupKey=r.GroupKey,OccurrenceId=r.OccurrenceId,SortOrder=r.SortOrder};groupRows.Add(copy);foreach(var v in previousValues.Where(v=>v.GroupRowId==r.Id)){var x=Copy(v);x.GroupRowId=copy.Id;values.Add(x);}}continue;
+            }
+            Require(submitted.Rows.Count<=group.MaxItems&&(group.IsRepeatable||submitted.Rows.Count<=1)&&submitted.Rows.All(r=>r.Id!=Guid.Empty)&&submitted.Rows.Select(r=>r.Id).Distinct().Count()==submitted.Rows.Count,$"{group.Label}: cantidad/identidad de filas inválida.");
+            Require(!finalize||submitted.Rows.Count>=Math.Max(group.MinItems,group.IsRequired?1:0),$"{group.Label}: faltan filas obligatorias.");
+            for(var i=0;i<submitted.Rows.Count;i++){var row=submitted.Rows[i];var prior=past.SingleOrDefault(r=>r.OccurrenceId==row.Id);Require(!previousRows.Any(r=>r.OccurrenceId==row.Id&&r.GroupKey!=group.Key),"La fila pertenece a otro grupo.");var stored=new AssetCharacteristicGroupRow{Id=Guid.NewGuid(),CategoryId=e.CategoryId,GroupKey=group.Key,OccurrenceId=row.Id,SortOrder=i};groupRows.Add(stored);ScalarSet(all.Where(d=>d.GroupKey==group.Key&&d.ControlKind==FormKinds.Simple).ToList(),row.Values,previousValues.Where(v=>prior is not null&&v.GroupRowId==prior.Id).ToList(),stored.Id,finalize||prior is null);}
+        }
+        string Signature(IEnumerable<AssetCharacteristicValue> data,IEnumerable<AssetCharacteristicGroupRow> rows)=>string.Join("|",data.Select(v=>string.Join(";",v.DefinitionId,v.TextValue,v.IntegerValue,v.DecimalValue,v.DateValue,v.BooleanValue,v.IsSelection,v.GroupRowId is{} id?rows.Single(r=>r.Id==id).OccurrenceId:null,string.Join(",",v.Selections.Select(s=>s.OptionId).Order()))).Order())+string.Join("|",rows.OrderBy(r=>r.SortOrder).Select(r=>$"{r.GroupKey}:{r.OccurrenceId}:{r.SortOrder}"));
+        var changed=old is null?values.Count>0||groupRows.Count>0:old.CategoryId!=e.CategoryId||Signature(previousValues,previousRows)!=Signature(values,groupRows);
         if(!changed)return;
         var actor=await access.RequireWriteActorAsync();
-        db.CharacteristicRevisions.Add(new(){Id=Guid.NewGuid(),EquipmentId=e.Id,CategoryId=e.CategoryId,Revision=(old?.Revision??0)+1,RecordedAtUtc=DateTimeOffset.UtcNow,ActorId=actor.Id,ActorName=actor.Name,Reason=finalize?"Finalización del activo":"Edición de características",Values=values});
+        db.CharacteristicRevisions.Add(new(){Id=Guid.NewGuid(),EquipmentId=e.Id,CategoryId=e.CategoryId,Revision=(old?.Revision??0)+1,RecordedAtUtc=DateTimeOffset.UtcNow,ActorId=actor.Id,ActorName=actor.Name,Reason=finalize?"Finalización del activo":"Edición de características",Values=values,GroupRows=groupRows});
     }
     public async Task<IReadOnlyList<CharacteristicHistory>> HistoryAsync(Guid id,CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
+        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
             .Where(x=>x.EquipmentId==id).OrderByDescending(x=>x.Revision).Take(100).ToListAsync(ct);
-        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,x.Category.Name,x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(Fact).ToList())).ToList();
+        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,x.Category.Name,x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(v=>{var fact=Fact(v);var group=v.GroupRowId is{} rid?x.GroupRows.Single(r=>r.Id==rid):null;return group is null?fact:fact with{Label=$"{group.GroupKey} · fila {group.SortOrder+1} · {fact.Label}"};}).ToList())).ToList();
     }
 }

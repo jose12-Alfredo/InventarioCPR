@@ -172,16 +172,17 @@
                     @if (detailTab == 0)
                     {
                         <h3>Identificación</h3>
-                        <dl class="inventory-workbench__summary-facts"><div><dt>Marca</dt><dd>@(details.Input.Brand ?? "No registrada")</dd></div><div><dt>Modelo</dt><dd>@(details.Input.Model ?? "No registrado")</dd></div><div><dt>Número de serie</dt><dd>@(details.Input.Serial ?? "No registrado")</dd></div></dl>
+                        <dl class="inventory-workbench__summary-facts">@if(HasKind(FormKinds.Brand)||details.Input.Brand is not null){<div><dt>Marca</dt><dd>@(details.Input.Brand??"No registrada")</dd></div>}@if(HasKind(FormKinds.Model)||details.Input.Model is not null){<div><dt>Modelo</dt><dd>@(details.Input.Model??"No registrado")</dd></div>}@if(HasKind(FormKinds.Serial)||details.Input.Serial is not null){<div><dt>Número de serie</dt><dd>@(details.Input.Serial??"No registrado")</dd></div>}</dl>
                         <h3>Ubicación y responsable</h3>
                         <dl class="inventory-workbench__summary-facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación actual</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Responsable</dt><dd>@(details.Assignment?.Worker ?? "Sin asignar")</dd></div></dl>
                         @if (details.Assignment is { } currentAssignment) { <h3>Empresa y disponibilidad</h3><dl class="inventory-workbench__summary-facts"><div><dt>Empresa propietaria</dt><dd>@(currentAssignment.OwnerCompany ?? "No registrada")</dd></div><div><dt>Empresa usuaria</dt><dd>@(currentAssignment.UsingCompany ?? "No registrada")</dd></div><div><dt>Área administrativa del activo</dt><dd>@(currentAssignment.OwnerArea ?? "No registrada")</dd></div><div><dt>Disponibilidad registrada</dt><dd>@(currentAssignment.CustodyId is null ? "Libre" : "Ocupado")</dd></div><div><dt>Área del trabajador</dt><dd>@(currentAssignment.WorkerArea ?? "No registrada")</dd></div></dl><p class="inventory-workbench__honest-note">La empresa, el área, la ubicación y la custodia son datos independientes.</p> }
                     }
                     else if (detailTab == 1) {
-                        @if(details.Input.TechnicalProfile=="Computer"){<h3>Características técnicas</h3><dl class="inventory-workbench__facts"><div><dt>Procesador</dt><dd>@(details.Input.ProcessorName ?? details.Input.ProcessorModel ?? "No registrado")</dd></div><div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@(details.Input.RamModules.Count == 0 ? "Sin detalle" : string.Join(" + ", details.Input.RamModules.Select(x => FormatCapacity(x.CapacityGb))))</dd></div><div><dt>Sistema operativo</dt><dd>@(details.Input.OperatingSystem ?? "No registrado")</dd></div></dl>}
+                        @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {d.Capacity} {d.Unit}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
                         <h3>Características de la categoría</h3>
                         @if(characteristicHistory.FirstOrDefault() is{} latest){<dl class="inventory-workbench__facts">@foreach(var fact in latest.Values){<div><dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd></div>}</dl>}else{<p>No hay valores adicionales registrados.</p>}
                         @if(characteristicHistory.Count>0){<details><summary>Historial de características</summary>@foreach(var snapshot in characteristicHistory){<h4>Revisión @snapshot.Revision · @snapshot.Category</h4><p>@snapshot.AtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @snapshot.Actor · @snapshot.Reason</p><dl>@foreach(var fact in snapshot.Values){<dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd>}</dl>}</details>}
+                        @if(specializedHistory.Count>0){<details><summary>Historial especializado conservado</summary><ul>@foreach(var line in specializedHistory){<li>@line</li>}</ul></details>}
                         @if(canWrite){<ReclassifyAsset EquipmentId="details.Id" Changed="ReclassifiedAsync" />}
                     }
                     else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación física</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl> }
@@ -261,34 +262,6 @@
         @if (selectedCategory != "" && !quick)
         {
             <div class="technical-preview__content">
-                @if (activeTab == 0)
-                {
-                <fieldset class="technical-preview__section">
-                    <legend>Datos de identificación complementarios</legend>
-                    <div class="technical-preview__grid">
-                        <div class="field">
-                            <label for="technical-brand">Marca</label>
-                            <input id="technical-brand" type="text" autocomplete="off" @bind="common.Brand" />
-                        </div>
-                        <div class="field">
-                            <label for="technical-model">Modelo</label>
-                            <input id="technical-model" type="text" autocomplete="off" @bind="common.Model" />
-                        </div>
-                        <div class="field">
-                            <label for="technical-serial">Número de serie</label>
-                            <input id="technical-serial" type="text" autocomplete="off" @bind="common.Serial" @bind:event="oninput" disabled="@(common.SerialState == "not-applicable")" />
-                        </div>
-                    </div>
-                    <details class="registration-options">
-                        <summary>Opciones del número de serie <span>@StateCaption(common.SerialState)</span></summary>
-                        <label for="serial-status">Disponibilidad de la serie</label>
-                        <select id="serial-status" @bind="common.SerialState" @bind:after="OnSerialStatusChanged">
-                            <option value="unrecorded">@(string.IsNullOrWhiteSpace(common.Serial) ? "No registrado" : "Dato informado")</option>
-                            <option value="pending">Pendiente de verificar</option><option value="not-applicable">No aplica</option>
-                        </select>
-                    </details>
-                </fieldset>
-                }
 
                 @if (activeTab == 2)
                 {
@@ -333,115 +306,7 @@
                 </fieldset>
                 }
 
-                @if(activeTab==1){<fieldset class="technical-preview__section"><legend>Características de la categoría</legend><CharacteristicFields Fields="@(categorySchema?.Fields??[])" Values="CurrentCharacteristics" Changed="CharacteristicsChanged" /></fieldset>}
-                @if (activeTab == 1 && IsComputer)
-                {
-                    <fieldset class="technical-preview__section" @oninput="MarkTechnicalDirty" @onchange="MarkTechnicalDirty">
-                        <legend>Procesador y memoria</legend>
-                        <div class="technical-preview__grid">
-                            <div class="field">
-                                <label for="processor-name">Procesador</label>
-                                <input id="processor-name" type="text" @bind="Current.ProcessorName" />
-                            </div>
-                            <div class="field">
-                                <label for="ram-total">RAM total (GB) @(Current.CalculatesRam ? "· calculada" : "")</label>
-                                <input id="ram-total" type="number" min="0.01" step="any" inputmode="decimal" @bind="RamTotalEditor" @bind:event="oninput" readonly="@Current.CalculatesRam" disabled="@(Current.RamState == "not-applicable")" />
-                            </div>
-                        </div>
-                        <div class="technical-preview__list-head">
-                            <div>
-                                <h3>Módulos de RAM</h3>
-                            </div>
-                            <button type="button" class="btn btn-secondary" @onclick="AddRamModule">Añadir módulo</button>
-                        </div>
-                        @foreach (var module in Current.RamModules)
-                        {
-                            <div class="technical-preview__item" @key="module.Id">
-                                <div class="field">
-                                    <label for="ram-@module.Id">Capacidad <span class="technical-preview__optional">GB</span></label>
-                                    <input id="ram-@module.Id" type="number" min="0.01" step="any" inputmode="decimal" @bind="module.Capacity" @bind:event="oninput" />
-                                </div>
-                                <button type="button" class="btn btn-secondary" aria-label="Quitar módulo de RAM" @onclick="() => RemoveRamModule(module)">Quitar</button>
-                            </div>
-                        }
-                        @if (Current.RamModules.Count > 0)
-                        {
-                            <label class="registration-check"><input id="ram-modules-complete" type="checkbox" @bind="Current.RamModulesComplete" /> He registrado todos los módulos</label>
-                            @if (!Current.RamModulesComplete) { <p class="registration-help">Detalle parcial: conserva la RAM total conocida o déjala vacía.</p> }
-                        }
-                        <details class="registration-options">
-                            <summary>Detalles avanzados del procesador <span>@(HasAdvancedProcessor ? "Con datos" : "Opcional")</span></summary>
-                            <div class="technical-preview__grid">
-                                <div class="field"><label for="processor-maker">Fabricante del procesador</label><input id="processor-maker" type="text" maxlength="120" @bind="Current.ProcessorManufacturer" /></div>
-                                <div class="field"><label for="processor-model">Modelo del procesador</label><input id="processor-model" type="text" maxlength="160" @bind="Current.ProcessorModel" /></div>
-                            </div>
-                        </details>
-                    </fieldset>
-
-                    <fieldset class="technical-preview__section" @oninput="MarkTechnicalDirty" @onchange="MarkTechnicalDirty">
-                        <legend>Almacenamiento y software</legend>
-                        <div class="technical-preview__list-head">
-                            <div>
-                                <h3>Discos conocidos</h3>
-                            </div>
-                            <button type="button" class="btn btn-secondary" @onclick="AddStorageUnit">Añadir disco</button>
-                        </div>
-                        @foreach (var unit in Current.StorageUnits)
-                        {
-                            <div class="technical-preview__item technical-preview__item--storage" @key="unit.Id">
-                                <div class="field">
-                                    <label for="drive-type-@unit.Id">Tipo</label>
-                                    <select id="drive-type-@unit.Id" @bind="unit.Type">
-                                        <option value="">Seleccione tipo</option>
-                                        <option value="SSD">SSD</option>
-                                        <option value="HDD">HDD</option>
-                                        @if (unit.Type is not ("" or "SSD" or "HDD")) { <option value="@unit.Type">@unit.Type (registrado)</option> }
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label for="drive-interface-@unit.Id">Interfaz</label>
-                                    <select id="drive-interface-@unit.Id" @bind="unit.Interface">
-                                        <option value="">No registrada</option>
-                                        <option value="NVMe">NVMe</option>
-                                        <option value="SATA">SATA</option>
-                                        <option value="USB">USB</option>
-                                        <option value="other">Otra</option>
-                                        @if (unit.Interface is not ("" or "NVMe" or "SATA" or "USB" or "other")) { <option value="@unit.Interface">@unit.Interface (registrada)</option> }
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label for="drive-capacity-@unit.Id">Capacidad</label>
-                                    <input id="drive-capacity-@unit.Id" type="number" min="0.01" step="any" inputmode="decimal" @bind="unit.Capacity" />
-                                </div>
-                                <div class="field">
-                                    <label for="drive-unit-@unit.Id">Unidad</label>
-                                    <select id="drive-unit-@unit.Id" @bind="unit.Unit">
-                                        <option value="GB">GB</option>
-                                        <option value="TB">TB</option>
-                                    </select>
-                                </div>
-                                <button type="button" class="btn btn-secondary" aria-label="Quitar unidad de almacenamiento" @onclick="() => RemoveStorageUnit(unit)">Quitar</button>
-                            </div>
-                        }
-                        <div class="field technical-preview__wide">
-                            <label for="technical-os">Sistema operativo</label>
-                            <input id="technical-os" type="text" @bind="Current.OperatingSystem" @bind:event="oninput" disabled="@(Current.OsState == "not-applicable")" />
-                        </div>
-                        <details class="registration-options">
-                            <summary>Estados especiales de datos técnicos <span>@TechnicalStateCaption</span></summary>
-                            <div class="technical-preview__grid">
-                                <div class="field"><label for="ram-status">RAM</label><select id="ram-status" @bind="Current.RamState" @bind:after="OnRamStatusChanged"><option value="unrecorded">@(Current.EffectiveRam is null && Current.RamModules.Count == 0 ? "No registrado" : "Dato informado")</option><option value="pending">Pendiente de verificar</option><option value="not-applicable">No aplica</option></select></div>
-                                <div class="field"><label for="storage-status">Discos</label><select id="storage-status" @bind="Current.StorageState" @bind:after="OnStorageStatusChanged"><option value="unrecorded">@(Current.StorageUnits.Count == 0 ? "No registrado" : "Dato informado")</option><option value="pending">Pendiente de verificar</option><option value="not-applicable">No aplica</option></select></div>
-                                <div class="field"><label for="os-status">Sistema operativo</label><select id="os-status" @bind="Current.OsState" @bind:after="OnOsStatusChanged"><option value="unrecorded">@(CleanForm(Current.OperatingSystem) is null ? "No registrado" : "Dato informado")</option><option value="pending">Pendiente de verificar</option><option value="not-applicable">No aplica</option></select></div>
-                            </div>
-                            <p>Sin marca especial: los campos vacíos permanecen no registrados.</p>
-                        </details>
-                    </fieldset>
-                }
-                else if (activeTab == 1)
-                {
-                    <p class="registration-help">Perfil general: complete las características configuradas y continúe con control y fotografías. No se requieren datos informáticos.</p>
-                }
+                @if(activeTab==1){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" />}
 
                 @if (activeTab == 2)
                 {
@@ -467,6 +332,7 @@
                 }
             </div>
         }
+        @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" />}
         else if (activeTab != 0 && !quick)
         {
             <p class="technical-preview__hint">Seleccione una categoría en Identificación para completar esta sección.</p>
@@ -553,12 +419,15 @@
     private IReadOnlyList<CategoryItem> categoryOptions=[];
     private CharacteristicSchema? categorySchema;
     private IReadOnlyList<CharacteristicHistory> characteristicHistory=[];
+    private IReadOnlyList<string> specializedHistory=[];
     private readonly Dictionary<string,List<CharacteristicInput>> characteristicDrafts=new();
     private List<CharacteristicInput> CurrentCharacteristics => characteristicDrafts.TryGetValue(selectedCategory,out var values)?values:characteristicDrafts[selectedCategory]=[];
     private int characteristicRevision;
-    private bool IsComputer=>categorySchema?.Category.Profile=="Computer";
+    private EquipmentInput specificInput=new(){ExplicitSpecificWrites=true};
+    private bool HasKind(string kind)=>categorySchema?.Fields.Any(f=>f.IsActive&&f.ControlKind==kind)==true;
     private string CategoryIconFor(string name)=>categoryOptions.FirstOrDefault(c=>c.Name==name)?.Icon??CategoryIcon(CategoryKey(name));
-    private async Task CategoryChangedAsync(){categorySchema=Guid.TryParse(selectedCategory,out var id)?await CategoryCatalog.SchemaAsync(id):null;dirty=true;}
+    private async Task CategoryChangedAsync(){categorySchema=Guid.TryParse(selectedCategory,out var id)?await CategoryCatalog.SchemaAsync(id):null;specificInput=new(){ExplicitSpecificWrites=true,Characteristics=CurrentCharacteristics};dirty=true;}
+    private void SpecificChanged(string kind){dirty=true;}
     private void CharacteristicsChanged()=>dirty=true;
     private async Task ReclassifiedAsync(){if(details is{} d)await OpenAsync(d.Id);await RefreshAsync();}
     private CancellationTokenSource? searchDelay;
@@ -954,6 +823,7 @@
         details = null;
         selectedCategory = "";
         categorySchema=null;characteristicDrafts.Clear();characteristicRevision=0;characteristicHistory=[];
+        specificInput=new(){ExplicitSpecificWrites=true};
         assetCode = assetName = null;
         common = new CommonDraft();
         drafts.Clear();
@@ -983,7 +853,9 @@
             categorySchema=Guid.TryParse(selectedCategory,out var selectedId)?await CategoryCatalog.SchemaAsync(selectedId):null;
             characteristicDrafts.Clear();characteristicDrafts[selectedCategory]=input.Characteristics;
             characteristicRevision=input.ExpectedCharacteristicRevision??0;
+            specificInput=input;specificInput.ExplicitSpecificWrites=true;specificInput.SpecificWrites=[];
             characteristicHistory=await CategoryCatalog.HistoryAsync(id);
+            specializedHistory=await CategoryCatalog.SpecializedHistoryAsync(id);
             assetCode = input.Code;
             assetName = input.Name;
             drafts.Clear();
@@ -1069,7 +941,7 @@
         var committed = false;
         try
         {
-            var technical = IsComputer ? Current : new TechnicalDraft();
+            var technical = Current;
             var pending = new HashSet<string>(originalPending);
             var notApplicable = new HashSet<string>(originalNotApplicable);
             void State(string key, string state)
@@ -1082,10 +954,6 @@
             State("physical_condition", common.PhysicalState);
             State("operational_condition", common.OperationalState);
             State("verification", common.VerifyNow ? "unrecorded" : common.VerificationState);
-            if (IsComputer)
-            {
-                State("ram", technical.RamState); State("storage", technical.StorageState); State("operating_system", technical.OsState);
-            }
             var modules = technical.BuildRam(editingIsDraft);
             var input = new EquipmentInput
             {
@@ -1099,7 +967,7 @@
                 ProcessorManufacturer = technical.ProcessorManufacturer, ProcessorModel = technical.ProcessorModel,
                 ProcessorName = technical.ProcessorName, TotalRamGb = technical.EffectiveRam,
                 RamModulesComplete = modules.Count > 0 && technical.RamModulesComplete,
-                UpdateTechnicalData = editingId is null || (IsComputer && technical.IsDirty),
+                UpdateTechnicalData = false,
                 ExpectedTechnicalRevision = technical.ExpectedRevision,
                 OperatingSystem = technical.OperatingSystem,
                 RamModules = modules,
@@ -1107,6 +975,9 @@
                 Observation = selectedCategory == "" ? null : Current.Notes,
                 PendingFields = pending.ToList(), NotApplicableFields = notApplicable.ToList()
             };
+            input.Brand=specificInput.Brand;input.Model=specificInput.Model;input.Serial=specificInput.Serial;input.SerialStatus=specificInput.SerialStatus;
+            input.ProcessorManufacturer=specificInput.ProcessorManufacturer;input.ProcessorModel=specificInput.ProcessorModel;input.ProcessorName=specificInput.ProcessorName;input.TotalRamGb=specificInput.TotalRamGb;input.RamModulesComplete=specificInput.RamModulesComplete;input.RamModules=specificInput.RamModules;input.StorageUnits=specificInput.StorageUnits;input.OperatingSystem=specificInput.OperatingSystem;input.ExpectedTechnicalRevision=specificInput.ExpectedTechnicalRevision;
+            input.ExplicitSpecificWrites=true;input.SpecificWrites=specificInput.SpecificWrites;input.Characteristics=specificInput.Characteristics;input.CharacteristicGroups=specificInput.CharacteristicGroups;
             var wasEditing = editingId is not null;
             var savedId = editingIsDraft ? await Inventory.SaveDraftAsync(input, draftKey, draftRevision) : await Inventory.SaveAsync(input, editingId);
             editingId = savedId; // Capture before any refresh: retry must update this same equipment.
@@ -1122,7 +993,8 @@
                 var saved = await Inventory.GetAsync(savedId);
                 if (saved is not null)
                 {
-                    if (IsComputer) HydrateTechnical(Current, saved.Input);
+                    HydrateTechnical(Current, saved.Input);
+                    if(!editingIsDraft){specificInput=saved.Input;specificInput.ExplicitSpecificWrites=true;specificInput.SpecificWrites=[];}
                     characteristicRevision=saved.Input.ExpectedCharacteristicRevision??0;
                     if (details?.Id == savedId) details = saved;
                 }
@@ -1248,7 +1120,7 @@
             if (common.PhysicalState == "pending") pending.Add("Condición física");
             if (common.OperationalState == "pending") pending.Add("Condición operativa");
             if (!common.VerifyNow && common.VerificationState == "pending") pending.Add("Verificación técnica");
-            if (IsComputer)
+            if (HasKind(FormKinds.Ram)||HasKind(FormKinds.Storage)||HasKind(FormKinds.OperatingSystem))
             {
                 if (Current.RamState == "pending") pending.Add("RAM");
                 if (Current.StorageState == "pending") pending.Add("Discos");

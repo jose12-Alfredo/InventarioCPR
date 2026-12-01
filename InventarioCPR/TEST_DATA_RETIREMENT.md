@@ -1,4 +1,38 @@
-# Retiro controlado de los fixtures de asignaciones — preparado, NO ejecutado
+# Retiro controlado de datos ficticios — preparado, NO ejecutado
+
+## Procedimiento vigente — consolidación 30/11/2026
+
+El usuario solicitó identificar **todas las fases**, preparar la limpieza y **no eliminar aún**. Inventario actual en `TEST_DATA_INVENTORY_20261130.md`:64activos (59marcadores explícitos/5por confirmar),6empresas ficticias,22de26personas con marcador,6de11categorías con marcador y30fotos (29enactivos ficticios/1enEQ-5por confirmar). Auditoría42tablas/1145filas, todas las FKs exportadas,30recursos Cloudinary comprobados; cuatro reservas sin evidencia no existen actualmente como recurso remoto. No hubo DELETE, desactivaciones, cambios de trigger ni destrucción de fotos.
+
+**La lista histórica de nueve activos que sigue debajo no es el alcance consolidado ni un script vigente para el esquema de42tablas.** Sus conteos, dos triggers y orden de borrado no bastan para grupos/biblioteca/historia actuales. Las autorizaciones de validación o publicación no autorizan purga.
+
+### 1. Aprobar un manifiesto cerrado
+
+1. El titular confirma por ID cuáles son exclusivamente pruebas y cuáles deben conservarse. Mantener fuera de alcance los cinco EQ, cuatro personas dudosas, catálogos compartidos, Identity, DP y los tres historiales de migración. La foto de EQ-5 no se agrega por estar en carpeta de pruebas.
+2. Separar decisiones: activos y su historia; fotografías concretas; catálogos sin uso; biblioteca/definiciones de prueba. Empresas/personas/categorías no se borran por el mero retiro de sus activos. Preferir desactivación auditada de un catálogo ficticio cuando permita preservar sus referencias históricas; ejecutarla también requiere autorización.
+3. Recalcular clausura de dependencias desde los IDs autorizados con **todas las FKs del esquema actual**, incluidas operaciones cuyos EntityId/JSON/snapshots tienen referencias lógicas sin FK. Registrar ID+huella de cada fila y las referencias entrantes desde entidades que se conservarán. Si un catálogo/definición/opción/biblioteca está compartido, excluirlo; no reclasificar activos reales para poder borrarlo.
+
+### 2. Congelar y preparar recuperación
+
+4. Acordar ventana y detener todas las fuentes de escritura a esta rama, incluidas Render/local/pruebas/subidas. `Inventory__ProductionWritesEnabled=false` no garantiza por sí solo bloqueo de todos los escritores administrativos ni claves DP. No se cambió ese flag ahora.
+5. Volver a confirmar rama/endpoint/base por la conexión efectiva. Obtener respaldo **nuevo restaurable** de las42tablas, DDL, secuencias, triggers, índices, historial y metadatos, junto con **bytes originales de cada foto aprobada** y SHA-256. Custodiar configuración y C+A/B por separado. El snapshot de auditoría actual y el backup de40tablas previo a migrar no sustituyen este respaldo.
+6. Ensayar restauración y retirada exacta en una copia aislada autorizada, comprobar conservación por hashes fuera del manifiesto y guardar resultado. Este ensayo de limpieza **no se ha ejecutado**; la recuperación lógica de migración ya validada es otra evidencia.
+
+### 3. Retiro PostgreSQL excepcional y auditable
+
+7. Preparar el SQL específico después de aprobar manifiesto y ensayo; primero ejecutar en copia con ROLLBACK. No añadir una acción ordinaria de purga a la aplicación ni modificar migraciones aplicadas para saltarse la inmutabilidad.
+8. Las FKs siguen activas. Incluir selecciones → valores agrupados/raíz → filas de grupo → snapshots; módulos/discos/atributos técnicos → configuraciones; reservas/periodos → fotos; observaciones/verificaciones/inspecciones/marcadores y custodias/operaciones → activos. El orden exacto se calcula con las FKs actuales, no se toma esta enumeración como script ejecutable. Definiciones/opciones/biblioteca pueden tener dependencias compartidas y normalmente se conservan.
+9. Cualquier excepción temporal a inmutabilidad exige autorización explícita por **trigger exacto** y tablas/filas afectadas, transacción y exclusión de escritores, rehabilitación antes de COMMIT y comprobación final. Nunca `DISABLE TRIGGER ALL`, `session_replication_role=replica`, CASCADE ni borrados por prefijo. No se propone un listado genérico de triggers que se pueda copiar y ejecutar sin revisión.
+10. Antes de aprobar COMMIT: ningún cambio fuera del manifiesto por comparación multiconjunto, ningún huérfano, todos los triggers habilitados, restricciones/índices válidos, Identity/DP/historiales idénticos. Los conteos esperados se derivan del manifiesto autorizado; **no prometer64→5** antes de confirmar los59 y todas sus relaciones. Archivar actor/fecha/autorización y copia íntegra de la historia retirada fuera de la base operativa.
+
+### 4. Cloudinary y cierre separados
+
+11. PostgreSQL y Cloudinary no comparten transacción. Solo después de aceptar el retiro SQL y conservar los bytes, autorizar la fase de imágenes mediante **public_id+versión+tipo image/authenticated exactos**. Consultar de nuevo cada recurso; si cambió la versión, detenerlo. No borrar la carpeta ni escanear/borrar toda la cuenta.
+12. Confirmar previamente la capacidad real de backup/restauración de la cuenta. Una nueva subida puede cambiar versión, por lo que no garantiza restauración exacta de evidencias versionadas. Si no hay reversión aceptable, mantener las imágenes remotas archivadas y posponer su destrucción.
+13. Llevar registro durable por recurso pendiente/retirado/fallido y reintentar únicamente los fallidos aprobados. Revisar por separado las cuatro reservas sin evidencia; actualmente no tienen recurso, por lo que no justifican una llamada destructiva.
+14. Reconciliar el resultado SQL/Cloudinary, verificar activos/fotos conservados, login/roles/DP, totales Libre+Ocupado y borradores. Preparar los catálogos empresariales con nombres confirmados. No generar empresas/personas/custodias reales por inferencia y no mezclar esta ventana con el despliegue del nuevo código.
+
+## Anexo histórico — nueve fixtures de asignaciones (2026-11-17)
 
 **Alcance preservado:** esta lista sigue limitada a los nueve activos/ocho fotos de asignaciones. La validación posterior de categorías del2026-11-27 generó otros **seis activos/seis fotos**, cuatro categorías y relaciones propias, identificados en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md` y su manifiesto. No mezclar ni extender la lista por prefijos. El esquema incorpora más tablas inmutables: cualquier futura purga debe recalcular todas las FKs/snapshots y revisar su autorización. Ninguna eliminación se ejecutó en esa validación.
 Auditoría: **2026-11-17, 18:19 UTC**, exclusivamente `test-migracion-inicial`, `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, base `neondb`, TLS VerifyFull. Ninguna eliminación PostgreSQL/Cloudinary, desactivación de catálogo ni cambio de trigger se ejecutó.

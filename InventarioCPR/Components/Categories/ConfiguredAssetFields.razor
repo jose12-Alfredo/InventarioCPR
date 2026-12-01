@@ -1,0 +1,61 @@
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Infrastructure.Persistence.Models
+
+<div class="configured-fields">
+@foreach(var d in Definitions.Where(d=>d.IsActive&&d.GroupKey==null).OrderBy(d=>d.SortOrder).ThenBy(d=>d.Key))
+{
+    var id=$"{prefix}-{d.Key}";
+    <section class="configured-fields__element" data-form-key="@d.Key" data-control-kind="@d.ControlKind" @key="d.Key">
+    @if(d.ControlKind==FormKinds.Simple){<CharacteristicFields Fields="@(new[]{d})" Values="Input.Characteristics" Changed="()=>Changed.InvokeAsync(FormKinds.Simple)" />}
+    else if(d.ControlKind==FormKinds.Group)
+    {
+        var group=Group(d.Key);<h3>@d.Label <small>@(d.IsRequired?"Obligatorio":"Opcional")</small></h3><p>@d.Help</p>
+        @foreach(var row in group.Rows){var index=group.Rows.IndexOf(row);<fieldset class="configured-fields__row" @key="row.Id"><legend>@d.Label · @(index+1)</legend><CharacteristicFields Fields="@Definitions.Where(c=>c.GroupKey==d.Key).ToArray()" Values="row.Values" Changed="()=>Changed.InvokeAsync(FormKinds.Group)" /><div class="configured-fields__actions"><button type="button" class="btn btn-secondary" disabled="@(index==0)" @onclick="()=>Move(group,index,-1)">Subir fila</button><button type="button" class="btn btn-secondary" disabled="@(index==group.Rows.Count-1)" @onclick="()=>Move(group,index,1)">Bajar fila</button><button type="button" class="btn btn-secondary" @onclick="()=>Remove(group,row)">Retirar fila @(index+1)</button></div></fieldset>}
+        <button type="button" class="btn btn-secondary" disabled="@(group.Rows.Count>=(d.IsRepeatable?d.MaxItems:1))" @onclick="()=>Add(group)">Añadir @(d.IsRepeatable?"fila":"grupo") · @d.Label</button>
+    }
+    else
+    {
+        <h3>@d.Label <small>@(d.IsRequired?"Obligatorio":"Opcional")</small></h3><p>@d.Help</p>
+        @switch(d.ControlKind)
+        {
+            case FormKinds.Brand:<label for="@id">@d.Label</label><input id="@id" maxlength="120" @bind="Input.Brand" @bind:event="oninput" @bind:after="()=>Notify(d.ControlKind)" />break;
+            case FormKinds.Model:<label for="@id">@d.Label</label><input id="@id" maxlength="160" @bind="Input.Model" @bind:event="oninput" @bind:after="()=>Notify(d.ControlKind)" />break;
+            case FormKinds.Serial:<label for="@id">@d.Label</label><input id="@id" maxlength="160" @bind="Input.Serial" @bind:event="oninput" @bind:after="()=>Notify(d.ControlKind)" />
+                <details><summary>Estado de la serie</summary><label for="@(id+"-state")">Disponibilidad</label><select id="@(id+"-state")" @bind="Input.SerialStatus" @bind:after="()=>Notify(d.ControlKind)"><option value="unrecorded">Dato informado o sin registrar</option><option value="pending">Pendiente de verificar</option><option value="not-applicable">No aplica</option></select></details>break;
+            case FormKinds.Processor:
+                <label for="@id">Procesador</label><input id="@id" maxlength="200" @bind="Input.ProcessorName" @bind:event="oninput" @bind:after="()=>Notify(d.ControlKind)" />
+                <details><summary>Detalles avanzados del procesador</summary><div class="configured-fields__grid"><div><label for="@(id+"-maker")">Fabricante</label><input id="@(id+"-maker")" maxlength="120" @bind="Input.ProcessorManufacturer" @bind:after="()=>Notify(d.ControlKind)" /></div><div><label for="@(id+"-model")">Modelo del procesador</label><input id="@(id+"-model")" maxlength="160" @bind="Input.ProcessorModel" @bind:after="()=>Notify(d.ControlKind)" /></div></div></details>break;
+            case FormKinds.Ram:
+                <label for="@id">RAM total (GB) @(CalculatesRam?"· calculada":"")</label><input id="@id" type="number" min="0.001" step="any" readonly="@CalculatesRam" @bind="Input.TotalRamGb" @bind:after="()=>Notify(d.ControlKind)" />
+                @foreach(var module in Input.RamModules){var i=Input.RamModules.IndexOf(module);<div class="configured-fields__item" @key="module"><div><label for="@(id+"-module-"+i)">Módulo @(i+1) · GB</label><input id="@(id+"-module-"+i)" type="number" min="0.001" step="any" @bind="module.CapacityGb" @bind:after="RamChanged" /></div><button type="button" class="btn btn-secondary" @onclick="()=>RemoveRam(module)">Quitar módulo @(i+1)</button></div>}
+                <button type="button" class="btn btn-secondary" disabled="@(Input.RamModules.Count>=32)" @onclick="AddRam">Añadir módulo</button>
+                @if(Input.RamModules.Count>0){<label class="configured-fields__check"><input type="checkbox" checked="@(Input.RamModulesComplete==true)" @onchange="CompleteRam" /> He registrado todos los módulos</label>}break;
+            case FormKinds.Storage:
+                @foreach(var disk in Input.StorageUnits){var i=Input.StorageUnits.IndexOf(disk);<fieldset class="configured-fields__row" @key="disk"><legend>Disco @(i+1)</legend><div class="configured-fields__grid"><div><label for="@(id+"-type-"+i)">Tecnología</label><input id="@(id+"-type-"+i)" maxlength="80" @bind="disk.Technology" @bind:after="()=>Notify(d.ControlKind)" /></div><div><label for="@(id+"-interface-"+i)">Interfaz</label><input id="@(id+"-interface-"+i)" maxlength="80" @bind="disk.Interface" @bind:after="()=>Notify(d.ControlKind)" /></div><div><label for="@(id+"-capacity-"+i)">Capacidad</label><input id="@(id+"-capacity-"+i)" type="number" min="0.001" step="any" @bind="disk.Capacity" @bind:after="()=>Notify(d.ControlKind)" /></div><div><label for="@(id+"-unit-"+i)">Unidad</label><select id="@(id+"-unit-"+i)" @bind="disk.Unit" @bind:after="()=>Notify(d.ControlKind)"><option value="GB">GB</option><option value="TB">TB</option></select></div></div><button type="button" class="btn btn-secondary" @onclick="()=>RemoveDisk(disk)">Quitar disco @(i+1)</button></fieldset>}
+                <button type="button" class="btn btn-secondary" disabled="@(Input.StorageUnits.Count>=32)" @onclick="AddDisk">Añadir disco</button>break;
+            case FormKinds.OperatingSystem:<label for="@id">@d.Label</label><input id="@id" maxlength="160" @bind="Input.OperatingSystem" @bind:event="oninput" @bind:after="()=>Notify(d.ControlKind)" />break;
+        }
+    }
+    </section>
+}
+@if(!Definitions.Any(d=>d.IsActive&&d.GroupKey==null)){<p>Esta categoría no tiene características específicas. Puede configurar su ficha desde Categorías.</p>}
+</div>
+@code{
+    [Parameter] public IReadOnlyList<CategoryAttributeDefinition> Definitions{get;set;}=[];
+    [Parameter] public EquipmentInput Input{get;set;}=new();
+    [Parameter] public EventCallback<string> Changed{get;set;}
+    private readonly string prefix="form-"+Guid.NewGuid().ToString("N")[..8];
+    private bool CalculatesRam=>Input.RamModulesComplete==true&&Input.RamModules.Count>0;
+    private Task Notify(string kind){if(!Input.SpecificWrites.Contains(kind)&&FormKinds.BuiltIns.Contains(kind))Input.SpecificWrites.Add(kind);Input.ExplicitSpecificWrites=true;return Changed.InvokeAsync(kind);}
+    private CharacteristicGroupInput Group(string key){var g=Input.CharacteristicGroups.SingleOrDefault(g=>g.Key==key);if(g is null){g=new(){Key=key};Input.CharacteristicGroups.Add(g);}return g;}
+    private async Task Add(CharacteristicGroupInput g){g.Rows.Add(new());await Changed.InvokeAsync(FormKinds.Group);}
+    private async Task Remove(CharacteristicGroupInput g,CharacteristicGroupOccurrence row){g.Rows.Remove(row);await Changed.InvokeAsync(FormKinds.Group);}
+    private async Task Move(CharacteristicGroupInput g,int i,int delta){(g.Rows[i],g.Rows[i+delta])=(g.Rows[i+delta],g.Rows[i]);await Changed.InvokeAsync(FormKinds.Group);}
+    private Task RamChanged(){if(CalculatesRam)Input.TotalRamGb=Input.RamModules.All(r=>r.CapacityGb is>0)?Input.RamModules.Sum(r=>r.CapacityGb):null;return Notify(FormKinds.Ram);}
+    private async Task CompleteRam(ChangeEventArgs e){Input.RamModulesComplete=e.Value is true;await RamChanged();}
+    private async Task AddRam(){Input.RamModules.Add(new());await RamChanged();}
+    private async Task RemoveRam(RamInput row){Input.RamModules.Remove(row);await RamChanged();}
+    private async Task AddDisk(){Input.StorageUnits.Add(new(){Unit="GB"});await Notify(FormKinds.Storage);}
+    private async Task RemoveDisk(StorageInput row){Input.StorageUnits.Remove(row);await Notify(FormKinds.Storage);}
+}

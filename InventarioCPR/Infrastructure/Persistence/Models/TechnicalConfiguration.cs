@@ -71,6 +71,13 @@ public sealed class CategoryAttributeDefinition
     public decimal? Maximum { get; set; }
     public int? MaxLength { get; set; }
     public ICollection<CategoryAttributeOption> Options { get; set; } = new List<CategoryAttributeOption>();
+    public string ControlKind { get; set; } = "Simple";
+    public string? GroupKey { get; set; }
+    public bool IsRepeatable { get; set; }
+    public int MinItems { get; set; }
+    public int MaxItems { get; set; } = 25;
+    public Guid? LibraryId { get; set; }
+    public int? LibraryRevision { get; set; }
 }
 
 public sealed class TechnicalAttributeValue

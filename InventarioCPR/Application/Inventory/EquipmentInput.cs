@@ -14,6 +14,9 @@ public sealed class EquipmentInput
     public bool UpdateCharacteristics { get; set; }
     public int? ExpectedCharacteristicRevision { get; set; }
     public List<CharacteristicInput> Characteristics { get; set; } = [];
+    public List<CharacteristicGroupInput> CharacteristicGroups { get; set; } = [];
+    public bool ExplicitSpecificWrites { get; set; }
+    public List<string> SpecificWrites { get; set; } = [];
     public string? Brand { get; set; }
     public string? Model { get; set; }
     public string? Serial { get; set; }

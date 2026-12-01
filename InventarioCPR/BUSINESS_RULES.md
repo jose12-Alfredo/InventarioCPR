@@ -1,5 +1,29 @@
 # Reglas de negocio - InventarioCPR
 
+## Cierre de desarrollo y preparación de publicación —30/11/2026
+
+El usuario aprobó107pruebas/0fallidas y solicitó prepararRender, auditar configuración/secretos y consolidar todas las pruebas para una limpieza posterior. No autorizó commit/push/despliegue, modificación de production, nuevas funcionalidades ni eliminación. Esquema autorizado:6migracionesInventario+1Identity+1DP aplicadas, cero pendientes; no repetirlas. Informe vigente `../RELEASE_READINESS.md`.
+
+Los64registros actuales incluyen59activos con marcadores ficticios y5EQpor confirmar; seis empresas son ficticias y los catálogos reales deben confirmarse, no inferirse. Inventario exacto en `TEST_DATA_INVENTORY_20261130.md` y retiro solo preparado en `TEST_DATA_RETIREMENT.md`. Publicar no limpia ni certifica inventario empresarial. Conservar Identity/DP/historia y no revertir el esquema para usar un binario anterior que desconoce bloques/grupos.
+
+## Decisión vigente — ficha definida por el administrador (2026-11-30)
+
+Esta corrección sustituye el comportamiento anterior que imponía campos mediante perfiles. Plan/Build y posterior validación real aprobados: ConfigurableCategoryForms aplicada exclusivamente a test-migracion-inicial, conservando DynamicAssetCategories intacta. Suite107/0/0 y UI132checks, conservación anterior aprobada. No autorización de production/publicación/limpieza/credenciales/DP. Uso en `CONFIGURABLE_FORMS.md`, modelo en `CONFIGURABLE_FORMS_SCHEMA.md` y evidencia en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`.
+
+### RN-128 — Ficha vacía por defecto y composición explícita
+
+Cada categoría nueva empieza sin características específicas. Nombre/perfil no activan ni autorizan campos. Marca/Modelo/Serie, los ocho tipos simples y los bloques técnicos se seleccionan en el mismo administrador. Solo requisitos configurados por el administrador se exigen al finalizar; validez intrínseca y dependencias de almacenamiento se explican sin añadir campos silenciosamente. Datos generales del activo siguen compartidos.
+
+### RN-129 — Biblioteca, grupos y duplicación
+
+La biblioteca tiene identidad/versiones; cada categoría revisa y aplica su actualización, sin propagación silenciosa. Grupos normales o repetibles de un nivel, campos tipados y filas con identidad estable. No código arbitrario ni anidación. Duplicación copia exclusivamente configuración, orden y validaciones, nunca activos/valores/fotos/custodias.
+
+### RN-130 — Captura parcial conservadora
+
+Vista previa, registro rápido/completo y edición usan las mismas definiciones y renderer. Desactivar/ocultar solo retira captura: no elimina valores ni modifica revisiones antiguas. Modificar un bloque conserva los demás, incluidos metadata/series/posiciones. Reabrir un borrador conserva sus valores para la finalización. Filas retiradas siguen en el historial. Marca/Modelo/Serie y datos técnicos reutilizan sus estructuras anteriores, no almacenamiento paralelo.
+
+Reclasificación se evalúa por configuración y datos conservados, no por Computer/General. Conserva código/ID, fotos, empresas/área, custodia e historial; valida requisitos destino sin inventar datos. Las estructuras informáticas históricas siguen accesibles aunque no haya un control activo para editarlas.
+
 ## Decisión vigente — categorías dinámicas (2026-11-27)
 
 **Validación real posterior aprobada:** usuario autorizó/aplicó exclusivamente DynamicAssetCategories en test-migracion-inicial tras identidad/SQL/respaldo recuperable. Cuatro categorías ficticias creadas desde UI, valores/fotos/custodias/historia comprobados;99tests Release y162checks responsive aprobados. Datos anteriores conservados; no categorías empresariales definitivas, cambios DP/production ni commit/push/despliegue. Evidencia `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. Esta autorización puntual supera únicamente la restricción inicial de acceso/migración a esa rama de la fase local siguiente.

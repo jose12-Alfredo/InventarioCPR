@@ -205,7 +205,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         };
         var attributes=await CategoryService.Current(db,id,cancellationToken);
         input.ExpectedCharacteristicRevision=attributes?.Revision??0;
-        if(attributes?.CategoryId==equipment.CategoryId)input.Characteristics=attributes.Values.Select(CategoryService.Input).ToList();
+        if(attributes?.CategoryId==equipment.CategoryId){input.Characteristics=attributes.Values.Where(v=>v.GroupRowId==null).Select(CategoryService.Input).ToList();input.CharacteristicGroups=attributes.GroupRows.GroupBy(r=>r.GroupKey).Select(g=>new CharacteristicGroupInput{Key=g.Key,Rows=g.OrderBy(r=>r.SortOrder).Select(r=>new CharacteristicGroupOccurrence{Id=r.OccurrenceId,Values=attributes.Values.Where(v=>v.GroupRowId==r.Id).Select(CategoryService.Input).ToList()}).ToList()}).ToList();}
         var history = equipment.TechnicalConfigurations.OrderByDescending(x => x.Revision)
             .Select(x => $"Revisión {x.Revision} · {x.EffectiveFromUtc:yyyy-MM-dd HH:mm} UTC · RAM: " +
                 (x.TotalRamGb is null ? "no registrada" :
@@ -268,10 +268,8 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                     throw new InventoryValidationException("El borrador cambió en otra sesión. Vuelva a abrirlo antes de finalizar.");
                 var selected=await RegistrationCategoryAsync(db,input.Category,cancellationToken,input.CategoryId);
                 input.TechnicalProfile=selected.TechnicalProfile;
+                await PrepareSpecificAsync(db,equipment,input,finalize,cancellationToken);
                 Validate(input);
-                if(selected.TechnicalProfile!="Computer" && (input.TotalRamGb is not null||input.RamModules.Count>0||input.StorageUnits.Count>0||
-                    Clean(input.ProcessorName)is not null||Clean(input.ProcessorModel)is not null||Clean(input.ProcessorManufacturer)is not null||Clean(input.OperatingSystem)is not null))
-                    throw new InventoryValidationException("La ficha informática no corresponde al perfil de esta categoría.");
                 if (equipment.CategoryId != selected.Id)
                 {
                     if (!finalize) throw new InventoryValidationException("No cambie la categoría de un expediente existente.");
@@ -338,7 +336,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 }
                 var revision = new TechnicalConfiguration
                 {
-                    Id = Guid.NewGuid(), Equipment = equipment, Category = equipment.Category,
+                    Id = Guid.NewGuid(), Equipment = equipment, CategoryId = current?.CategoryId??equipment.CategoryId,
                     Revision = (equipment.TechnicalConfigurations.Count == 0 ? 0 :
                         equipment.TechnicalConfigurations.Max(x => x.Revision)) + 1,
                     EffectiveFromUtc = now,
@@ -572,10 +570,5 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         {
             Length(disk.Technology, 80, "Tipo de disco"); Length(disk.Interface, 80, "Interfaz");
         }
-        if (x.CategoryId is null && !Guid.TryParse(x.Category,out _) && x.Category is not ("desktop" or "laptop") &&
-            (x.TotalRamGb is not null || x.RamModules.Count > 0 || x.StorageUnits.Count > 0 ||
-             Clean(x.ProcessorManufacturer) is not null || Clean(x.ProcessorModel) is not null ||
-             Clean(x.ProcessorName) is not null || Clean(x.OperatingSystem) is not null))
-            throw new InventoryValidationException("La ficha técnica enviada no corresponde a esta categoría.");
     }
 }

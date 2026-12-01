@@ -103,14 +103,16 @@ public sealed class DynamicCategoryTests
     }
 
     [CategoryLocalFact]
-    public async Task ComputerProfilePreservesRamDrivesAndHistoryAndGeneralRejectsSpoofedProfile()
+    public async Task ConfiguredBlocksPreserveRamDrivesAndHistoryAndProfileCannotEnableHiddenFields()
     {
-        await using var f=await Fixture.Create();var c=await f.Category("PC","Computadoras nuevas","Computer");var input=await f.Input(c);
+        await using var f=await Fixture.Create();var c=await f.Category("PC","Computadoras nuevas","Computer");
+        foreach(var kind in new[]{FormKinds.Processor,FormKinds.Ram,FormKinds.Storage}){var schema=await f.Service.SchemaAsync(c);await f.Service.BindAsync(Guid.NewGuid(),c,schema.Category.Revision,new(){Key="configured_"+kind.ToLowerInvariant(),Label=FormKinds.Label(kind),Kind=kind});}
+        var input=await f.Input(c);
         input.TotalRamGb=16;input.ProcessorName="CPU ficticia";input.StorageUnits=[new(){Technology="SSD",Capacity=512,Unit="GB"},new(){Technology="HDD",Capacity=1,Unit="TB"}];
         var id=await f.Final(input);var edit=(await f.Inventory.GetAsync(id))!.Input;edit.TotalRamGb=32;await f.Inventory.SaveAsync(edit,id);
         using(var db=f.Db()){Assert.Equal(2,await db.TechnicalConfigurations.CountAsync());Assert.Equal(4,await db.StorageUnits.CountAsync());}
         var general=await f.Category("SILLA","Silla");input=await f.Input(general);input.TechnicalProfile="Computer";input.TotalRamGb=16;var bad=await f.Draft(input);await f.Photo(bad);await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Inventory.FinalizeRegistrationAsync(bad,1));
-        Assert.False((await f.Service.PreviewReclassificationAsync(id,general)).Compatible);
+        Assert.True((await f.Service.PreviewReclassificationAsync(id,general)).Compatible); // A profile name no longer determines compatibility or visibility.
     }
 
     [CategoryLocalFact]
@@ -168,7 +170,7 @@ public sealed class DynamicCategoryTests
             AttributeValues=[new(){Id=Guid.NewGuid(),CategoryId=category,DefinitionId=definition,TextValue="Valor histórico no editable por el formulario"}]});
         await db.SaveChangesAsync();
         var script=migrator.GenerateScript("20261116181150_CompaniesAndEquipmentCustodies","20261127183955_DynamicAssetCategories",MigrationsSqlGenerationOptions.Idempotent);
-        await db.Database.ExecuteSqlRawAsync(script);await db.Database.ExecuteSqlRawAsync(script);Assert.Empty(await db.Database.GetPendingMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());
+        await db.Database.ExecuteSqlRawAsync(script);await db.Database.ExecuteSqlRawAsync(script);Assert.Contains("20261127183955_DynamicAssetCategories",await db.Database.GetAppliedMigrationsAsync());await db.Database.MigrateAsync();Assert.Empty(await db.Database.GetPendingMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal("LEGACY_CODE",(await db.Equipment.SingleAsync()).Code);Assert.Equal(category,(await db.Equipment.SingleAsync()).CategoryId);Assert.StartsWith("CAT-",(await db.Categories.SingleAsync()).Code);
         Assert.Empty(await db.CharacteristicRevisions.ToListAsync());Assert.Equal("Computer",(await db.Categories.SingleAsync()).TechnicalProfile);
         var backfilled=(await f.Service.SchemaAsync(category)).Category;

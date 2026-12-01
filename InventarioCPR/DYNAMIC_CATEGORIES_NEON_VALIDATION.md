@@ -1,5 +1,6 @@
 # Categorías dinámicas — validación real autorizada
 
+**Alcance histórico:** estos resultados pertenecen a la primera versión publicada en fb40096, anterior a la corrección de fichas completamente configurables del30/11. No acreditan una migración o validación remota de esa corrección. Estado actual local y nueva migración en `CONFIGURABLE_FORMS.md`/`CONFIGURABLE_FORMS_SCHEMA.md`; no extender autorizaciones de este documento al trabajo nuevo.
 **27 de noviembre de 2026. Resultado: validación real aprobada; código sin commit/push/despliegue.** Se aplicó exclusivamente `20261127183955_DynamicAssetCategories` a la rama autorizada y se operó mediante un host HTTPS local con Neon/Cloudinary reales. No se conectó a production ni se modificaron credenciales, roles o certificados.
 
 **Autorización posterior:** el usuario pidió «subilo» después de esta entrega. Se autoriza publicar el módulo/documentación revisados y comprobar Render. Este documento conserva los resultados del cierre de validación anterior a esa subida; no autoriza repetir migraciones, cambiar destinos/secretos ni limpiar datos.

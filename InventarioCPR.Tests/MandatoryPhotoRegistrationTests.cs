@@ -82,6 +82,12 @@ public sealed class MandatoryPhotoRegistrationTests
             Inspector = "Inspector ficticio", VerifyNow = true, Verifier = "Verificador ficticio", Observation = "Nota ficticia"
         };
         var inspector = input.Inspector;
+        // This regression exercises the specialized storage, now explicitly selected by schema.
+        using(var schema=f.Db()){
+            var category=new EquipmentCategory{Id=Guid.NewGuid(),Name="Laptop",TechnicalProfile="Computer"};schema.Categories.Add(category);
+            foreach(var kind in new[]{"Processor","Ram","Storage"})schema.CategoryAttributeDefinitions.Add(new(){Id=Guid.NewGuid(),CategoryId=category.Id,Key="configured_"+kind.ToLowerInvariant(),Label=kind,ValueKind=TechnicalValueKind.Text,ControlKind=kind,Revision=1});
+            await schema.SaveChangesAsync();input.CategoryId=category.Id;input.ExpectedCategoryRevision=0;
+        }
         input.Inspector = null;
         var id = await f.Inventory.SaveAsync(input);
         using (var check = f.Db()) Assert.Empty(await check.Inspections.ToListAsync());

@@ -224,7 +224,9 @@ Los cortes son guiados por el contenido. En inventario, el listado mantiene todo
 
 La tabla de Inventario conserva nueve columnas: Foto, Codigo, Activo, Categoria, Area, Responsable, Condicion, Disponibilidad y Acciones. Cambia a tarjetas cuando el contenedor del listado mide como maximo 61.99rem; las tarjetas usan dos columnas entre 42rem y 61.99rem y una por debajo de 42rem. Es una regla de ancho de contenedor, no una reserva de espacio para un panel lateral.
 
-En Categorias, catalogo y editor comparten una superficie blanca en dos columnas; se apilan a 64rem o menos. El catalogo usa dos columnas de tarjetas en ese tramo y una a 40rem o menos, donde tambien se apilan los campos del editor y las opciones de seleccion. Los campos compartidos de caracteristicas pasan de dos columnas a una a 48rem o menos. Las acciones y los selectores de seccion permiten ajuste de linea, con seleccion violeta y foco visible.
+En Categorias y Biblioteca reutilizable, catalogo y editor comparten una superficie blanca con una rejilla de `minmax(13rem, 1fr) minmax(0, 2.5fr)` y separacion de 1.5rem. La lista se alinea al inicio tanto en su celda como en su contenido: conserva tarjetas compactas junto a un editor alto, sin estirarse para igualar su altura. A 64rem o menos, lista y editor se apilan y la lista usa dos columnas de tarjetas. A 40rem o menos, lista y campos administrativos pasan a una columna, el panel reduce su relleno de 1.25rem a 1rem y los botones de subseccion comparten el ancho disponible.
+
+El editor de especificaciones usa dos columnas con separacion de 1rem y pasa a una a 40rem o menos. La rejilla propia de los bloques de captura configurados pasa de dos columnas a una a 48rem o menos. Filas de grupo y discos usan `fieldset` con ancho minimo cero; acciones de fila y modulos RAM permiten ajuste de linea. Las barras de acciones y los selectores de subseccion tambien se ajustan en varias lineas, conservando etiquetas completas, seleccion violeta y foco visible.
 
 ### Regla responsive e Impeccable
 
@@ -264,15 +266,28 @@ Los controles usan esquinas compactas de 0.5rem, los paneles 0.75rem y los bloqu
 - Operaciones e historial y Empresas, personal y areas son vistas separadas con seleccion visible. Los catalogos usan lista/editor en dos columnas y se apilan bajo 48rem, sin agregar un lateral permanente al listado de inventario.
 
 ### Catalogo de categorias
-- Ruta `/categorias`, con busqueda, Nueva categoria y lista con codigo, estado, perfil y conteos de definitivos y borradores. La escritura del catalogo corresponde a Administrador y Sistemas; los controles de escritura quedan deshabilitados sin permiso.
-- Datos, Características y Vista previa organizan el editor con seleccion explicita; las dos ultimas se habilitan tras guardar la categoria. Datos conserva codigo estable, nombre visible, descripcion opcional, icono, perfil especializado y activacion para nuevas altas.
-- Caracteristicas muestra identificador, tipo, obligatoriedad y estado; permite editar una por vez y reordenar con Subir/Bajar. Orden y validaciones opcionales se despliega con `details`: minimo/maximo solo para numeros y longitud maxima solo para texto. Las listas muestran su editor de opciones segun el tipo. Los nuevos requisitos no bloquean retroactivamente los definitivos anteriores.
-- Vista previa muestra las caracteristicas guardadas con el mismo componente de campos usado en registro y reclasificacion; no registra activos. Para el perfil informatico, un aviso describe el formulario especializado adicional, sin reproducirlo en esta vista.
+- Ruta `/categorias`, titulada Categorías y fichas, con dos tareas: Categorías y Biblioteca reutilizable. Categorias ofrece busqueda, Nueva categoría vacía y lista con codigo, estado y conteos de definitivos y borradores. La escritura del catalogo corresponde a Administrador y Sistemas; los controles de escritura quedan deshabilitados sin permiso.
+- Toda categoria nueva comienza con cero campos especificos, cualquiera sea su nombre o perfil historico. Datos conserva codigo estable, nombre visible, descripcion opcional, icono y activacion; el nombre y el perfil no agregan Marca, Modelo, Serie ni bloques informaticos.
+- Datos, Características y Vista previa organizan el editor; las dos ultimas se habilitan tras guardar la categoria. Tanto estos selectores como Categorías/Biblioteca reutilizable son botones nativos con `aria-pressed`, no un tablist ARIA. La seleccion aplica fondo violeta suave, borde violeta y texto violeta profundo; el foco conserva un contorno violeta de 2px separado 2px del control. La misma seleccion explicita identifica la categoria o entrada de biblioteca abierta.
+- Caracteristicas muestra identificador, tipo, obligatoriedad y estado; permite editar un elemento por vez, crear caracteristicas o grupos, agregar desde biblioteca y reordenar con Subir/Bajar. Las acciones incluyen el nombre del elemento. La ficha vacia explica que solo se agregan las caracteristicas necesarias.
+- Duplicar esta configuración se despliega con `details`, solicita codigo y nombre nuevos y copia campos, bloques, grupos y validaciones, sin activos ni valores. Auditoría de la ficha tambien usa divulgacion nativa; los mensajes de resultado usan `role="status"` y los errores, `role="alert"`.
+
+### Biblioteca reutilizable y editor de especificaciones
+- Una sola biblioteca versionada reune caracteristicas simples, adaptadores de Marca/Modelo/Número de serie, bloques de Procesador, Memoria RAM y módulos, Almacenamiento y discos, Sistema operativo y grupos. Las entradas muestran codigo estable, version, tipo y disponibilidad; la lista compacta permanece alineada al inicio junto al formulario de edicion.
+- La lista usa columnas de rejilla y tarjetas que pueden contraerse; los codigos estables largos se parten dentro de cada tarjeta para evitar invadir la columna del editor en escritorio y conservar el contenido dentro de la lista apilada en tablet y celular.
+- Crear en biblioteca y Guardar versión en biblioteca usan el mismo editor de especificaciones que la categoria. Guardar una version no actualiza categorias automaticamente: Revisar y agregar o Revisar versión abre la especificacion para revisarla y Guardar elemento en categoría aplica explicitamente la version a esa ficha.
+- El editor usa etiquetas asociadas, inputs, selects, textarea y checkboxes nativos. Identificador, tipo y unidad existentes conservan su estabilidad. Ayuda, obligatoriedad en nuevas altas y activacion se muestran de forma directa; Orden y validaciones opcionales usa `details`, con minimo/maximo para numeros y longitud maxima para texto. Las listas permiten agregar opciones con clave, etiqueta y estado activo.
+- Los grupos son de un solo nivel de campos simples, normales o repetibles; no anidan grupos ni ejecutan formulas o codigo. Permitir varias filas controla la repeticion; Cantidades del grupo expone minimo y maximo de filas. Cada campo hijo se edita en su propio `details`; el editor admite hasta 25 campos hijos y cantidades configurables dentro del rango de 0 a 100 para el minimo y de 1 a 100 para el maximo.
+- Desactivar un elemento lo retira de la captura sin eliminar sus datos. Los nuevos requisitos no bloquean retroactivamente los definitivos anteriores.
 
 ### Caracteristicas y registro de activos
-- El renderer compartido ofrece ocho tipos con controles nativos: Texto corto, Texto largo, Número entero, Número decimal, Fecha, Sí / No, Lista desplegable y Selección múltiple. Cada campo muestra etiqueta, unidad cuando existe, obligatoriedad y ayuda con los limites configurados; las opciones historicas seleccionadas se identifican y quedan deshabilitadas.
-- El registro conserva las modalidades rapida y completa; la completa se organiza en Identificación, Características y Control y fotografías, con progreso por pasos en celular. Marca, modelo y serie siguen siendo datos generales, sin duplicarlos como caracteristicas.
-- General muestra las caracteristicas configuradas sin procesador, RAM, discos ni sistema operativo. Informatica conserva esos campos especializados, modulos y detalles avanzados junto a las caracteristicas de categoria. El expediente mantiene su ventana amplia y el historial de caracteristicas, sin panel lateral permanente.
+- `ConfiguredAssetFields` es el renderer compartido de Vista previa, registro rapido, registro completo y edicion. Muestra solo elementos activos de la ficha y respeta su orden; la vista previa permite probar los mismos controles sin guardar activos. Una ficha vacia muestra un mensaje explicativo, sin campos especificos inferidos.
+- Los campos simples ofrecen ocho tipos con controles nativos: Texto corto, Texto largo, Entero, Decimal, Fecha, Sí / No, Selección única y Selección múltiple. Cada campo muestra etiqueta, unidad cuando existe, obligatoriedad y ayuda con los limites configurados; las opciones historicas seleccionadas se identifican y quedan deshabilitadas.
+- Marca, Modelo y Número de serie son adaptadores configurables al almacenamiento existente; solo aparecen en captura cuando se agregan a la ficha, sin una segunda copia general obligatoria. Serie conserva Estado de la serie en un `details`. Procesador, RAM, discos y sistema operativo tambien se agregan explicitamente, sin depender del nombre o perfil de la categoria.
+- Procesador ofrece detalles avanzados en `details`. RAM permite añadir/quitar hasta 32 modulos y marcar He registrado todos los módulos; solo con esa confirmacion y modulos presentes el total se calcula y queda de solo lectura. Almacenamiento admite hasta 32 discos, cada uno con tecnologia, interfaz, capacidad y unidad GB/TB. Estos bloques reutilizan el almacenamiento anterior; desactivarlos conserva los valores historicos.
+- Los grupos de captura usan `fieldset` y `legend` con nombre y numero de fila. Añadir fila/grupo, Subir fila, Bajar fila y Retirar fila son botones nativos, con los extremos de orden y el maximo de filas deshabilitados cuando corresponde. La distribucion permite ajustar las acciones en varias lineas sin recurrir a arrastre como unica interaccion.
+- El registro conserva las modalidades rapida y completa; la completa se organiza en Identificación, Características y Control y fotografías, con progreso por pasos en celular. Codigo, categoria y nombre siguen en la identidad comun y la fotografia principal confirmada sigue siendo necesaria para finalizar una alta. La configuracion determina los campos especificos, no sustituye estos controles comunes.
+- El expediente mantiene su ventana amplia y el historial de caracteristicas, sin panel lateral permanente. Marca/modelo/serie se muestran en el resumen cuando estan configurados o tienen datos conservados; los datos especializados anteriores siguen consultables aunque el bloque ya no este activo para captura.
 - La reclasificacion se abre explicitamente desde Cambiar categoría con revisión de compatibilidad dentro del expediente. Muestra destino y resultado de compatibilidad antes de ofrecer los campos de destino, el motivo y Confirmar cambio de categoría; conserva codigo e historia y no copia valores por coincidencia de nombres.
 
 ### Buttons
@@ -306,14 +321,21 @@ Los controles usan esquinas compactas de 0.5rem, los paneles 0.75rem y los bloqu
 
 ## Do's and Don'ts
 
+### Estado de verificación para publicación —30/11/2026
+
+La ficha unificada y su biblioteca están aprobadas con107pruebas,132comprobaciones responsive y42funcionales sobre Neon/Cloudinary reales; Axe0/overflow0/pageErrors0 en seis tamaños. El solapamiento de códigos largos de biblioteca quedó corregido y obtuvo revisión delta ship. Esta preparación final conserva la interfaz y los tokens, sin rediseño ni controles nuevos. La publicación Render y la comprobación en cámara física/Safari siguen pendientes; no presentar los fixtures como activos reales ni el GET público como validación visual autenticada del nuevo código. Evidencia en CONFIGURABLE_FORMS_NEON_VALIDATION.md y preparación operativa en ../RELEASE_READINESS.md.
+
 ### Do:
 - **Do** reservar el naranja para hitos de registro y estados con significado.
 - **Do** mostrar claramente cuando una funcion aun no esta conectada.
 - **Do** reducir columnas por prioridad y apilar formularios en pantallas estrechas.
 - **Do** usar SVG de trazo consistente para todos los iconos.
+- **Do** partir de una ficha nueva vacia y mantener iguales los campos especificos y su orden en vista previa, registro rapido, completo y edicion.
+- **Do** mantener la biblioteca compacta y alineada al inicio, con seleccion de subseccion visible y comunicada mediante `aria-pressed`.
 
 ### Don't:
 - **Don't** inventar metricas, activos o actividad empresarial para llenar estados vacios.
 - **Don't** convertir marcas de imprenta en decoracion abundante o ruido de fondo.
 - **Don't** usar el color como unico indicador de estado.
 - **Don't** presentar modulos futuros como acciones disponibles.
+- **Don't** inferir campos por el nombre o perfil de una categoria, imponer Marca/Modelo/Serie como campos generales ni aplicar versiones de biblioteca automaticamente a otras fichas.

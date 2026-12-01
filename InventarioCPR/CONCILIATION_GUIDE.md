@@ -1,5 +1,7 @@
 # Revisión sencilla de los 46 registros anteriores
 
+**Actualización30/11/2026:** aquella hoja de46filas es histórica y su archivo temporal puede no estar disponible. El manifiesto privado nuevo `forms-neon-validation-20261130/release-fixtures.private.json` contiene los64activos actuales, todos sus catálogos y fotos. Inventario consolidado en `TEST_DATA_INVENTORY_20261130.md`:59marcadores de prueba y5EQ por confirmar. No conciliar fixtures como si fueran bienes reales, ni asumir que los cinco EQ ya están certificados. La limpieza solo se prepara en `TEST_DATA_RETIREMENT.md`; no se ejecutó.
+
 Preparación de solo lectura: **2026-11-17**. No se guardaron empresas, responsables ni confirmaciones físicas en los equipos existentes.
 
 ## Hoja preparada

@@ -13,7 +13,7 @@ public sealed partial class InventoryDbContext
     private void ProtectCategoryHistory()
     {
         foreach (var entry in ChangeTracker.Entries())
-            if ((entry.Entity is CategoryAttributeDefinition or CategoryAttributeOption or AssetCharacteristicRevision or AssetCharacteristicValue or AssetCharacteristicSelection)
+            if ((entry.Entity is CategoryAttributeDefinition or CategoryAttributeOption or AssetCharacteristicRevision or AssetCharacteristicValue or AssetCharacteristicSelection or AssetCharacteristicGroupRow or CharacteristicLibraryRevision)
                 && entry.State is EntityState.Modified or EntityState.Deleted)
                 throw new InvalidOperationException("Las definiciones y valores históricos se conservan; cree una revisión nueva.");
         if (ChangeTracker.Entries<EquipmentCategory>().Any(e => e.State == EntityState.Deleted))

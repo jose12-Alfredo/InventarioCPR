@@ -78,6 +78,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
     {
         ConfigureOperations(modelBuilder);
         ConfigureCategories(modelBuilder);
+        ConfigureForms(modelBuilder);
         modelBuilder.Entity<EquipmentCategory>(e =>
         {
             e.ToTable("equipment_categories", t => t.HasCheckConstraint("CK_categories_name", "length(btrim(\"Name\")) > 0"));

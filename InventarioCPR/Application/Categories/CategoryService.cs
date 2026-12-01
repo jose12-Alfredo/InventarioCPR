@@ -112,6 +112,7 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         if(await Receipt(db,input.RequestId,input,actor,ct))return;
         var c=await LockCategory(db,input.CategoryId,ct);Require(c.Revision==input.ExpectedCategoryRevision,"La categoría cambió. Recargue sus características.");
         var old=await db.CategoryAttributeDefinitions.AsNoTracking().Include(x=>x.Options).Where(x=>x.CategoryId==c.Id&&x.Key==key).OrderByDescending(x=>x.Revision).FirstOrDefaultAsync(ct);
+        Require(old is null||old.ControlKind==FormKinds.Simple&&old.GroupKey==null,"Use el editor de ficha para modificar bloques o campos de grupo.");
         Require(old is null||old.ValueKind==input.Kind,"El tipo del identificador estable no cambia; cree otra característica.");
         Require(old is null||old.Unit==Clean(input.Unit),"Cambiar la unidad altera el significado histórico; cree otra característica.");
         Require(old is not null||await db.CategoryAttributeDefinitions.Where(x=>x.CategoryId==c.Id).Select(x=>x.Key).Distinct().CountAsync(ct)<100,"Máximo 100 características por categoría.");
@@ -136,8 +137,7 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         for(var i=0;i<orderedKeys.Count;i++)
         {
             var f=fields.Single(f=>f.Key==orderedKeys[i]);var next=i*10;if(f.SortOrder==next)continue;
-            db.CategoryAttributeDefinitions.Add(new(){Id=Guid.NewGuid(),CategoryId=category,Key=f.Key,Revision=f.Revision+1,Label=f.Label,ValueKind=f.ValueKind,Unit=f.Unit,Help=f.Help,IsRequired=f.IsRequired,IsActive=f.IsActive,SortOrder=next,Minimum=f.Minimum,Maximum=f.Maximum,MaxLength=f.MaxLength,
-                Options=f.Options.Select(o=>new CategoryAttributeOption{Id=Guid.NewGuid(),Key=o.Key,Label=o.Label,IsActive=o.IsActive,SortOrder=o.SortOrder}).ToList()});
+            db.CategoryAttributeDefinitions.Add(CloneDefinition(f,f.Revision+1,next));
         }
         c.Revision++;Audit(db,request,command,actor,"Category",category,"CharacteristicOrder",fields.Select(f=>f.Key).ToArray(),orderedKeys);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);

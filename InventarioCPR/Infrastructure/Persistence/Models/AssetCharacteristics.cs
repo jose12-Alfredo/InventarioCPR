@@ -25,6 +25,7 @@ public sealed class AssetCharacteristicRevision
     public string ActorName { get; set; } = "";
     public string? Reason { get; set; }
     public ICollection<AssetCharacteristicValue> Values { get; set; } = new List<AssetCharacteristicValue>();
+    public ICollection<AssetCharacteristicGroupRow> GroupRows { get; set; } = new List<AssetCharacteristicGroupRow>();
 }
 
 public sealed class AssetCharacteristicValue
@@ -41,7 +42,34 @@ public sealed class AssetCharacteristicValue
     public DateOnly? DateValue { get; set; }
     public bool? BooleanValue { get; set; }
     public bool IsSelection { get; set; }
+    public Guid? GroupRowId { get; set; }
+    public AssetCharacteristicGroupRow? GroupRow { get; set; }
     public ICollection<AssetCharacteristicSelection> Selections { get; set; } = new List<AssetCharacteristicSelection>();
+}
+
+public sealed class AssetCharacteristicGroupRow
+{
+    public Guid Id { get; set; }
+    public Guid RevisionId { get; set; }
+    public AssetCharacteristicRevision Revision { get; set; } = null!;
+    public Guid CategoryId { get; set; }
+    public string GroupKey { get; set; } = "";
+    public Guid OccurrenceId { get; set; }
+    public int SortOrder { get; set; }
+}
+
+public sealed class CharacteristicLibraryRevision
+{
+    public Guid Id { get; set; }
+    public Guid IdentityId { get; set; }
+    public int Revision { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string SpecificationJson { get; set; } = "";
+    public bool IsActive { get; set; } = true;
+    public Guid ActorId { get; set; }
+    public string ActorName { get; set; } = "";
+    public DateTimeOffset RecordedAtUtc { get; set; }
 }
 
 public sealed class AssetCharacteristicSelection

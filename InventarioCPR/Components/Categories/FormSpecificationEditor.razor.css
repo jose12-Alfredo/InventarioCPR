@@ -1,0 +1,10 @@
+.spec-editor { min-width:0; }
+.spec-editor__grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.spec-editor input:not([type=checkbox]),.spec-editor select,.spec-editor textarea { width:100%; min-width:0; min-height:2.75rem; margin:.35rem 0 .85rem; padding:.65rem .75rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-surface); color:var(--cpr-text); font:inherit; }
+.spec-editor__check { display:flex; align-items:center; gap:.5rem; min-height:2.75rem; }
+.spec-editor__actions { display:flex; flex-wrap:wrap; gap:1rem; }
+.spec-editor fieldset { border:1px solid var(--cpr-border); padding:1rem; border-radius:var(--radius-sm); margin:1rem 0; min-width:0; }
+.spec-editor summary { cursor:pointer; min-height:2.75rem; padding:.75rem 0; color:var(--cpr-violet-dark); }
+.spec-editor__child { border-bottom:1px solid var(--cpr-border); padding:.5rem 0; }
+.spec-editor :is(input,select,textarea,button,summary):focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+@media(max-width:40rem){.spec-editor__grid { grid-template-columns:minmax(0,1fr); }}

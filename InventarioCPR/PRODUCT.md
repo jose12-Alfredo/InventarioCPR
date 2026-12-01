@@ -12,7 +12,7 @@ El usuario principal es el personal de Inventario/TI del consorcio publicitario.
 
 ## Product Purpose
 
-InventarioCPR controla activos fisicos empresariales, sus responsables, condiciones y evidencias durante toda su vida util. Categorias y caracteristicas configurables permiten registrar bienes generales; el perfil informatico conserva su ficha especializada. El exito consiste en mantener un expediente digital permanente y una trazabilidad historica confiable de cada activo.
+InventarioCPR controla activos fisicos empresariales, sus responsables, condiciones y evidencias durante toda su vida util. El administrador diseña cada ficha desde una categoria vacia, con caracteristicas simples, bloques especializados y grupos normales/repetibles. Ningun nombre o perfil impone campos. El exito consiste en mantener un expediente digital permanente y trazabilidad historica confiable de cada activo.
 
 ## Positioning
 
@@ -20,14 +20,14 @@ Cada activo se trata como un expediente permanente: las nuevas asignaciones, con
 
 ## Operating Context
 
-Es una herramienta empresarial interna utilizada desde escritorio, tablet y celular. Inventario ya registra expedientes y fotografias privadas; la fase local de empresas/asignaciones permite consultar Libre/Ocupado y gestionar custodia auditada. La publicacion de cada fase y su esquema se autorizan por separado; las capturas locales de prueba no se presentan como datos empresariales.
+Es una herramienta empresarial interna utilizada desde escritorio, tablet y celular. Inventario registra expedientes y fotografias privadas; empresas/asignaciones ya publicadas permiten consultar Libre/Ocupado y gestionar custodia auditada. La publicacion de cada fase y su esquema se autorizan por separado; las capturas y datos de prueba no se presentan como hechos empresariales.
 
 ## Capabilities and Constraints
 
 - Blazor Web App con C#, ASP.NET Core e interactividad Interactive Server.
 - Arquitectura monolitica modular con PostgreSQL/Entity Framework Core; Identity separado de los trabajadores y fotografias privadas en Cloudinary.
 - Validaciones criticas en servidor, transacciones y conservacion del historial. Disponibilidad exclusivamente Libre/Ocupado derivada de custodia principal; empresas propietaria/usuaria y areas son independientes.
-- Inicio, Inventario y Asignaciones existentes; empresas/custodias publicadas anteriormente. Categorias dinamicas y formularios generales implementados y validados en Neon/Cloudinary reales, con migracion aplicada solo a test-migracion-inicial y UI probada desde HTTPS local. Codigo nuevo sin publicar. Computer completo conservado. Mantenimientos y lotes/stock siguen siendo futuros.
+- Inicio, Inventario, Asignaciones y primera version de categorias publicados previamente en fb40096. Correccion de fichas completamente configurables validada con Neon/Cloudinary reales: migracion aditiva aplicada solo a test-migracion-inicial, suite107/0/0 y132checksUI; codigo aun sin publicar. CPU/RAM/discos conservan estructuras/historia y son bloques seleccionables, al igual que Marca/Modelo/Serie. Biblioteca actualizada explicitamente por categoria y duplicacion solo de configuracion. Evidencia en CONFIGURABLE_FORMS_NEON_VALIDATION.md. Mantenimientos y lotes/stock siguen siendo futuros.
 - No deben presentarse acciones simuladas como si guardaran informacion.
 - Las reglas confirmadas, propuestas y pendientes conservan la clasificacion de `BUSINESS_RULES.md`.
 
@@ -43,7 +43,9 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 - Reglas y alcance: `BUSINESS_RULES.md`.
 - Estado y decisiones del proyecto: `.opencode/MEMORY.md`.
 - Las pruebas usan fixtures etiquetados: PostgreSQL local desechable y validacion remota autorizada exclusivamente en test-migracion-inicial. No inventar indicadores ni extrapolar esos fixtures a catalogos empresariales reales. Resultados y limites: `ASSIGNMENTS.md` y `ASSIGNMENTS_NEON_VALIDATION.md`.
-- Categorias dinamicas conserva evidencia local simulada y una fase real posterior autorizada, separadas. Uso en `DYNAMIC_CATEGORIES.md`; migracion/fixtures/fotos/resultados reales en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. No se publico codigo de esta fase ni se cargaron catalogos empresariales definitivos.
+- La primera version de categorias conserva evidencia local y real separadas en `DYNAMIC_CATEGORIES.md` y `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`; se publico en fb40096 sin cargar catalogos empresariales definitivos. La correccion actual de ficha unificada permanece local y sustituye su limitacion de perfiles.
+- La correccion de ficha unificada tuvo una etapa local y una posterior real autorizada:107pruebas aprobadas y132checksUI/42funcionales con Neon/Cloudinary. Estado en `CONFIGURABLE_FORMS.md`, esquema `CONFIGURABLE_FORMS_SCHEMA.md` y evidencia `CONFIGURABLE_FORMS_NEON_VALIDATION.md`.
+- Preparacion de publicacion30/11 completada sin nuevas funcionalidades ni publicar. Build/PublishRelease correctos y esquema de tres contextos sin pendientes; Render privado requiere comprobacion del titular.59activos de prueba y5por confirmar identificados en `TEST_DATA_INVENTORY_20261130.md`; limpieza solo preparada. Comenzar uso empresarial requiere confirmar destino/catalogos/datos y autorizar publicacion; no hay catalogos definitivos inventados.
 
 ## Product Principles
 

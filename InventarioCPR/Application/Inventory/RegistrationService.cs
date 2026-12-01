@@ -149,7 +149,16 @@ public sealed partial class InventoryService
         input.CategoryId=category.Id;input.TechnicalProfile=category.TechnicalProfile;
         var fields=await CategoryService.Fields(db,category.Id,ct);
         if(fields.Count>0&&input.ExpectedCategoryRevision!=category.Revision)throw new InventoryValidationException("Las características de la categoría cambiaron; revise y guarde el borrador.");
-        foreach(var field in fields.Where(f=>f.IsActive))CategoryService.Parse(field,input.Characteristics.SingleOrDefault(v=>v.Key==field.Key)??new(){Key=field.Key},field.IsRequired);
+        ValidateRequiredSpecific(fields,input);
+        CategoryService.Require(input.Characteristics.Select(v=>v.Key).Distinct().Count()==input.Characteristics.Count,"Características duplicadas.");
+        foreach(var field in fields.Where(f=>f.IsActive&&f.ControlKind==FormKinds.Simple&&f.GroupKey==null))CategoryService.Parse(field,input.Characteristics.SingleOrDefault(v=>v.Key==field.Key)??new(){Key=field.Key},field.IsRequired);
+        CategoryService.Require(input.CharacteristicGroups.Count<=100&&input.CharacteristicGroups.Select(g=>g.Key).Distinct().Count()==input.CharacteristicGroups.Count,"Grupos duplicados o demasiados grupos.");
+        foreach(var group in fields.Where(f=>f.IsActive&&f.ControlKind==FormKinds.Group)){
+            var data=input.CharacteristicGroups.SingleOrDefault(g=>g.Key==group.Key);var count=data?.Rows.Count??0;
+            CategoryService.Require(count>=Math.Max(group.MinItems,group.IsRequired?1:0)&&count<=group.MaxItems&&(group.IsRepeatable||count<=1),$"{group.Label}: revise la cantidad de filas.");
+            CategoryService.Require(data is null||data.Rows.All(r=>r.Id!=Guid.Empty&&r.Values.Select(v=>v.Key).Distinct().Count()==r.Values.Count)&&data.Rows.Select(r=>r.Id).Distinct().Count()==data.Rows.Count,$"{group.Label}: filas o campos duplicados.");
+            foreach(var row in data?.Rows??[])foreach(var child in fields.Where(f=>f.IsActive&&f.GroupKey==group.Key))CategoryService.Parse(child,row.Values.SingleOrDefault(v=>v.Key==child.Key)??new(){Key=child.Key},child.IsRequired);
+        }
     }
 
     internal static Task<PhotoEvidence?> ConfirmedPrincipalAsync(InventoryDbContext db, Guid id, CancellationToken ct) =>

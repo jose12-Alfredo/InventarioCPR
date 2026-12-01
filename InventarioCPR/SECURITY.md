@@ -1,5 +1,16 @@
 # Acceso y seguridad de InventarioCPR
 
+## Preparación final30/11 — estado efectivo y límites
+
+Build/PublishRelease y revisión de archivos versionables aprobados; no certificados privados/secretos detectados en candidatos ni paquete. Tres contextos al día,42tablas/1145filas,1cuentaIdentity/2clavesDP conservadas. C+A/B privados disponibles localmente/vigentes y descifrado comprobado; no regenerar ni retirar históricos. CredencialNeonresuelta según confirmación del titular17/11: contrastar solo estado/consumidores, no repetir rotación/reset por rutina.
+
+Sin sesión/APIRender no se certifican Environment ni SHA Live desde una respuesta pública. La consulta de/acceso demuestra disponibilidad de esa ruta, no qué conexión/roles/secretos hay en el servicio. Ver matriz de pruebas/manuales en `../RELEASE_READINESS.md` y variables en `../DEPLOYMENT.md`. fb40096 no interpreta grupos/bloques: coordinar ventana sin escrituras y usar binario compatible; noDown de esquema ni borrado de llavero. No se cambiaron cuentas/roles/configuración/secretos ni se hizo login con contraseña.
+
+## Ficha completamente configurable — validación real 2026-11-30
+
+Administrador/Sistemas gestionan biblioteca y fichas con actor Identity verificado; Consulta solo lee. Una categoría/perfil no autoriza campos: los adaptadores de escritura se resuelven de su configuración vigente. Campos ocultos/no tocados se restauran desde persistencia, validando los cambios explícitos; biblioteca/grupos son metadata tipada, no código ejecutable. Clases de bloque cerradas, grupos sin anidación y cantidades acotadas. Versiones/filas/historia inmutables y duplicación sin datos. Casos backend y UI en `CONFIGURABLE_FORMS.md`.
+
+Autorización posterior permitió aplicar ConfigurableCategoryForms solo a test-migracion-inicial y crear fixtures reales. Suite107/0/0, UI132checks y conservación de42tablas aprobados; Identity/security/historial sin delta. Dos claves DP descifradas y roundtrip entreprocesos sin generación automática; cookies UI con proveedor efímero de transporte, sin password-login ni cambios de cuentas/roles/credenciales. Sin production/commit/push/despliegue/limpieza. Evidencia de esta corrección en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`; la sección siguiente acredita la versión anterior.
 ## Validación real de categorías — 2026-11-27
 
 Migración DynamicAssetCategories aplicada únicamente a test-migracion-inicial/br-flat-smoke-b4kdmosq tras recuperación ensayada. Historial/Identity/llavero anteriores conservados. Cookie controlada desde la cuenta existente para transporte HTTPS local; no password-login real ni nuevos usuarios/roles. Consulta comprobada con cookie restringida; los workers ficticios siguen separados de Identity.

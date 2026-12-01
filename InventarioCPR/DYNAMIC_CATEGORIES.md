@@ -1,5 +1,6 @@
 # Categorías dinámicas y características personalizables
 
+**Corrección posterior 2026-11-30:** la versión de este documento imponía campos mediante Computer/General y no cumplía la autonomía completa solicitada. `CONFIGURABLE_FORMS.md` y `CONFIGURABLE_FORMS_SCHEMA.md` reemplazan esa regla: nuevas categorías vacías, biblioteca/bloques/grupos seleccionables, mismos controles en preview/captura y guardado parcial conservador. La migración anterior se conserva; ConfigurableCategoryForms ya aplicada solo a test-migracion-inicial y validada107/0/0+132checksUI. Evidencia en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`; código aún sin publicar. El contenido siguiente describe la primera versión y sus pruebas históricas.
 **Implementación y validación real autorizada, 27 de noviembre de 2026.** La migración base ya está aplicada exclusivamente en test-migracion-inicial. Crear categorías, características y opciones **no requiere código ni nuevas migraciones**. Se crearon cuatro categorías y activos generales desde UI con Neon/Cloudinary reales; suite Release99/0/0 y162checks responsive aprobados. Evidencia/fixtures/recuperación en **DYNAMIC_CATEGORIES_NEON_VALIDATION.md**. Sin cambios de production/DP ni commit/push/despliegue.
 
 ## Funcionalidades implementadas

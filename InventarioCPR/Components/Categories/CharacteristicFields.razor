@@ -2,7 +2,7 @@
 @using InventarioCPR.Infrastructure.Persistence.Models
 
 <div class="characteristic-fields">
-@foreach(var field in Fields.Where(f=>f.IsActive).OrderBy(f=>f.SortOrder).ThenBy(f=>f.Key))
+@foreach(var field in Fields.Where(f=>f.IsActive&&f.ControlKind==FormKinds.Simple).OrderBy(f=>f.SortOrder).ThenBy(f=>f.Key))
 {
     var value=Get(field.Key);var id=$"{prefix}-{field.Key}";var help=id+"-help";
     <div class="characteristic-fields__field" @key="field.Key">

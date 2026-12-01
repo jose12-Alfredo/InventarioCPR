@@ -55,6 +55,39 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicGroupRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("GroupKey")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId", "CategoryId");
+
+                    b.HasIndex("RevisionId", "GroupKey", "OccurrenceId")
+                        .IsUnique();
+
+                    b.ToTable("asset_characteristic_group_rows", (string)null);
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicRevision", b =>
                 {
                     b.Property<Guid>("Id")
@@ -137,6 +170,9 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DefinitionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("GroupRowId")
+                        .HasColumnType("uuid");
+
                     b.Property<long?>("IntegerValue")
                         .HasColumnType("bigint");
 
@@ -160,10 +196,17 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DefinitionId", "IntegerValue");
 
+                    b.HasIndex("GroupRowId", "DefinitionId")
+                        .IsUnique()
+                        .HasFilter("\"GroupRowId\" IS NOT NULL");
+
                     b.HasIndex("RevisionId", "CategoryId");
 
                     b.HasIndex("RevisionId", "DefinitionId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"GroupRowId\" IS NULL");
+
+                    b.HasIndex("GroupRowId", "RevisionId", "CategoryId");
 
                     b.ToTable("asset_characteristic_values", null, t =>
                         {
@@ -180,6 +223,17 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ControlKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Simple");
+
+                    b.Property<string>("GroupKey")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("Help")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -188,6 +242,9 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("IsRepeatable")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsRequired")
                         .HasColumnType("boolean");
@@ -202,12 +259,26 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid?>("LibraryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("LibraryRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxItems")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(25);
+
                     b.Property<int?>("MaxLength")
                         .HasColumnType("integer");
 
                     b.Property<decimal?>("Maximum")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("MinItems")
+                        .HasColumnType("integer");
 
                     b.Property<decimal?>("Minimum")
                         .HasPrecision(18, 4)
@@ -274,6 +345,57 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("category_attribute_options", (string)null);
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.CharacteristicLibraryRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("IdentityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SpecificationJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code", "Revision")
+                        .IsUnique();
+
+                    b.HasIndex("IdentityId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("characteristic_library_revisions", (string)null);
                 });
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.CommercialModel", b =>
@@ -1447,6 +1569,18 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicGroupRow", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicRevision", "Revision")
+                        .WithMany("GroupRows")
+                        .HasForeignKey("RevisionId", "CategoryId")
+                        .HasPrincipalKey("Id", "CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Revision");
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicRevision", b =>
                 {
                     b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.EquipmentCategory", "Category")
@@ -1503,7 +1637,15 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicGroupRow", "GroupRow")
+                        .WithMany()
+                        .HasForeignKey("GroupRowId", "RevisionId", "CategoryId")
+                        .HasPrincipalKey("Id", "RevisionId", "CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Definition");
+
+                    b.Navigation("GroupRow");
 
                     b.Navigation("Revision");
                 });
@@ -1878,6 +2020,8 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.AssetCharacteristicRevision", b =>
                 {
+                    b.Navigation("GroupRows");
+
                     b.Navigation("Values");
                 });
 

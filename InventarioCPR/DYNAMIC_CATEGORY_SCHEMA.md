@@ -1,5 +1,6 @@
 # Esquema de categorías y valores generales
 
+**Extensión posterior 2026-11-30:** mantener esta migración aplicada intacta. El esquema adicional de biblioteca, definición completa de ficha y filas repetibles está en `CONFIGURABLE_FORMS_SCHEMA.md` (20261130165025_ConfigurableCategoryForms), ya aplicado con autorización solo a test-migracion-inicial; no repetir. Evidencia en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`. Ya no se usa perfil/nombre para imponer campos; las descripciones Computer/General siguientes corresponden a la versión anterior.
 **Aplicado con autorización solo a Neon test-migracion-inicial, 2026-11-27.** Migración `20261127183955_DynamicAssetCategories`, branch br-flat-smoke-b4kdmosq/endpoint ep-raspy-dream-b476uukh. Preflight, recuperación local de36tablas/574filas, aplicación y preservación aprobados; evidencia en `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. No autoriza otra rama ni publicación.
 
 ## Arquitectura
