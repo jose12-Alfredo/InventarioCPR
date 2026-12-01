@@ -2,6 +2,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Models;
 
 public sealed class EquipmentCategory
 {
+    public string? AssetCodePrefix { get; set; }
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
     // Metadata for future forms; existing computer technical editing remains unchanged.

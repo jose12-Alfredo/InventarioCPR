@@ -1,5 +1,9 @@
 # Retiro controlado de datos ficticios — preparado, NO ejecutado
 
+**EstadoUXrealposterior01/12:** nueva migración ya aplicada solo aramaautorizada;estadoactual81activos/36fotos/19categorías/44tablas. Esta validaciónretuvo16activosficticiosnuevos(10borradoresdeconcurrencia,6definitivos),6fotosauthenticatedynuevascategoríasdeprueba/copia. IDs/manifiesto en `SIMPLIFIED_UX_NEON_VALIDATION.md`. No eliminar ni reutilizarreservasdecódigosni reiniciarcounters;la limpieza no fueautorizada.No seleccionarporprefijo/rango/carpeta.Losconteos65previos aUXy64del inventarioanteriorno son totalesactuales.
+
+**Extensión local UX01/12:** esta fase no limpió ni agregó fixtures remotos. Si se autoriza aplicar SimplifiedInventoryExperience, el respaldo/procedimiento deberá incluir las nuevas tablas de contadores y reservas: **no eliminar reservas de códigos ni reiniciar contadores al retirar un activo ficticio**. El contador y la reserva permanente forman parte de la garantía de no reutilización. El total remoto auditado de42tablas de abajo es histórico, no una afirmación de que la nueva migración ya se aplicó. Ver `SIMPLIFIED_UX.md`.
+
 ## Procedimiento vigente — consolidación 30/11/2026
 
 El usuario solicitó identificar **todas las fases**, preparar la limpieza y **no eliminar aún**. Inventario actual en `TEST_DATA_INVENTORY_20261130.md`:64activos (59marcadores explícitos/5por confirmar),6empresas ficticias,22de26personas con marcador,6de11categorías con marcador y30fotos (29enactivos ficticios/1enEQ-5por confirmar). Auditoría42tablas/1145filas, todas las FKs exportadas,30recursos Cloudinary comprobados; cuatro reservas sin evidencia no existen actualmente como recurso remoto. No hubo DELETE, desactivaciones, cambios de trigger ni destrucción de fotos.

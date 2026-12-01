@@ -29,7 +29,7 @@ public sealed class FormSpecification
     public List<FormSpecification> Children { get; set; } = [];
 }
 public sealed record LibraryEdit(Guid RequestId,Guid IdentityId,int ExpectedRevision,string Code,string Name,FormSpecification Specification,bool IsActive=true);
-public sealed record LibraryItem(Guid IdentityId,int Revision,string Code,string Name,bool IsActive,FormSpecification Specification);
+public sealed record LibraryItem(Guid IdentityId,int Revision,string Code,string Name,bool IsActive,FormSpecification Specification,IReadOnlyList<string>? UsedBy=null);
 public sealed class CharacteristicGroupInput
 {
     public string Key { get; set; } = "";

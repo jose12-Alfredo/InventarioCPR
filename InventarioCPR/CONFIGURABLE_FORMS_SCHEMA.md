@@ -1,5 +1,9 @@
 # Esquema de fichas configurables y biblioteca
 
+**Autorización posteriorUX01/12:** SimplifiedInventoryExperience ya aplicada exclusivamente a test-migracion-inicial/br-flat-smoke-b4kdmosq;44tablas/3triggersde códigos/cero pendientes. No repetir ni modificar migraciones aplicadas. Backup/recuperación y conservación en `SIMPLIFIED_UX_NEON_VALIDATION.md`; la descripción «preparada/no aplicada» del siguiente párrafo corresponde a la etapa local previa.
+
+**Extensión local posterior01/12/2026:** se conserva intacta esta migración ya aplicada. `SIMPLIFIED_UX.md` documenta la nueva columna de prefijo y dos tablas de contador/reservas en20261201144321_SimplifiedInventoryExperience, **preparada y probada localmente, no aplicada a Neon**. Las identidades/tipos/opciones/FKs de fichas anteriores se conservan; la generación de claves nuevas ocurre en servidor, no por reescribir historia.
+
 **30/11/2026 — migración aditiva aplicada con autorización solo a test-migracion-inicial.** Se conserva intacta `20261127183955_DynamicAssetCategories`. **`20261130165025_ConfigurableCategoryForms` ya aplicada**: 42tablas,4triggers nuevos,cero pendientes. Respaldo/recuperación y conservación en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`. No repetir ni ejecutar en otro destino sin autorización.
 
 ## Extensión del modelo anterior

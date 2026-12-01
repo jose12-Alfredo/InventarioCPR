@@ -12,7 +12,8 @@ public sealed partial class CategoryService
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
         var rows=await db.CharacteristicLibrary.AsNoTracking().Where(x=>!db.CharacteristicLibrary.Any(n=>n.IdentityId==x.IdentityId&&n.Revision>x.Revision)).OrderBy(x=>x.Name).ToListAsync(ct);
-        return rows.Select(x=>new LibraryItem(x.IdentityId,x.Revision,x.Code,x.Name,x.IsActive,JsonSerializer.Deserialize<FormSpecification>(x.SpecificationJson)!)).ToList();
+        var usage=await db.CategoryAttributeDefinitions.AsNoTracking().Where(d=>d.LibraryId!=null&&!db.CategoryAttributeDefinitions.Any(n=>n.CategoryId==d.CategoryId&&n.Key==d.Key&&n.Revision>d.Revision)).Select(d=>new{d.LibraryId,name=d.Category.Name}).Distinct().ToListAsync(ct);
+        return rows.Select(x=>new LibraryItem(x.IdentityId,x.Revision,x.Code,x.Name,x.IsActive,JsonSerializer.Deserialize<FormSpecification>(x.SpecificationJson)!,usage.Where(u=>u.LibraryId==x.IdentityId).Select(u=>u.name).ToArray())).ToList();
     }
     private static void ValidateSpec(FormSpecification s,bool child=false)
     {
@@ -42,14 +43,20 @@ public sealed partial class CategoryService
     }
     public async Task SaveLibraryAsync(LibraryEdit input,CancellationToken ct=default)
     {
-        var actor=await ActorAsync();ValidateSpec(input.Specification);var code=input.Code.Trim().ToUpperInvariant();Require(input.IdentityId!=Guid.Empty&&Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$")&&!string.IsNullOrWhiteSpace(input.Name)&&input.Name.Length<=160,"Código/nombre de biblioteca inválidos.");
-        await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,input.RequestId,input,actor,ct))return;
+        var actor=await ActorAsync();var command=Json(input);input=input with{Specification=JsonSerializer.Deserialize<FormSpecification>(Json(input.Specification))!};var code=input.Code.Trim().ToUpperInvariant();Require(input.IdentityId!=Guid.Empty&&!string.IsNullOrWhiteSpace(input.Name)&&input.Name.Length<=160,"Indique un nombre de biblioteca de hasta 160 caracteres.");
+        await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,input.RequestId,command,actor,ct))return;
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7721002)",ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.IdentityId.ToString()},3))",ct);
         var old=await db.CharacteristicLibrary.Where(x=>x.IdentityId==input.IdentityId).OrderByDescending(x=>x.Revision).FirstOrDefaultAsync(ct);Require((old?.Revision??0)==input.ExpectedRevision,"La biblioteca cambió; recargue antes de editar.");
+        if(code.Length==0){code=old?.Code??("LIB-"+input.IdentityId.ToString("N").ToUpperInvariant());var stem=code;for(var suffix=2;old is null&&await db.CharacteristicLibrary.AnyAsync(x=>x.Code==code,ct);suffix++)code=stem+"-"+suffix;}
+        Require(Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$"),"Código interno de biblioteca inválido.");
+        var historical=old is null?[]:LibraryFields(JsonSerializer.Deserialize<FormSpecification>(old.SpecificationJson)!);
+        if(old is not null){var previous=JsonSerializer.Deserialize<FormSpecification>(old.SpecificationJson)!;Require(input.Specification.Key==previous.Key,"La identidad interna se conserva.");}
+        AssignKeys(input.Specification,historical);ValidateSpec(input.Specification);
         Require(!await db.CharacteristicLibrary.AnyAsync(x=>x.Code==code&&x.IdentityId!=input.IdentityId,ct),"Ya existe ese código en la biblioteca.");
         if(old is not null){var prior=JsonSerializer.Deserialize<FormSpecification>(old.SpecificationJson)!;Require(old.Code==code&&prior.Kind==input.Specification.Kind&&prior.ValueKind==input.Specification.ValueKind&&prior.Unit==input.Specification.Unit,"Código, tipo y unidad son estables; cree otra característica.");}
         db.CharacteristicLibrary.Add(new(){Id=Guid.NewGuid(),IdentityId=input.IdentityId,Revision=input.ExpectedRevision+1,Code=code,Name=input.Name.Trim(),SpecificationJson=Json(input.Specification),IsActive=input.IsActive,ActorId=actor.Id,ActorName=actor.Name,RecordedAtUtc=DateTimeOffset.UtcNow});
-        Audit(db,input.RequestId,input,actor,"Library",input.IdentityId,"LibrarySave",old is null?null:new{old.Revision},new{Revision=input.ExpectedRevision+1});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+        Audit(db,input.RequestId,command,actor,"Library",input.IdentityId,"LibrarySave",old is null?null:new{old.Revision},new{Revision=input.ExpectedRevision+1});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
     }
     private static CategoryAttributeDefinition Definition(FormSpecification s,Guid category,int revision,string? group,Guid? library,int? libraryRevision)=>new()
     {
@@ -59,8 +66,10 @@ public sealed partial class CategoryService
     };
     public async Task BindAsync(Guid request,Guid category,int expectedRevision,FormSpecification specification,Guid? library=null,int? libraryRevision=null,CancellationToken ct=default)
     {
-        var actor=await ActorAsync();ValidateSpec(specification);var command=new{request,category,expectedRevision,specification,library,libraryRevision};await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,request,command,actor,ct))return;
-        var c=await LockCategory(db,category,ct);Require(c.Revision==expectedRevision,"La ficha cambió; actualice su configuración.");var fields=await Fields(db,category,ct);var prior=fields.SingleOrDefault(f=>f.Key==specification.Key);
+        var actor=await ActorAsync();var command=Json(new{request,category,expectedRevision,specification,library,libraryRevision});specification=JsonSerializer.Deserialize<FormSpecification>(Json(specification))!;await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,request,command,actor,ct))return;
+        var c=await LockCategory(db,category,ct);Require(c.Revision==expectedRevision,"La ficha cambió; actualice su configuración.");var fields=await Fields(db,category,ct);
+        if(library is{} chosen&&fields.Any(f=>f.Key==specification.Key&&f.LibraryId!=chosen))specification.Key="";
+        AssignKeys(specification,fields);ValidateSpec(specification);var prior=fields.SingleOrDefault(f=>f.Key==specification.Key);
         Require(prior is not null||fields.Count(f=>f.GroupKey==null)<100,"Máximo 100 elementos de ficha.");
         Require(prior?.GroupKey is null,"La clave pertenece a un campo de grupo; edite su grupo.");
         if(library is{} id){var entry=await db.CharacteristicLibrary.SingleOrDefaultAsync(l=>l.IdentityId==id&&l.Revision==libraryRevision,ct);Require(entry is not null&&entry.IsActive,"Versión de biblioteca no disponible.");var librarySpec=JsonSerializer.Deserialize<FormSpecification>(entry!.SpecificationJson)!;Require(librarySpec.Kind==specification.Kind&&librarySpec.ValueKind==specification.ValueKind&&librarySpec.Unit==specification.Unit,"Tipo/unidad no corresponden a la biblioteca.");}
@@ -78,8 +87,9 @@ public sealed partial class CategoryService
     internal static CategoryAttributeDefinition CloneDefinition(CategoryAttributeDefinition f,int revision,int order,bool? active=null)=>new(){Id=Guid.NewGuid(),CategoryId=f.CategoryId,Key=f.Key,Revision=revision,Label=f.Label,ValueKind=f.ValueKind,Unit=f.Unit,Help=f.Help,IsRequired=f.IsRequired,IsActive=active??f.IsActive,SortOrder=order,Minimum=f.Minimum,Maximum=f.Maximum,MaxLength=f.MaxLength,ControlKind=f.ControlKind,GroupKey=f.GroupKey,IsRepeatable=f.IsRepeatable,MinItems=f.MinItems,MaxItems=f.MaxItems,LibraryId=f.LibraryId,LibraryRevision=f.LibraryRevision,Options=f.Options.Select(o=>new CategoryAttributeOption{Id=Guid.NewGuid(),Key=o.Key,Label=o.Label,IsActive=o.IsActive,SortOrder=o.SortOrder}).ToList()};
     public async Task<Guid> DuplicateAsync(Guid request,Guid source,int expectedRevision,Guid target,string code,string name,CancellationToken ct=default)
     {
-        var actor=await ActorAsync();code=code.Trim().ToUpperInvariant();Require(target!=Guid.Empty&&Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$")&&!string.IsNullOrWhiteSpace(name)&&name.Length<=120,"Revise código/nombre de la copia.");var command=new{request,source,expectedRevision,target,code,name};await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,request,command,actor,ct))return target;
+        var actor=await ActorAsync();code=code.Trim().ToUpperInvariant();Require(target!=Guid.Empty&&!string.IsNullOrWhiteSpace(name)&&name.Length<=120,"Indique el nombre de la copia.");var command=new{request,source,expectedRevision,target,code,name};await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,request,command,actor,ct))return target;
+        if(code.Length==0){await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7721001)",ct);code="CAT-"+target.ToString("N").ToUpperInvariant();var stem=code;for(var suffix=2;await db.Categories.AnyAsync(x=>x.Code==code,ct);suffix++)code=stem+"-"+suffix;}Require(Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$"),"Código interno inválido.");
         var original=await LockCategory(db,source,ct);Require(original.Revision==expectedRevision,"La ficha de origen cambió.");Require(!await db.Categories.AnyAsync(c=>c.Id==target||c.Code==code||c.Name==name,ct),"Ya existe esa categoría/código.");
-        db.Categories.Add(new(){Id=target,Code=code,Name=name.Trim(),Description=original.Description,Icon=original.Icon,TechnicalProfile="General",IsActive=true,Revision=1});foreach(var field in await Fields(db,source,ct)){var copy=CloneDefinition(field,1,field.SortOrder);copy.CategoryId=target;db.CategoryAttributeDefinitions.Add(copy);}Audit(db,request,command,actor,"Category",target,"CategoryDuplicate",new{source},new{target,code,name});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return target;
+        db.Categories.Add(new(){Id=target,Code=code,Name=name.Trim(),Description=original.Description,Icon=original.Icon,TechnicalProfile="General",AssetCodePrefix=original.AssetCodePrefix,IsActive=true,Revision=1});foreach(var field in await Fields(db,source,ct)){var copy=CloneDefinition(field,1,field.SortOrder);copy.CategoryId=target;db.CategoryAttributeDefinitions.Add(copy);}Audit(db,request,command,actor,"Category",target,"CategoryDuplicate",new{source},new{target,code,name});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);return target;
     }
 }

@@ -7,7 +7,7 @@
 {
     var id=$"{prefix}-{d.Key}";
     <section class="configured-fields__element" data-form-key="@d.Key" data-control-kind="@d.ControlKind" @key="d.Key">
-    @if(d.ControlKind==FormKinds.Simple){<CharacteristicFields Fields="@(new[]{d})" Values="Input.Characteristics" Changed="()=>Changed.InvokeAsync(FormKinds.Simple)" />}
+    @if(d.ControlKind==FormKinds.Simple){<CharacteristicFields Fields="@(new[]{d})" Values="Input.Characteristics" Changed="()=>Changed.InvokeAsync(FormKinds.Simple)" ValidationMessage="ValidationMessage" />}
     else if(d.ControlKind==FormKinds.Group)
     {
         var group=Group(d.Key);<h3>@d.Label <small>@(d.IsRequired?"Obligatorio":"Opcional")</small></h3><p>@d.Help</p>
@@ -45,6 +45,7 @@
     [Parameter] public IReadOnlyList<CategoryAttributeDefinition> Definitions{get;set;}=[];
     [Parameter] public EquipmentInput Input{get;set;}=new();
     [Parameter] public EventCallback<string> Changed{get;set;}
+    [Parameter] public string? ValidationMessage{get;set;}
     private readonly string prefix="form-"+Guid.NewGuid().ToString("N")[..8];
     private bool CalculatesRam=>Input.RamModulesComplete==true&&Input.RamModules.Count>0;
     private Task Notify(string kind){if(!Input.SpecificWrites.Contains(kind)&&FormKinds.BuiltIns.Contains(kind))Input.SpecificWrites.Add(kind);Input.ExplicitSpecificWrites=true;return Changed.InvokeAsync(kind);}

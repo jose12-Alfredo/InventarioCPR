@@ -1,5 +1,7 @@
 # Inventario consolidado de datos de validación — solo identificación
 
+**ActualizaciónUXreal01/12:** el inventario de64activosdeeste documento es histórico. Antes de migrarUXhabía65(incluido elborrador de revisiónanterior); despuésdevalidaciónautorizadahay81activos/36fotos/19categorías.16activosnuevosy6fotosficticiasidentificados en `SIMPLIFIED_UX_NEON_VALIDATION.md` ysu manifiestoexactoexterno. No se eliminóningún datoanterior;noampliarunamanifiestodelimpiezaantiguoautomáticamente.
+
 Auditoría **30/11/2026 20:44 UTC**, transacción RepeatableRead **READ ONLY** en `test-migracion-inicial`, rama `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, TLS VerifyFull. **No autoriza ni ejecuta eliminación, desactivación o conciliación.** No se consultó production.
 
 ## Resumen actual

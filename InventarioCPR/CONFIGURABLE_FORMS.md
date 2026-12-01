@@ -1,5 +1,9 @@
 # Fichas completamente configurables — corrección del catálogo
 
+**ValidaciónUXposterior01/12:** generación automática deidentificadores/códigos yediciónsimplificada ya comprobadas con Neon/Cloudinary reales,114/0/0y84checksUI. MigraciónSimplifiedInventoryExperienceaplicada únicamente a ramaautorizada;commit/pushcondicionalautorizado,sin cambiosconfiguración/DP. Ver `SIMPLIFIED_UX_NEON_VALIDATION.md`. Las notas locales siguientes son históricas.
+
+**Extensión local01/12/2026:** la arquitectura descrita se conserva, pero el flujo administrativo ahora genera códigos/claves automáticamente, usa nombres visibles, edición contextual y búsqueda de biblioteca; los activos nuevos ofrecen código automático/manual. Uso actual, comparación de esfuerzo, capturas y migración adicional preparada en `SIMPLIFIED_UX.md`. No se aplicó esta extensión a Neon ni se publicó. Los detalles de interfaz siguientes describen la fase anterior y deben leerse junto a esa actualización.
+
 **Implementación y validación real autorizada, 30 de noviembre de 2026.** Esta fase corrige la limitación de la versión anterior: **una categoría nueva nace vacía y su nombre o perfil histórico no añade ningún campo**. Todo elemento específico lo configura Administrador/Sistemas. Migración aplicada solo a test-migracion-inicial; suite **107/0/0**, UI **132checks/42funcionales** con Neon/Cloudinary reales. Evidencia exacta en `CONFIGURABLE_FORMS_NEON_VALIDATION.md`. No hubo commit, push, despliegue ni cambios de production/Data Protection.
 
 **Cierre aprobado por el usuario:** preparación final de publicación en `../RELEASE_READINESS.md` y `../DEPLOYMENT.md`, con última auditoría de tres contextos sin pendientes, Build/PublishRelease y revisión de secretos correctos. fb40096 no interpreta bloques/grupos y no sirve como rollback operativo con escrituras. Inventario completo de pruebas en `TEST_DATA_INVENTORY_20261130.md`; limpieza solo preparada, publicación todavía requiere autorización.

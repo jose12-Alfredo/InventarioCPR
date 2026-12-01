@@ -14,9 +14,12 @@ public sealed record RegistrationReadiness(bool IsDraft, int Revision, Guid? Pri
 
 public sealed partial class InventoryService
 {
-    private static EquipmentInput ReadDraft(Equipment equipment) => equipment.DraftPayload is { } json
-        ? JsonSerializer.Deserialize<EquipmentInput>(json) ?? new()
-        : new EquipmentInput { Code = equipment.Code, Name = equipment.Name, Category = "other" };
+    private static EquipmentInput ReadDraft(Equipment equipment)
+    {
+        var input=equipment.DraftPayload is{} json ? JsonSerializer.Deserialize<EquipmentInput>(json)??new() : new EquipmentInput{Code=equipment.Code,Name=equipment.Name,Category="other"};
+        if(input.AutoGenerateCode&&!equipment.Code.StartsWith("~BORRADOR-"))input.Code=equipment.Code;
+        return input;
+    }
 
     private static async Task<EquipmentCategory> RegistrationCategoryAsync(InventoryDbContext db, string key, CancellationToken ct, Guid? categoryId = null)
     {
@@ -38,6 +41,7 @@ public sealed partial class InventoryService
         await access.EnsureWriteAsync();
         if (!CanWrite) throw new InventoryValidationException("Las escrituras de inventario no están habilitadas.");
         if (draftId == Guid.Empty) throw new InventoryValidationException("El borrador necesita un identificador estable.");
+        if(input.Code.TrimStart().StartsWith("~BORRADOR-",StringComparison.OrdinalIgnoreCase))throw new InventoryValidationException("Ese código está reservado para borradores internos. Use su etiqueta patrimonial o el modo automático.");
         // A draft can be incomplete or inconsistent; it cannot be unbounded. No inspection/verification facts
         // are emitted until strict validation succeeds at finalization.
         var json = JsonSerializer.Serialize(input);
@@ -66,10 +70,13 @@ public sealed partial class InventoryService
                 equipment = new Equipment { Id = draftId };
                 db.Equipment.Add(equipment);
             }
-            equipment.Code = Clean(input.Code) ?? $"~BORRADOR-{draftId:N}";
             equipment.Name = Clean(input.Name) ?? "Borrador sin nombre";
             var previousCategory=equipment.CategoryId;
             equipment.Category = await RegistrationCategoryAsync(db, input.Category, ct,input.CategoryId);
+            var previousCode=equipment.Code;
+            equipment.Code = input.AutoGenerateCode
+                ? previousCode is not null&&!previousCode.StartsWith("~BORRADOR-") ? previousCode : await AllocateCodeAsync(db,equipment.Category.AssetCodePrefix,draftId,ct)
+                : Clean(input.Code) ?? $"~BORRADOR-{draftId:N}";
             if(!equipment.Category.IsActive && (previousCategory!=equipment.Category.Id||equipment.RegistrationRevision==0))
                 throw new InventoryValidationException("La categoría está desactivada para altas nuevas.");
             // Persist the submitted draft verbatim, including its schema revision. This preserves

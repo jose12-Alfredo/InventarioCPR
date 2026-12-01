@@ -3,9 +3,9 @@ using InventarioCPR.Infrastructure.Persistence.Models;
 namespace InventarioCPR.Application.Categories;
 
 public sealed record CategoryEdit(Guid RequestId, Guid Id, int ExpectedRevision, string Code, string Name,
-    string? Description, string Icon, string Profile, bool IsActive);
+    string? Description, string Icon, string Profile, bool IsActive, string? AssetCodePrefix = null);
 public sealed record CategoryItem(Guid Id, string Code, string Name, string? Description, string Icon,
-    string Profile, bool IsActive, int Revision, int Definitives, int Drafts);
+    string Profile, bool IsActive, int Revision, int Definitives, int Drafts, string? AssetCodePrefix = null);
 public sealed record OptionEdit(string Key, string Label, bool IsActive = true, int Order = 0);
 public sealed record CharacteristicEdit(Guid RequestId, Guid CategoryId, int ExpectedCategoryRevision, string Key,
     string Label, TechnicalValueKind Kind, string? Help = null, string? Unit = null, bool Required = false,

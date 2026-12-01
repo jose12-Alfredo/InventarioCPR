@@ -1,0 +1,10 @@
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Infrastructure.Persistence.Models
+<section class="form-spec-preview" aria-label="Vista previa inmediata"><h3>Vista previa inmediata</h3><p>No guarda activos.</p><ConfiguredAssetFields @key="signature" Definitions="fields" Input="input" /></section>
+@code{
+    [Parameter] public FormSpecification Spec{get;set;}=new();
+    private List<CategoryAttributeDefinition> fields=[];private EquipmentInput input=new();private string signature="";
+    protected override void OnParametersSet(){var next=System.Text.Json.JsonSerializer.Serialize(Spec);if(next==signature)return;signature=next;input=new();fields=[];Add(Spec,"preview",null);}
+    private void Add(FormSpecification s,string key,string? group){fields.Add(new(){Id=Guid.NewGuid(),Key=key,Label=string.IsNullOrWhiteSpace(s.Label)?"Nuevo campo":s.Label,ControlKind=s.Kind,ValueKind=s.ValueKind,GroupKey=group,IsActive=true,IsRequired=s.Required,Unit=s.Unit,Help=s.Help,Minimum=s.Minimum,Maximum=s.Maximum,MaxLength=s.MaxLength,IsRepeatable=s.Repeatable,MinItems=s.MinItems,MaxItems=s.MaxItems,Options=s.Options.Select((o,i)=>new CategoryAttributeOption{Id=Guid.NewGuid(),Key=o.Key==""?"option"+i:o.Key,Label=o.Label,IsActive=o.IsActive,SortOrder=i}).ToList()});for(var i=0;i<s.Children.Count;i++)Add(s.Children[i],key+"__"+i,key);}
+}

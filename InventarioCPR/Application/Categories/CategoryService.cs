@@ -47,7 +47,7 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
         return await db.Categories.AsNoTracking().OrderBy(x=>x.Name).Select(x=>new CategoryItem(x.Id,x.Code,x.Name,x.Description,x.Icon,x.TechnicalProfile,x.IsActive,x.Revision,
-            db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Definitive),db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Draft))).ToListAsync(ct);
+            db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Definitive),db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Draft),x.AssetCodePrefix)).ToListAsync(ct);
     }
     internal static async Task<List<CategoryAttributeDefinition>> Fields(InventoryDbContext db, Guid id, CancellationToken ct)
     {
@@ -60,27 +60,32 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
         var c=await db.Categories.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new InventoryValidationException("Categoría no encontrada.");
-        var result=new CharacteristicSchema(new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0),await Fields(db,id,ct));
+        var result=new CharacteristicSchema(new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0,c.AssetCodePrefix),await Fields(db,id,ct));
         await tx.CommitAsync(ct);return result;
     }
     public async Task<Guid> SaveCategoryAsync(CategoryEdit input,CancellationToken ct=default)
     {
         var actor=await ActorAsync();Require(input.Id!=Guid.Empty,"Identificador de categoría inválido.");
-        var code=input.Code.Trim().ToUpperInvariant();Require(Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$"),"Código de categoría: use letras, números, guion o guion bajo (hasta 80).");
+        var code=input.Code.Trim().ToUpperInvariant();
+        var prefix=Clean(input.AssetCodePrefix)?.ToUpperInvariant();
+        Require(prefix is null||Regex.IsMatch(prefix,"^[A-Z0-9][A-Z0-9_-]{0,19}$"),"Prefijo: hasta 20 letras, números, guion o guion bajo.");
         Require(Clean(input.Name) is {Length:<=120},"Indique un nombre de categoría de hasta 120 caracteres.");
         Require(input.Description?.Length is not >2000&&Icons.Contains(input.Icon)&&input.Profile is "General" or "Computer","Revise descripción, icono y perfil.");
         await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);
         if(await Receipt(db,input.RequestId,input,actor,ct))return input.Id;
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7721001)",ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.Id.ToString()}, 2))",ct);
         var c=await db.Categories.SingleOrDefaultAsync(x=>x.Id==input.Id,ct);
         if(c is not null)c=await LockCategory(db,input.Id,ct);
+        if(code.Length==0){code=c?.Code??("CAT-"+input.Id.ToString("N").ToUpperInvariant());var stem=code;for(var suffix=2;c is null&&await db.Categories.AnyAsync(x=>x.Code==code,ct);suffix++)code=stem+"-"+suffix;}
+        Require(Regex.IsMatch(code,"^[A-Z0-9][A-Z0-9_-]{0,79}$"),"Código interno inválido.");
         Require((c?.Revision??0)==input.ExpectedRevision,"La categoría cambió. Actualice antes de guardar.");
         if(c is not null){Require(c.Code==code||c.Code=="","El código estable no se modifica; edite el nombre visible.");
             Require(c.TechnicalProfile==input.Profile||!await db.Equipment.AnyAsync(e=>e.CategoryId==c.Id,ct),"El perfil de una categoría utilizada se conserva.");}
-        var before=c is null?null:new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive};
+        var before=c is null?null:new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix};
         if(c is null){c=new(){Id=input.Id};db.Categories.Add(c);}
-        c.Code=code;c.Name=input.Name.Trim();c.Description=Clean(input.Description);c.Icon=input.Icon;c.TechnicalProfile=input.Profile;c.IsActive=input.IsActive;c.Revision++;
-        Audit(db,input.RequestId,input,actor,"Category",c.Id,"CategorySave",before,new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision});
+        c.Code=code;c.Name=input.Name.Trim();c.Description=Clean(input.Description);c.Icon=input.Icon;c.TechnicalProfile=input.Profile;c.IsActive=input.IsActive;c.AssetCodePrefix=prefix;c.Revision++;
+        Audit(db,input.RequestId,input,actor,"Category",c.Id,"CategorySave",before,new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix,c.Revision});
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
         catch(DbUpdateException e)when(e.InnerException is PostgresException{SqlState:PostgresErrorCodes.UniqueViolation}){throw new InventoryValidationException("Ya existe ese código o nombre de categoría.");}
         return c.Id;
@@ -92,6 +97,9 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
     }
     public async Task SaveFieldAsync(CharacteristicEdit input,CancellationToken ct=default)
     {
+        if(string.IsNullOrWhiteSpace(input.Key)||input.Options?.Any(o=>string.IsNullOrWhiteSpace(o.Key))==true){
+            await BindAsync(input.RequestId,input.CategoryId,input.ExpectedCategoryRevision,new(){Key=input.Key,Label=input.Label,ValueKind=input.Kind,Help=input.Help,Unit=input.Unit,Required=input.Required,Active=input.Active,Order=input.Order,Minimum=input.Minimum,Maximum=input.Maximum,MaxLength=input.MaxLength,Options=input.Options?.ToList()??[]},ct:ct);return;
+        }
         var actor=await ActorAsync();var key=Key(input.Key);
         Require(!Reserved.Contains(key),"Ese identificador corresponde a un campo general o informático existente.");
         Require(Clean(input.Label)is{Length:<=160}&&input.Help?.Length is not >1000&&input.Unit?.Length is not >40,"Revise nombre, ayuda y unidad.");

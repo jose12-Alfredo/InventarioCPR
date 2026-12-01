@@ -6,6 +6,7 @@ namespace InventarioCPR.Application.Inventory;
 public sealed class EquipmentInput
 {
     public string Code { get; set; } = "";
+    public bool AutoGenerateCode { get; set; }
     public string Name { get; set; } = "";
     public string Category { get; set; } = "";
     public Guid? CategoryId { get; set; }

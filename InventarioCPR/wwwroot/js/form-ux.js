@@ -1,0 +1,19 @@
+export function focus(id) {
+    const element = document.getElementById(id);
+    if (element) { element.scrollIntoView({block: "center"}); element.focus({preventScroll: true}); }
+}
+export function confirmDiscard() { return window.confirm("Hay cambios sin guardar. ¿Quiere descartarlos?"); }
+export function showEditor(dialog) {
+    if (!dialog.open) { dialog.returnFocus = document.activeElement; dialog.showModal(); }
+    dialog.querySelector("input:not([readonly]):not([type=hidden]),select:not([disabled])")?.focus();
+}
+export function closeEditor(dialog) { if (dialog.open) dialog.close(); dialog.returnFocus?.focus(); }
+if (!window.cprOptionKeyboard) {
+    window.cprOptionKeyboard = true;
+    document.addEventListener("keydown", event => {
+        if (event.key === "Enter" && event.target.matches("[data-option-label]")) {
+            event.preventDefault();
+            event.target.closest("fieldset").querySelector("[data-add-option]")?.click();
+        }
+    });
+}

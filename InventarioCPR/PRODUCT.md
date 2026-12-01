@@ -24,6 +24,10 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 
 ## Capabilities and Constraints
 
+- **Validación real UX posterior01/12:** simplificación aprobada con114/0/0y84checksUI en Neon/Cloudinary; nueva migración aplicada solo a la rama autorizada de pruebas,44tablas y datos previos conservados. Código preparado para publicaciónmainautorizada, sin modificación de configuraciónRender/DP/credenciales. Recorridos reales de usuario forman parte permanente del criterio de terminación; detalles y fixtures en `SIMPLIFIED_UX_NEON_VALIDATION.md`. La evidencia local de la siguiente viñeta se conserva separada.
+
+- **Extensión local01/12/2026:** nombres visibles sin identificadores manuales, códigos automáticos/manuales (automático predeterminado), prefijos configurables, editor contextual y preview inmediata, móvil con selección compacta, biblioteca buscable y guardado explícito. Conserva todos los módulos actuales. Nueva migración SimplifiedInventoryExperience preparada, no aplicada remotamente; no publicado.104pruebas locales/0fallidas/10omitidas y62checksUI. Detalle en `SIMPLIFIED_UX.md`.
+
 - Blazor Web App con C#, ASP.NET Core e interactividad Interactive Server.
 - Arquitectura monolitica modular con PostgreSQL/Entity Framework Core; Identity separado de los trabajadores y fotografias privadas en Cloudinary.
 - Validaciones criticas en servidor, transacciones y conservacion del historial. Disponibilidad exclusivamente Libre/Ocupado derivada de custodia principal; empresas propietaria/usuaria y areas son independientes.
@@ -39,6 +43,8 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 - El resultado no debe sentirse decorativo ni saturado.
 
 ## Evidence on Hand
+
+- Última simplificación UX: comparación equivalente localc29→nuevo con21→18clics,20→11entradas y9→0identificadores técnicos. Recorridos de creación/edición/duplicación/auto-manual/borrador/foto/detalle en escritorio y móvil, sin Neon/Cloudinary reales. Capturas y límites en `SIMPLIFIED_UX.md`. La validación real107/0/0 siguiente pertenece al código publicado anterior.
 
 - Reglas y alcance: `BUSINESS_RULES.md`.
 - Estado y decisiones del proyecto: `.opencode/MEMORY.md`.

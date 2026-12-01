@@ -69,8 +69,11 @@ public sealed class AssignmentTests
     [AssignmentLocalFact]
     public async Task ReviewedIdempotentScriptExecutesAndCanBeRepeatedOnlyInDisposableDatabase()
     {
-        await using var f=await Fixture.Create();using var db=f.Db();var migrator=db.GetService<IMigrator>();
+        await using var f=await DynamicCategoryTests.Fixture.Create(false);using var db=f.Db();var migrator=db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261112200209_EquipmentDraftFinalization");
+        var category=Guid.NewGuid();await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO equipment_categories (\"Id\",\"Name\") VALUES ({category},'Categoría anterior ficticia')");
+        for(var i=0;i<3;i++)await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO equipment (\"Id\",\"Code\",\"Name\",\"CategoryId\") VALUES ({Guid.NewGuid()},{"OLD_"+i},'Activo anterior ficticio',{category})");
+        for(var i=0;i<2;i++)await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO staff_members (\"Id\",\"Name\") VALUES ({Guid.NewGuid()},{"Persona anterior ficticia "+i})");
         var script=migrator.GenerateScript("20261112200209_EquipmentDraftFinalization","20261116181150_CompaniesAndEquipmentCustodies",MigrationsSqlGenerationOptions.Idempotent);
         Assert.DoesNotContain("INSERT INTO companies",script);Assert.DoesNotContain("access_users",script);Assert.DoesNotContain("security.",script);
         await db.Database.ExecuteSqlRawAsync(script);await db.Database.ExecuteSqlRawAsync(script);

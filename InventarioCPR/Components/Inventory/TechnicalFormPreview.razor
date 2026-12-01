@@ -142,7 +142,7 @@
             @if (details is not null)
             {
                 var detailPhotoUrl = details.PhotoUrl;
-                <header class="inventory-workbench__detail-header"><h2>Detalle del equipo</h2><button type="button" class="inventory-workbench__detail-close" aria-label="Cerrar detalle" @onclick="BackToList"><AppIcon Name="close" /></button></header>
+                <header class="inventory-workbench__detail-header"><h2>Detalle del activo</h2><button type="button" class="inventory-workbench__detail-close" aria-label="Cerrar detalle" @onclick="BackToList"><AppIcon Name="close" /></button></header>
                 <div class="inventory-workbench__detail-body">
                     <div class="inventory-workbench__detail-overview">
                         @if (PhotoAvailable(details.PhotoUrl))
@@ -178,7 +178,7 @@
                         @if (details.Assignment is { } currentAssignment) { <h3>Empresa y disponibilidad</h3><dl class="inventory-workbench__summary-facts"><div><dt>Empresa propietaria</dt><dd>@(currentAssignment.OwnerCompany ?? "No registrada")</dd></div><div><dt>Empresa usuaria</dt><dd>@(currentAssignment.UsingCompany ?? "No registrada")</dd></div><div><dt>Área administrativa del activo</dt><dd>@(currentAssignment.OwnerArea ?? "No registrada")</dd></div><div><dt>Disponibilidad registrada</dt><dd>@(currentAssignment.CustodyId is null ? "Libre" : "Ocupado")</dd></div><div><dt>Área del trabajador</dt><dd>@(currentAssignment.WorkerArea ?? "No registrada")</dd></div></dl><p class="inventory-workbench__honest-note">La empresa, el área, la ubicación y la custodia son datos independientes.</p> }
                     }
                     else if (detailTab == 1) {
-                        @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {d.Capacity} {d.Unit}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
+                        @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {FormatCapacity(d.Capacity,d.Unit)}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
                         <h3>Características de la categoría</h3>
                         @if(characteristicHistory.FirstOrDefault() is{} latest){<dl class="inventory-workbench__facts">@foreach(var fact in latest.Values){<div><dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd></div>}</dl>}else{<p>No hay valores adicionales registrados.</p>}
                         @if(characteristicHistory.Count>0){<details><summary>Historial de características</summary>@foreach(var snapshot in characteristicHistory){<h4>Revisión @snapshot.Revision · @snapshot.Category</h4><p>@snapshot.AtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @snapshot.Actor · @snapshot.Reason</p><dl>@foreach(var fact in snapshot.Values){<dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd>}</dl>}</details>}
@@ -239,9 +239,11 @@
             <legend>Identidad del activo</legend>
             <div class="technical-preview__grid">
                 <div class="field">
-                    <label for="asset-code">Código único <span class="technical-preview__required">obligatorio</span></label>
-                    <input id="asset-code" type="text" autocomplete="off" maxlength="80" required @bind="assetCode" @bind:event="oninput" aria-describedby="asset-code-help" />
-                    <small id="asset-code-help">Conserva el código original del equipo.</small>
+                    @if(editingId is null||editingIsDraft){<label for="asset-code-mode">Código del activo</label><select id="asset-code-mode" value="@(autoCode?"automatic":"manual")" @onchange="ChangeCodeMode"><option value="automatic">Automático · no tiene etiqueta patrimonial</option><option value="manual">Manual · ya tiene código patrimonial</option></select>}
+                    <label for="asset-code">@(autoCode?"Código asignado al guardar":"Código patrimonial")</label>
+                    <input id="asset-code" type="text" autocomplete="off" maxlength="80" readonly="@(autoCode||!editingIsDraft)" placeholder="@(autoCode?"Se asignará al guardar":"Escriba el código de la etiqueta")" @bind="assetCode" @bind:event="oninput" aria-describedby="asset-code-help asset-code-error" aria-invalid="@(CodeError?"true":null)" />
+                    <small id="asset-code-help">@(autoCode?$"Numeración automática con prefijo {categorySchema?.Category.AssetCodePrefix??Inventory.DefaultCodePrefix}. Se conserva aunque cambie la categoría o la empresa.":"Necesario para finalizar. Puede quedar pendiente al guardar un borrador.")</small>
+                    @if(CodeError){<small id="asset-code-error" class="technical-preview__feedback--error">@error</small>}
                 </div>
                 <div class="field technical-preview__category">
                     <label for="technical-category">Categoría <span class="technical-preview__required">obligatoria</span></label>
@@ -253,7 +255,8 @@
                 </div>
                 <div class="field">
                     <label for="asset-name">Nombre descriptivo <span class="technical-preview__required">obligatorio</span></label>
-                    <input id="asset-name" type="text" autocomplete="off" maxlength="200" required @bind="assetName" @bind:event="oninput" />
+                    <input id="asset-name" type="text" autocomplete="off" maxlength="200" @bind="assetName" @bind:event="oninput" aria-describedby="asset-name-help" />
+                    <small id="asset-name-help">Necesario para finalizar. El borrador puede estar incompleto.</small>
                 </div>
             </div>
         </fieldset>
@@ -306,7 +309,7 @@
                 </fieldset>
                 }
 
-                @if(activeTab==1){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" />}
+                @if(activeTab==1){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
 
                 @if (activeTab == 2)
                 {
@@ -332,7 +335,7 @@
                 }
             </div>
         }
-        @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" />}
+        @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
         else if (activeTab != 0 && !quick)
         {
             <p class="technical-preview__hint">Seleccione una categoría en Identificación para completar esta sección.</p>
@@ -359,6 +362,7 @@
         }
     </div>
     <div class="technical-preview__actions">
+        @if(editingIsDraft&&readiness?.CanFinalize!=true){<p class="technical-preview__next-step" role="status">@(dirty&&editingId is not null?"Hay cambios sin guardar. Guarde el borrador para revisar los requisitos.":readiness?.Message??"Guarde un borrador para conservar lo completado. Para finalizar también se necesita una fotografía principal.")</p>}
         <div class="technical-preview__step-actions">
             @if (!quick && activeTab > 0) { <button class="btn btn-secondary" type="button" @onclick="() => SetTab(activeTab - 1)">Anterior</button> }
             @if (!quick && activeTab < 2) { <button class="btn btn-secondary" type="button" @onclick="NextStep">Siguiente</button> }
@@ -367,12 +371,13 @@
             <button type="button" class="btn btn-secondary" disabled="@(saving || photoBusy)" @onclick="RequestCloseAsync">@(photosOpen ? "Cerrar" : "Cancelar")</button>
             @if (editingIsDraft)
             {
+                @if(editingId is not null&&!dirty&&readiness?.PrincipalId is null&&!(photosOpen&&(quick||activeTab==2))){<button type="button" class="btn btn-secondary" @onclick="GoToPhotos">Ir a fotografías</button>}
                 <button type="button" class="btn btn-secondary" @onclick="() => SaveAsync(false)" disabled="@(saving || photoBusy || !canWrite)">Guardar borrador</button>
                 <button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite || dirty || photoPending > 0 || readiness?.CanFinalize != true)">@(saving ? "Confirmando…" : "Finalizar registro")</button>
             }
             else
             {
-                <button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite)">@(saving ? "Guardando…" : "Guardar y cerrar")</button>
+                <button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite)">@(saving ? "Guardando…" : "Guardar cambios")</button>
             }
         </div>
     </div>
@@ -651,9 +656,9 @@
 
     private void NextStep()
     {
-        if (activeTab == 0 && (string.IsNullOrWhiteSpace(assetCode) || string.IsNullOrWhiteSpace(assetName) || string.IsNullOrWhiteSpace(selectedCategory)))
+        if (activeTab == 0 && string.IsNullOrWhiteSpace(selectedCategory))
         {
-            error = "Complete código, categoría y nombre antes de continuar.";
+            error = "Seleccione una categoría para ver sus características. El código y el nombre pueden completarse antes de finalizar.";
             focusErrorRequested = true;
             return;
         }
@@ -734,7 +739,7 @@
         ({ } brand, { } model) => $"{brand} · {model}",
         ({ } brand, null) => brand,
         (null, { } model) => model,
-        _ => "Marca y modelo no registrados"
+        _ => ""
     };
 
     private static string CategoryKey(string category) => category switch
@@ -764,7 +769,7 @@
     private static string DetailShortLabel(int index) => index switch
     {
         0 => "General",
-        1 => "Técnica",
+        1 => "Características",
         2 => "Control",
         3 => "Historial",
         4 => "Fotografías",
@@ -825,6 +830,7 @@
         categorySchema=null;characteristicDrafts.Clear();characteristicRevision=0;characteristicHistory=[];
         specificInput=new(){ExplicitSpecificWrites=true};
         assetCode = assetName = null;
+        autoCode=true;
         common = new CommonDraft();
         drafts.Clear();
         dirty = false;
@@ -857,6 +863,7 @@
             characteristicHistory=await CategoryCatalog.HistoryAsync(id);
             specializedHistory=await CategoryCatalog.SpecializedHistoryAsync(id);
             assetCode = input.Code;
+            autoCode=input.AutoGenerateCode;
             assetName = input.Name;
             drafts.Clear();
             common = new CommonDraft
@@ -957,7 +964,7 @@
             var modules = technical.BuildRam(editingIsDraft);
             var input = new EquipmentInput
             {
-                Code = assetCode ?? "", Name = assetName ?? "", Category = selectedCategory,
+                Code = assetCode ?? "", AutoGenerateCode=autoCode, Name = assetName ?? "", Category = selectedCategory,
                 CategoryId=Guid.TryParse(selectedCategory,out var chosen)?chosen:null,TechnicalProfile=categorySchema?.Category.Profile??"General",
                 ExpectedCategoryRevision=categorySchema?.Category.Revision,UpdateCharacteristics=true,ExpectedCharacteristicRevision=characteristicRevision,Characteristics=CurrentCharacteristics,
                 Brand = common.Brand, Model = common.Model, Serial = common.Serial,
@@ -993,6 +1000,7 @@
                 var saved = await Inventory.GetAsync(savedId);
                 if (saved is not null)
                 {
+                    assetCode=saved.Input.Code;
                     HydrateTechnical(Current, saved.Input);
                     if(!editingIsDraft){specificInput=saved.Input;specificInput.ExplicitSpecificWrites=true;specificInput.SpecificWrites=[];}
                     characteristicRevision=saved.Input.ExpectedCharacteristicRevision??0;
@@ -1002,7 +1010,7 @@
             catch { /* Keep the committed ID even if the subsequent read is unavailable. */ }
             try { conditionOptions = await Inventory.GetConditionOptionsAsync(); }
             catch { /* The saved equipment remains committed; the next visit refreshes filter options. */ }
-            search = input.Code.Trim();
+            search = assetCode?.Trim()??"";
             categoryFilter = conditionFilter = "";
             currentPage = 0;
             await RefreshAsync();
@@ -1049,6 +1057,7 @@
     }
 
     private Task SubmitAsync() => editingIsDraft ? FinalizeAsync() : SaveAsync(true);
+    private void GoToPhotos(){quick=false;activeTab=2;photosOpen=true;}
 
     private async Task FinalizeAsync()
     {
@@ -1071,6 +1080,9 @@
     private string selectedCategory = "";
     private string CategoryLabel => categorySchema?.Category.Name??"Categoría no seleccionada";
     private string? assetCode;
+    private bool autoCode=true;
+    private bool CodeError=>error?.Contains("código",StringComparison.OrdinalIgnoreCase)==true;
+    private void ChangeCodeMode(ChangeEventArgs e){autoCode=e.Value?.ToString()=="automatic";if(editingId is null)assetCode=null;dirty=true;}
     private string? assetName;
     private CommonDraft common = new();
     private readonly Dictionary<string, TechnicalDraft> drafts = new();

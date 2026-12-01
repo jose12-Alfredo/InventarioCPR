@@ -1,5 +1,23 @@
 # Reglas de negocio - InventarioCPR
 
+## Decisión vigente — simplificación para operadores no técnicos01/12/2026
+
+**Autorización posterior ejecutada:** migración20261201144321 aplicada solo a test-migracion-inicial/br-flat-smoke-b4kdmosq,114/0/0y84checksUIreales aprobados,datos originales44tablas conservados. Se autoriza commit/pushmain condicionado al cierreRelease/secretos;sin cambiosRender/production/credenciales/DP/limpieza. Evidencia `SIMPLIFIED_UX_NEON_VALIDATION.md`. La etapa de implementación local descrita debajo precede a esta autorización.
+
+El usuario aprobó implementar localmente identificadores internos automáticos y ambas modalidades de código patrimonial, con **automático por defecto** para altas sin etiqueta. No volver a preguntar esa elección. Mantener las reglas de fichas, ocho tipos, bloques/grupos, empresas/áreas/custodias, Libre/Ocupado, fotos/historia y expediente amplio. No autorización de Neon/production/publicación/limpieza/DP. Implementación y evidencia en `SIMPLIFIED_UX.md`; nueva migración aditiva preparada, no aplicada remotamente.
+
+### RN-131 — Identidad interna automática y estable
+
+Categoría, características, opciones, grupos y biblioteca generan sus claves en servidor, resuelven colisiones y mantienen unicidad en su ámbito. Nombres visibles pueden cambiar sin regenerar claves/referencias. Información técnica secundaria y avanzada; no exigirla para trabajo normal. Dos nombres iguales no autorizan fusión ni sobrescritura de identidades diferentes. Biblioteca conserva aplicación explícita por categoría e historia.
+
+### RN-132 — Código patrimonial automático o manual
+
+Código automático predeterminado, prefijo de categoría opcional y general configurable; asignación durable solo al guardar, contador PostgreSQL monotónico y reserva global permanente. NoCOUNT+1, no reutilizar códigos retirados para otro activo, no renumerar existentes al cambiar categorías/prefijos/empresas/custodias. Manual admite etiquetas existentes y conserva formatos comoEQ_1. La tabla de reservas no se elimina con el activo en una excepción de mantenimiento. Avanzar por los pasos del formulario no reserva códigos ni guarda el activo.
+
+### RN-133 — Guardado consciente y requisitos al finalizar
+
+Explorar/previsualizar no guarda. Guardar borrador, Guardar cambios, Finalizar registro y Cancelar son acciones explícitas distintas. Se permiten borradores incompletos; el paso de características requiere categoría, no asignación anticipada de código/nombre. Finalizar exige mínimos/validaciones específicas configuradas y principal fotográfica real confirmada. Cambios pendientes deben poder conservarse o descartarse expresamente, sin guardar por navegación. Ocultar campos no borra hechos/historia; no mostrar ausencia de características ajenas como defecto del activo.
+
 ## Cierre de desarrollo y preparación de publicación —30/11/2026
 
 El usuario aprobó107pruebas/0fallidas y solicitó prepararRender, auditar configuración/secretos y consolidar todas las pruebas para una limpieza posterior. No autorizó commit/push/despliegue, modificación de production, nuevas funcionalidades ni eliminación. Esquema autorizado:6migracionesInventario+1Identity+1DP aplicadas, cero pendientes; no repetirlas. Informe vigente `../RELEASE_READINESS.md`.

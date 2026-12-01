@@ -1,41 +1,73 @@
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Infrastructure.Persistence.Models
+@using Microsoft.AspNetCore.Components.Web
+@inject IJSRuntime JS
 
 <div class="spec-editor">
-<div class="spec-editor__grid"><div><label for="@(prefix+"key")">Identificador estable</label><input id="@(prefix+"key")" maxlength="30" readonly="@Existing" @bind="Spec.Key" /></div><div><label for="@(prefix+"label")">Nombre visible</label><input id="@(prefix+"label")" maxlength="160" @bind="Spec.Label" /></div></div>
-@if(!Child){<label for="@(prefix+"kind")">Elemento</label><select id="@(prefix+"kind")" disabled="@Existing" @bind="Spec.Kind" @bind:after="KindChanged">@foreach(var kind in FormKinds.All){<option value="@kind">@FormKinds.Label(kind)</option>}</select>}
-@if(Spec.Kind==FormKinds.Simple){<label for="@(prefix+"type")">Tipo de dato</label><select id="@(prefix+"type")" disabled="@Existing" @bind="Spec.ValueKind" @bind:after="TypeChanged">@foreach(var t in Enum.GetValues<TechnicalValueKind>()){<option value="@t">@TypeName(t)</option>}</select>}
-<label for="@(prefix+"help")">Ayuda (opcional)</label><textarea id="@(prefix+"help")" rows="2" maxlength="1000" @bind="Spec.Help"></textarea>
-<div class="spec-editor__actions"><label class="spec-editor__check"><input type="checkbox" @bind="Spec.Required" /> Obligatoria en nuevas altas</label><label class="spec-editor__check"><input type="checkbox" @bind="Spec.Active" /> Activa en la ficha</label></div>
-@if(Spec.Kind==FormKinds.Simple)
-{
-    <label for="@(prefix+"unit")">Unidad (opcional)</label><input id="@(prefix+"unit")" readonly="@Existing" maxlength="40" @bind="Spec.Unit" />
-    @if(Spec.ValueKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect){<fieldset><legend>Opciones</legend>@for(var i=0;i<Spec.Options.Count;i++){var index=i;var option=Spec.Options[index];<div class="spec-editor__grid"><div><label for="@(prefix+"option-key-"+index)">Clave de opción @(index+1)</label><input id="@(prefix+"option-key-"+index)" value="@option.Key" @onchange="e=>OptionKey(index,e)" /></div><div><label for="@(prefix+"option-label-"+index)">Etiqueta</label><input id="@(prefix+"option-label-"+index)" value="@option.Label" @onchange="e=>OptionLabel(index,e)" /></div><label class="spec-editor__check"><input type="checkbox" checked="@option.IsActive" @onchange="e=>OptionActive(index,e)" /> Opción activa</label></div>}<button type="button" class="btn btn-secondary" @onclick="AddOption">Añadir opción</button></fieldset>}
-    <details><summary>Orden y validaciones opcionales</summary><div class="spec-editor__grid"><div><label for="@(prefix+"order")">Orden</label><input id="@(prefix+"order")" type="number" min="0" max="10000" @bind="Spec.Order" /></div>
-    @if(Spec.ValueKind is TechnicalValueKind.Number or TechnicalValueKind.Integer){<div><label for="@(prefix+"min")">Mínimo</label><input id="@(prefix+"min")" type="number" step="any" @bind="Spec.Minimum" /></div><div><label for="@(prefix+"max")">Máximo</label><input id="@(prefix+"max")" type="number" step="any" @bind="Spec.Maximum" /></div>}
-    @if(Spec.ValueKind is TechnicalValueKind.Text or TechnicalValueKind.LongText){<div><label for="@(prefix+"length")">Longitud máxima</label><input id="@(prefix+"length")" type="number" min="1" max="@(Spec.ValueKind==TechnicalValueKind.Text?500:8000)" @bind="Spec.MaxLength" /></div>}</div></details>
-}
-else if(Spec.Kind==FormKinds.Group)
-{
-    <label class="spec-editor__check"><input type="checkbox" @bind="Spec.Repeatable" /> Permitir varias filas</label>
-    <details><summary>Cantidades del grupo</summary><div class="spec-editor__grid"><div><label for="@(prefix+"min-items")">Mínimo de filas</label><input id="@(prefix+"min-items")" type="number" min="0" max="100" @bind="Spec.MinItems" /></div><div><label for="@(prefix+"max-items")">Máximo de filas</label><input id="@(prefix+"max-items")" type="number" min="1" max="100" @bind="Spec.MaxItems" /></div></div></details>
-    <h4>Campos del grupo</h4><p>Un nivel de campos simples. No se ejecutan fórmulas ni código.</p>
-    @foreach(var field in Spec.Children){<details class="spec-editor__child" @key="field"><summary>@(string.IsNullOrEmpty(field.Label)?"Nuevo campo":field.Label)</summary><FormSpecificationEditor Spec="field" Child="true" Existing="@(existingChildKeys.Contains(field.Key))" /></details>}
-    <button type="button" class="btn btn-secondary" disabled="@(Spec.Children.Count>=25)" @onclick="()=>Spec.Children.Add(new())">Añadir campo al grupo</button>
-}
-else{<p>Este elemento usa el almacenamiento existente de @FormKinds.Label(Spec.Kind). Desactivarlo no elimina sus datos.</p>}
+    <div class="spec-editor__grid">
+        @if(ShowName){<div><label for="@(prefix+"label")">Nombre visible</label><input id="@(prefix+"label")" maxlength="160" required aria-describedby="@(prefix+"name-error")" @bind="Spec.Label" @bind:event="oninput" @bind:after="Notify" />@if(NameError){<small id="@(prefix+"name-error")" role="alert">@ValidationMessage</small>}</div>}
+        <div><label for="@(prefix+"type")">Tipo de información</label><select id="@(prefix+"type")" disabled="@Existing" value="@EditorType" @onchange="TypeChanged">
+            @foreach(var t in Enum.GetValues<TechnicalValueKind>()){<option value="@("Simple:"+t)">@TypeName(t)</option>}
+            @if(!Child){@foreach(var kind in FormKinds.All.Where(k=>k!=FormKinds.Simple)){<option value="@kind">@FormKinds.Label(kind)</option>}}
+        </select></div>
+    </div>
+    <label class="spec-editor__check"><input type="checkbox" @bind="Spec.Required" @bind:after="Notify" /> Obligatoria al finalizar nuevas altas</label>
+    @if(Spec.Kind==FormKinds.Simple)
+    {
+        @if(Spec.ValueKind is TechnicalValueKind.Number or TechnicalValueKind.Integer || !string.IsNullOrEmpty(Spec.Unit)){
+            <label for="@(prefix+"unit")">Unidad de medida (opcional)</label><input id="@(prefix+"unit")" readonly="@Existing" maxlength="40" placeholder="Por ejemplo: cm, pulgadas, kg" @bind="Spec.Unit" @bind:event="oninput" @bind:after="Notify" />
+        }
+        @if(Spec.ValueKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect){
+            <fieldset><legend>Opciones disponibles</legend><p>Escriba los nombres. Pulse Enter para añadir la siguiente opción.</p>
+                @for(var i=0;i<Spec.Options.Count;i++){var index=i;var option=Spec.Options[index];
+                    <div class="spec-editor__grid"><div><label for="@(prefix+"option-label-"+index)">Opción @(index+1)</label><input id="@(prefix+"option-label-"+index)" data-option-label maxlength="160" value="@option.Label" @oninput="e=>OptionLabel(index,e)" /></div>
+                    <label class="spec-editor__check"><input type="checkbox" checked="@option.IsActive" @onchange="e=>OptionActive(index,e)" /> Disponible</label></div>
+                }
+                <button type="button" data-add-option class="btn btn-secondary" @onclick="AddOption">Añadir opción</button>
+            </fieldset>
+            @if(ValidationMessage?.Contains("opcion",StringComparison.OrdinalIgnoreCase)==true){<p role="alert">@ValidationMessage</p>}
+        }
+    }
+    else if(Spec.Kind==FormKinds.Group)
+    {
+        <label class="spec-editor__check"><input type="checkbox" @bind="Spec.Repeatable" @bind:after="Notify" /> Permitir varias filas</label>
+        <h4>Campos del grupo</h4>
+        @foreach(var field in Spec.Children){<details class="spec-editor__child" open @key="field"><summary>@(string.IsNullOrEmpty(field.Label)?"Nuevo campo":field.Label)</summary><FormSpecificationEditor Spec="field" Child="true" Existing="@(existingChildKeys.Contains(field.Key))" Changed="Notify" /></details>}
+        <button type="button" class="btn btn-secondary" disabled="@(Spec.Children.Count>=25)" @onclick="AddChild">Añadir campo al grupo</button>
+    }
+    else{<p>Usa el almacenamiento existente de @FormKinds.Label(Spec.Kind). Desactivarlo conserva los datos.</p>}
+    <details><summary>Configuración avanzada</summary>
+        <label for="@(prefix+"help")">Ayuda para quien registra el activo</label><textarea id="@(prefix+"help")" rows="2" maxlength="1000" @bind="Spec.Help" @bind:event="oninput" @bind:after="Notify"></textarea>
+        <label class="spec-editor__check"><input type="checkbox" @bind="Spec.Active" @bind:after="Notify" /> Activa en la ficha</label>
+        @if(Spec.Kind==FormKinds.Simple){<div class="spec-editor__grid">
+            @if(Spec.ValueKind is TechnicalValueKind.Number or TechnicalValueKind.Integer){<div><label for="@(prefix+"min")">Mínimo</label><input id="@(prefix+"min")" type="number" step="any" @bind="Spec.Minimum" @bind:after="Notify" /></div><div><label for="@(prefix+"max")">Máximo</label><input id="@(prefix+"max")" type="number" step="any" @bind="Spec.Maximum" @bind:after="Notify" /></div>}
+            @if(Spec.ValueKind is TechnicalValueKind.Text or TechnicalValueKind.LongText){<div><label for="@(prefix+"length")">Longitud máxima</label><input id="@(prefix+"length")" type="number" min="1" max="@(Spec.ValueKind==TechnicalValueKind.Text?500:8000)" @bind="Spec.MaxLength" @bind:after="Notify" /></div>}
+        </div>}
+        @if(Spec.Kind==FormKinds.Group){<div class="spec-editor__grid"><div><label for="@(prefix+"min-items")">Mínimo de filas</label><input id="@(prefix+"min-items")" type="number" min="0" max="100" @bind="Spec.MinItems" @bind:after="Notify" /></div><div><label for="@(prefix+"max-items")">Máximo de filas</label><input id="@(prefix+"max-items")" type="number" min="1" max="100" @bind="Spec.MaxItems" @bind:after="Notify" /></div></div>}
+        <p>Los identificadores internos se generan automáticamente y se conservan al cambiar el nombre.</p>
+        <dl><dt>Identificador interno</dt><dd>@(Spec.Key==""?"Se asignará al guardar":Spec.Key)</dd></dl>
+        @if(Existing&&Spec.Options.Count>0){<details><summary>Identificadores de opciones</summary>@foreach(var o in Spec.Options){<p>@o.Label: @o.Key</p>}</details>}
+    </details>
 </div>
 @code{
-    [Parameter] public FormSpecification Spec{get;set;}=new();[Parameter] public bool Existing{get;set;}[Parameter] public bool Child{get;set;}
+    [Parameter] public FormSpecification Spec{get;set;}=new();
+    [Parameter] public bool Existing{get;set;}
+    [Parameter] public bool Child{get;set;}
+    [Parameter] public bool ShowName{get;set;}=true;
+    [Parameter] public string? ValidationMessage{get;set;}
+    [Parameter] public EventCallback Changed{get;set;}
     private readonly string prefix="spec-"+Guid.NewGuid().ToString("N")[..8]+"-";
     private FormSpecification? previous;private HashSet<string> existingChildKeys=[];
+    private bool focusOption;
+    private bool NameError=>ValidationMessage?.StartsWith("Nombre",StringComparison.OrdinalIgnoreCase)==true;
+    private string EditorType=>Spec.Kind==FormKinds.Simple?"Simple:"+Spec.ValueKind:Spec.Kind;
     protected override void OnParametersSet(){if(!ReferenceEquals(previous,Spec)){previous=Spec;existingChildKeys=Existing?Spec.Children.Where(c=>c.Key!="").Select(c=>c.Key).ToHashSet():[];}}
-    private void KindChanged(){Spec.Children=[];Spec.Options=[];Spec.Minimum=Spec.Maximum=null;Spec.MaxLength=null;}
-    private void TypeChanged(){Spec.Options=[];Spec.Minimum=Spec.Maximum=null;Spec.MaxLength=null;}
-    private void Option(int index,OptionEdit option)=>Spec.Options[index]=option;
-    private void OptionKey(int i,ChangeEventArgs e)=>Option(i,Spec.Options[i] with{Key=e.Value?.ToString()??""});
-    private void OptionLabel(int i,ChangeEventArgs e)=>Option(i,Spec.Options[i] with{Label=e.Value?.ToString()??""});
-    private void OptionActive(int i,ChangeEventArgs e)=>Option(i,Spec.Options[i] with{IsActive=e.Value is true});
-    private void AddOption()=>Spec.Options.Add(new("",""));
+    protected override async Task OnAfterRenderAsync(bool first){if(first||focusOption){await using var module=await JS.InvokeAsync<IJSObjectReference>("import","./js/form-ux.js");if(focusOption){focusOption=false;await module.InvokeVoidAsync("focus",prefix+"option-label-"+(Spec.Options.Count-1));}}}
+    private Task Notify()=>Changed.InvokeAsync();
+    private async Task TypeChanged(ChangeEventArgs e){if(Existing)return;var type=e.Value?.ToString()??"Simple:Text";Spec.Children=[];Spec.Options=[];Spec.Minimum=Spec.Maximum=null;Spec.MaxLength=null;Spec.Unit=null;Spec.Kind=type.StartsWith("Simple:")?FormKinds.Simple:type;if(Spec.Kind==FormKinds.Simple)Spec.ValueKind=Enum.Parse<TechnicalValueKind>(type[7..]);if(Spec.ValueKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect&&Spec.Kind==FormKinds.Simple)Spec.Options.Add(new("",""));await Notify();}
+    private Task OptionLabel(int i,ChangeEventArgs e){Spec.Options[i]=Spec.Options[i] with{Label=e.Value?.ToString()??""};return Notify();}
+    private Task OptionActive(int i,ChangeEventArgs e){Spec.Options[i]=Spec.Options[i] with{IsActive=e.Value is true};return Notify();}
+    private async Task AddOption(){if(Spec.Options.Count>=100)return;Spec.Options.Add(new("",""));focusOption=true;await Notify();}
+    private async Task AddChild(){Spec.Children.Add(new());await Notify();}
     public static string TypeName(TechnicalValueKind t)=>t switch{TechnicalValueKind.Text=>"Texto corto",TechnicalValueKind.LongText=>"Texto largo",TechnicalValueKind.Number=>"Decimal",TechnicalValueKind.Integer=>"Entero",TechnicalValueKind.Date=>"Fecha",TechnicalValueKind.Boolean=>"Sí / No",TechnicalValueKind.Select=>"Selección única",_=>"Selección múltiple"};
 }

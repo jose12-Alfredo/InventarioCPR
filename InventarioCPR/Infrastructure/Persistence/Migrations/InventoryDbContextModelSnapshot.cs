@@ -22,6 +22,34 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.AssetCodeCounter", b =>
+                {
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("LastValue")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Prefix");
+
+                    b.ToTable("asset_code_counters", (string)null);
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.AssetCodeReservation", b =>
+                {
+                    b.Property<string>("CodeNormalized")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CodeNormalized");
+
+                    b.ToTable("asset_code_reservations", (string)null);
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.Area", b =>
                 {
                     b.Property<Guid>("Id")
@@ -649,6 +677,10 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AssetCodePrefix")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Code")
                         .IsRequired()

@@ -29,13 +29,14 @@
                 <input id="@id" type="date" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
                 break;
             case TechnicalValueKind.Number: case TechnicalValueKind.Integer:
-                <input id="@id" type="number" step="@(field.ValueKind==TechnicalValueKind.Integer?"1":"0.0001")" min="@Invariant(field.Minimum)" max="@Invariant(field.Maximum)" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
+                <input id="@id" type="number" step="@(field.ValueKind==TechnicalValueKind.Integer?"1":"0.0001")" min="@Invariant(field.Minimum)" max="@Invariant(field.Maximum)" value="@value.Value" aria-describedby="@help" aria-invalid="@(FieldError(field) is not null?"true":null)" @oninput="e=>Change(value,e.Value?.ToString())" />
                 break;
             default:
                 <input id="@id" type="text" maxlength="@(field.MaxLength??500)" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
                 break;
         }
-        <small id="@help">@field.Help @if(field.Minimum is not null||field.Maximum is not null){<span>Rango: @(Invariant(field.Minimum)??"sin mínimo") a @(Invariant(field.Maximum)??"sin máximo").</span>} @if(field.MaxLength is{} limit){<span>Hasta @limit caracteres.</span>}</small>
+        <small id="@help">@field.Help @if(field.Minimum is not null||field.Maximum is not null){<span>Rango: @(Display(field.Minimum)??"sin mínimo") a @(Display(field.Maximum)??"sin máximo").</span>} @if(field.MaxLength is{} limit){<span>Hasta @limit caracteres.</span>}
+        @if(FieldError(field) is{} problem){<span role="alert">@problem</span>}</small>
     </div>
 }
 @if(!Fields.Any(f=>f.IsActive)){<p>No hay características adicionales configuradas.</p>}
@@ -45,10 +46,15 @@
     [Parameter] public IReadOnlyList<CategoryAttributeDefinition> Fields{get;set;}=[];
     [Parameter] public List<CharacteristicInput> Values{get;set;}=[];
     [Parameter] public EventCallback Changed{get;set;}
+    [Parameter] public string? ValidationMessage{get;set;}
     private readonly string prefix="characteristic-"+Guid.NewGuid().ToString("N")[..8];
     private CharacteristicInput Get(string key){var value=Values.SingleOrDefault(v=>v.Key==key);if(value is null){value=new(){Key=key};Values.Add(value);}return value;}
-    private async Task Change(CharacteristicInput value,string? text){value.Value=text;await Changed.InvokeAsync();}
-    private async Task Select(CharacteristicInput value,string? key){value.Options=string.IsNullOrEmpty(key)?[]:[key];await Changed.InvokeAsync();}
-    private async Task Multi(CharacteristicInput value,ChangeEventArgs e){value.Options=e.Value is string[] items?items.ToList():[];await Changed.InvokeAsync();}
+    private readonly Dictionary<string,string> problems=[];
+    private string? FieldError(CategoryAttributeDefinition field)=>problems.GetValueOrDefault(field.Key)??(ValidationMessage?.StartsWith(field.Label+":",StringComparison.Ordinal)==true?ValidationMessage:null);
+    private void ValidateField(CharacteristicInput value){var field=Fields.Single(f=>f.Key==value.Key);try{CategoryService.Parse(field,value,false);problems.Remove(value.Key);}catch(InventarioCPR.Application.Inventory.InventoryValidationException e){problems[value.Key]=e.Message;}}
+    private async Task Change(CharacteristicInput value,string? text){value.Value=text;ValidateField(value);await Changed.InvokeAsync();}
+    private async Task Select(CharacteristicInput value,string? key){value.Options=string.IsNullOrEmpty(key)?[]:[key];ValidateField(value);await Changed.InvokeAsync();}
+    private async Task Multi(CharacteristicInput value,ChangeEventArgs e){value.Options=e.Value is string[] items?items.ToList():[];ValidateField(value);await Changed.InvokeAsync();}
     private static string? Invariant(decimal? value)=>value?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string? Display(decimal? value)=>value?.ToString("0.####",System.Globalization.CultureInfo.GetCultureInfo("es-ES"));
 }

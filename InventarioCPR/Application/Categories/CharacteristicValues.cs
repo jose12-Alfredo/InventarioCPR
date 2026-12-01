@@ -19,7 +19,7 @@ public sealed partial class CategoryService
         Options=v.Selections.OrderBy(s=>s.Option.Key).Select(s=>s.Option.Key).ToList()};
     public static CharacteristicFact Fact(AssetCharacteristicValue v) => new(v.Definition.Key,v.Definition.Label,v.Definition.Unit,
         v.IsSelection?string.Join(", ",v.Selections.OrderBy(s=>s.Option.SortOrder).Select(s=>s.Option.Label)):
-        v.BooleanValue is{} b?(b?"Sí":"No"):Input(v).Value??"",!v.Definition.IsActive);
+        v.BooleanValue is{} b?(b?"Sí":"No"):v.DecimalValue is{} number?number.ToString("0.####",CultureInfo.GetCultureInfo("es-ES")):Input(v).Value??"",!v.Definition.IsActive);
 
     internal static bool Same(CharacteristicInput a,CharacteristicInput b)=>a.Value==b.Value&&a.Options.Order().SequenceEqual(b.Options.Order());
     private static AssetCharacteristicValue Copy(AssetCharacteristicValue v)=>new(){Id=Guid.NewGuid(),CategoryId=v.CategoryId,DefinitionId=v.DefinitionId,TextValue=v.TextValue,

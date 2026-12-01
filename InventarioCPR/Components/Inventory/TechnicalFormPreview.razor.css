@@ -504,7 +504,6 @@ dialog.technical-preview {
     overflow: hidden;
     box-shadow: var(--shadow-md);
 }
-dialog.technical-preview--quick { height: min(480px, calc(100dvh - 2rem)); }
 dialog.technical-preview:not([open]) { display: none; }
 dialog.technical-preview[open] { display: flex; flex-direction: column; }
 dialog.technical-preview::backdrop { background: rgba(63, 8, 127, .62); }
@@ -565,6 +564,7 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
 .technical-preview__save-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-left: auto; }
 .technical-preview__step-actions { display: none; }
 .technical-preview__actions .btn { min-height: 2.75rem; }
+.technical-preview__next-step { flex-basis:100%; margin:0; color:var(--cpr-muted); font-size:.85rem; line-height:1.4; }
 
 @container inventory-list (max-width: 61.99rem) {
     .inventory-workbench__table-scroll { display: none; }
@@ -660,8 +660,7 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
 
 /* Registration refinement: one work surface, optional details and one scrollable body. */
 dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: min(46rem, calc(100dvh - 2rem)); }
-dialog.technical-preview--quick { height: min(28rem, calc(100dvh - 2rem)); }
-dialog.technical-preview--quick:has(.registration-photos) { height: min(46rem, calc(100dvh - 2rem)); }
+dialog.technical-preview--quick, dialog.technical-preview--quick:has(.registration-photos) { height: min(850px, calc(100dvh - 2rem)); }
 .technical-preview__header { padding: 1rem 1.5rem; }
 .technical-preview__header p { max-width: 62ch; margin: .35rem 0 0; line-height: 1.45; }
 .technical-preview__tabs { gap: .5rem; }
@@ -697,6 +696,7 @@ dialog.technical-preview--quick:has(.registration-photos) { height: min(46rem, c
 .registration-photos[hidden] { display: none; }
 .registration-saved { padding: .7rem 0; color: var(--cpr-positive); font-size: .875rem; font-weight: 600; }
 .technical-preview__actions { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: .75rem 1.5rem; }
+.technical-preview__next-step { grid-column:1 / -1; }
 .technical-preview__step-actions { display: flex; gap: .5rem; }
 .technical-preview__step-actions:empty { display: none; }
 .technical-preview__save-actions { justify-content: end; }
