@@ -210,10 +210,10 @@
     <header class="technical-preview__header">
         <div>
             <h2 id="technical-preview-title">@(editingId is null ? quick ? "Registro rápido" : "Nuevo activo" : editingIsDraft ? "Retomar borrador" : "Editar activo")</h2>
-            <p id="form-summary">@(editingIsDraft ? "Para finalizar: código, categoría, nombre y una fotografía principal confirmada. Puede guardar un borrador incompleto." : "Registro definitivo. Las revisiones y fotografías anteriores se conservan.")</p>
+            <p id="form-summary"><span aria-hidden="true">*</span> Requerido para finalizar.@if(editingIsDraft){<span> Puede guardar un borrador incompleto.</span>}</p>
             @if (!canWrite) { <p role="status">Solo lectura: su perfil o la rama de pruebas no permiten guardar.</p> }
         </div>
-        <button type="button" class="technical-preview__close" aria-label="Cerrar formulario" disabled="@(saving || photoBusy)" @onclick="RequestCloseAsync">Cerrar</button>
+        <button type="button" class="technical-preview__close" aria-label="Cerrar formulario" title="Cerrar formulario" disabled="@(saving || photoBusy)" @onclick="RequestCloseAsync"><AppIcon Name="close" /></button>
     </header>
     @if (!quick)
     {
@@ -223,30 +223,29 @@
                 var index = i;
                 <button type="button" id="form-tab-@index" role="tab" aria-selected="@(activeTab == index ? "true" : "false")"
                         aria-controls="form-panel" tabindex="@(activeTab == index ? 0 : -1)"
-                        class="@(activeTab == index ? "is-active" : "")" @onclick="() => SetTab(index)">@(index + 1). @tabLabels[index]</button>
+                        class="@(activeTab == index ? "is-active" : "")" @onclick="() => SetTab(index)"><span class="technical-preview__step-number" aria-hidden="true">@(index + 1)</span><span><span class="sr-only">Paso @(index + 1) de 3: </span>@tabLabels[index]</span></button>
             }
         </div>
-        <div class="technical-preview__mobile-progress" aria-live="polite"><span>Paso @(activeTab + 1) de 3</span><strong>@tabLabels[activeTab]</strong><span class="technical-preview__progress-track"><span style="width:@((activeTab + 1) * 100 / 3)%"></span></span></div>
     }
     </div>
 
-    <div class="technical-preview__body technical-preview__body--form" role="tabpanel" id="form-panel" aria-labelledby="@(quick ? "technical-preview-title" : $"form-tab-{activeTab}")">
+    <div class="technical-preview__body technical-preview__body--form" role="@(quick ? null : "tabpanel")" id="form-panel" aria-labelledby="@(quick ? null : $"form-tab-{activeTab}")">
         @if (error is not null) { <p class="technical-preview__feedback technical-preview__feedback--error" role="alert" tabindex="-1">@error</p> }
         @if (success is not null) { <p class="technical-preview__feedback" role="status">@success</p> }
         @if (activeTab == 0)
         {
         <fieldset class="technical-preview__section technical-preview__section--first">
-            <legend>Identidad del activo</legend>
+            <legend class="sr-only">Identidad del activo</legend>
             <div class="technical-preview__grid">
                 <div class="field">
-                    @if(editingId is null||editingIsDraft){<label for="asset-code-mode">Código del activo</label><select id="asset-code-mode" value="@(autoCode?"automatic":"manual")" @onchange="ChangeCodeMode"><option value="automatic">Automático · no tiene etiqueta patrimonial</option><option value="manual">Manual · ya tiene código patrimonial</option></select>}
-                    <label for="asset-code">@(autoCode?"Código asignado al guardar":"Código patrimonial")</label>
-                    <input id="asset-code" type="text" autocomplete="off" maxlength="80" readonly="@(autoCode||!editingIsDraft)" placeholder="@(autoCode?"Se asignará al guardar":"Escriba el código de la etiqueta")" @bind="assetCode" @bind:event="oninput" aria-describedby="asset-code-help asset-code-error" aria-invalid="@(CodeError?"true":null)" />
-                    <small id="asset-code-help">@(autoCode?$"Numeración automática con prefijo {categorySchema?.Category.AssetCodePrefix??Inventory.DefaultCodePrefix}. Se conserva aunque cambie la categoría o la empresa.":"Necesario para finalizar. Puede quedar pendiente al guardar un borrador.")</small>
+                    @if(editingId is null||editingIsDraft){<label for="asset-code-mode">Código del activo</label><select id="asset-code-mode" value="@(autoCode?"automatic":"manual")" @onchange="ChangeCodeMode" aria-describedby="@(autoCode?"asset-code-help":null)"><option value="automatic">Automático</option><option value="manual">Manual</option></select>}
+                    @if(autoCode){<small id="asset-code-help" class="technical-preview__code-status">@if(string.IsNullOrWhiteSpace(assetCode)){<span>Se generará al guardar</span>}else{<span>Código asignado: <strong>@assetCode</strong></span>}</small>}
+                    else{<label for="asset-code">Código patrimonial <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerido para finalizar</span></label>
+                    <input id="asset-code" type="text" autocomplete="off" maxlength="80" readonly="@(!editingIsDraft)" placeholder="Código de la etiqueta" @bind="assetCode" @bind:event="oninput" aria-describedby="@(CodeError?"asset-code-error":null)" aria-invalid="@(CodeError?"true":null)" />}
                     @if(CodeError){<small id="asset-code-error" class="technical-preview__feedback--error">@error</small>}
                 </div>
                 <div class="field technical-preview__category">
-                    <label for="technical-category">Categoría <span class="technical-preview__required">obligatoria</span></label>
+                    <label for="technical-category">Categoría <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span></label>
                     <select id="technical-category" required disabled="@(editingId is not null && !editingIsDraft)" @bind="selectedCategory" @bind:after="CategoryChangedAsync" aria-describedby="@(editingId is not null ? "technical-category-help" : null)">
                         <option value="">Seleccione una categoría</option>
                         @foreach(var c in categoryOptions.Where(c=>c.IsActive||c.Id.ToString()==selectedCategory)){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
@@ -254,9 +253,8 @@
                     @if (editingId is not null) { <small id="technical-category-help">@(editingIsDraft ? "Puede cambiar la categoría mientras sea borrador." : "La categoría se conserva después del alta.")</small> }
                 </div>
                 <div class="field">
-                    <label for="asset-name">Nombre descriptivo <span class="technical-preview__required">obligatorio</span></label>
-                    <input id="asset-name" type="text" autocomplete="off" maxlength="200" @bind="assetName" @bind:event="oninput" aria-describedby="asset-name-help" />
-                    <small id="asset-name-help">Necesario para finalizar. El borrador puede estar incompleto.</small>
+                    <label for="asset-name">Nombre descriptivo <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerido para finalizar</span></label>
+                    <input id="asset-name" type="text" autocomplete="off" maxlength="200" @bind="assetName" @bind:event="oninput" />
                 </div>
             </div>
         </fieldset>
@@ -264,7 +262,7 @@
 
         @if (selectedCategory != "" && !quick)
         {
-            <div class="technical-preview__content">
+            <div class="technical-preview__content @(activeTab==2?"technical-preview__content--control":"")">
 
                 @if (activeTab == 2)
                 {
@@ -336,15 +334,15 @@
             </div>
         }
         @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
-        else if (activeTab != 0 && !quick)
+        else if (selectedCategory == "" && activeTab != 0 && !quick)
         {
             <p class="technical-preview__hint">Seleccione una categoría en Identificación para completar esta sección.</p>
         }
         @if ((quick || activeTab == 2) && !photosOpen)
         {
             <section class="registration-photos-start" aria-label="Continuar con fotografías">
-                <h3>@(editingIsDraft ? "Fotografía principal obligatoria" : "Fotografías del equipo")</h3>
-                <p>@(editingIsDraft ? "Suba una o varias fotos. La primera confirmada se usará como principal; puede cambiarla después." : "Añada imágenes sin eliminar las evidencias anteriores.")</p>
+                <h3>Fotografías @if(editingIsDraft){<span aria-hidden="true">*</span><span class="sr-only"> principal requerida para finalizar</span>}</h3>
+                <p>@(editingIsDraft ? "Guarde el borrador para añadir la fotografía principal." : "Añada imágenes conservando las evidencias anteriores.")</p>
                 <button type="button" class="btn btn-secondary" disabled="@(saving || !canWrite)" @onclick="() => SaveAsync(false, true)">@(editingIsDraft ? "Guardar borrador y añadir fotografías" : "Guardar cambios y abrir fotografías")</button>
             </section>
         }
@@ -357,28 +355,26 @@
         }
         @if (editingIsDraft)
         {
-            @if(quick){<button type="button" class="btn btn-secondary" @onclick="()=>{quick=false;activeTab=1;}">Completar características y ficha</button>}
-            <p class="registration-readiness" role="status">@(dirty && editingId is not null ? "Hay cambios sin guardar. Guarde el borrador antes de finalizar." : readiness?.Message ?? "Borrador: falta guardar y confirmar una fotografía principal para finalizar.")</p>
+            @if(quick){<button type="button" class="btn btn-secondary registration-expand" @onclick="()=>{quick=false;activeTab=1;}">Completar características y ficha</button>}
         }
     </div>
     <div class="technical-preview__actions">
-        @if(editingIsDraft&&readiness?.CanFinalize!=true){<p class="technical-preview__next-step" role="status">@(dirty&&editingId is not null?"Hay cambios sin guardar. Guarde el borrador para revisar los requisitos.":readiness?.Message??"Guarde un borrador para conservar lo completado. Para finalizar también se necesita una fotografía principal.")</p>}
+        @if(editingIsDraft&&(quick||activeTab==2)){<p class="technical-preview__next-step" role="status">@(dirty&&editingId is not null?"Hay cambios sin guardar. Guarde el borrador antes de finalizar.":readiness?.Message??"Para finalizar se necesita una fotografía principal confirmada.")</p>}
         <div class="technical-preview__step-actions">
             @if (!quick && activeTab > 0) { <button class="btn btn-secondary" type="button" @onclick="() => SetTab(activeTab - 1)">Anterior</button> }
-            @if (!quick && activeTab < 2) { <button class="btn btn-secondary" type="button" @onclick="NextStep">Siguiente</button> }
         </div>
         <div class="technical-preview__save-actions">
-            <button type="button" class="btn btn-secondary" disabled="@(saving || photoBusy)" @onclick="RequestCloseAsync">@(photosOpen ? "Cerrar" : "Cancelar")</button>
             @if (editingIsDraft)
             {
                 @if(editingId is not null&&!dirty&&readiness?.PrincipalId is null&&!(photosOpen&&(quick||activeTab==2))){<button type="button" class="btn btn-secondary" @onclick="GoToPhotos">Ir a fotografías</button>}
                 <button type="button" class="btn btn-secondary" @onclick="() => SaveAsync(false)" disabled="@(saving || photoBusy || !canWrite)">Guardar borrador</button>
-                <button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite || dirty || photoPending > 0 || readiness?.CanFinalize != true)">@(saving ? "Confirmando…" : "Finalizar registro")</button>
+                @if(quick||activeTab==2){<button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite || dirty || photoPending > 0 || readiness?.CanFinalize != true)">@(saving ? "Confirmando…" : "Finalizar registro")</button>}
             }
             else
             {
-                <button type="submit" class="btn btn-primary" disabled="@(saving || photoBusy || !canWrite)">@(saving ? "Guardando…" : "Guardar cambios")</button>
+                <button type="button" class="btn @(quick||activeTab==2?"btn-primary":"btn-secondary")" @onclick="()=>SaveAsync(true)" disabled="@(saving || photoBusy || !canWrite)">@(saving ? "Guardando…" : "Guardar cambios")</button>
             }
+            @if (!quick && activeTab < 2) { <button class="btn btn-primary" type="button" disabled="@(saving||photoBusy)" @onclick="NextStep">Siguiente</button> }
         </div>
     </div>
     </form>
@@ -1056,7 +1052,7 @@
         finally { saving = false; }
     }
 
-    private Task SubmitAsync() => editingIsDraft ? FinalizeAsync() : SaveAsync(true);
+    private Task SubmitAsync(){if(!quick&&activeTab<2){NextStep();return Task.CompletedTask;}return editingIsDraft ? FinalizeAsync() : SaveAsync(true);}
     private void GoToPhotos(){quick=false;activeTab=2;photosOpen=true;}
 
     private async Task FinalizeAsync()

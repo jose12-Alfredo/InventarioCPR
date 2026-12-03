@@ -30,7 +30,7 @@
 }
 
 .technical-preview__category {
-    max-width: 27rem;
+    min-width: 0;
 }
 
 .technical-preview__category small {
@@ -72,6 +72,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem 1.5rem;
     width: 100%;
+    align-items: start;
 }
 
 .technical-preview__optional {
@@ -497,23 +498,26 @@
 dialog.technical-preview {
     width: min(1100px, calc(100vw - 2rem));
     max-width: 1100px;
-    height: min(850px, calc(100dvh - 2rem));
+    height: auto;
     max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
     box-shadow: var(--shadow-md);
 }
 dialog.technical-preview:not([open]) { display: none; }
 dialog.technical-preview[open] { display: flex; flex-direction: column; }
-dialog.technical-preview::backdrop { background: rgba(63, 8, 127, .62); }
-dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+dialog.technical-preview::backdrop { background: color-mix(in srgb, var(--cpr-violet-dark) 42%, transparent); }
+dialog.technical-preview form { display: flex; flex-direction: column; min-height: 0; max-height: calc(var(--dialog-viewport-height, 100dvh) - 2rem - 2px); overflow:clip; }
 .technical-preview__top { flex: none; background: var(--cpr-surface); }
 .technical-preview__header { align-items: center; padding: 1rem 1.5rem; }
 .technical-preview__header h2 { margin: 0; font-size: 1.1rem; }
 .technical-preview__header p { color: var(--cpr-muted); font-size: .85rem; }
 .technical-preview__close {
+    display:grid;
+    place-items:center;
     flex: none;
+    width:2.75rem;
     min-height: 2.75rem;
     padding: .55rem .8rem;
     border: 1px solid var(--cpr-border);
@@ -522,10 +526,12 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
     color: var(--cpr-text);
     cursor: pointer;
 }
+.technical-preview__close ::deep .app-icon { width:1.15rem; height:1.15rem; }
+.technical-preview__close:hover:not(:disabled) { background:var(--cpr-bg); color:var(--cpr-violet-dark); }
+.technical-preview__close:disabled { color:var(--cpr-muted); cursor:not-allowed; }
 .technical-preview__tabs { display: flex; gap: 1.25rem; padding: 0 1.5rem; border-bottom: 1px solid var(--cpr-border); }
-.technical-preview__mobile-progress { display: none; }
 .technical-preview__body--form {
-    flex: 1;
+    flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -536,9 +542,13 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
 .technical-preview__body--form .technical-preview__section { margin-bottom: 1.25rem; }
 .technical-preview__body--form .technical-preview__section:first-child { padding-top: 0; border-top: 0; }
 .technical-preview__body--form .technical-preview__section legend { margin-bottom: .65rem; }
+.technical-preview__body--form .technical-preview__section legend.sr-only { float:none; width:1px; margin:-1px; padding:0; }
 .technical-preview__body--form .technical-preview__wide { max-width: none; }
+.technical-preview__body--form .technical-preview__wide { margin-top:0; }
+.technical-preview__body--form > .btn,.registration-photos-start .btn { max-width:100%; white-space:normal; line-height:1.3; }
 .technical-preview__body--form .field :is(input, select, textarea) { scroll-margin-block: 5rem 10rem; }
-.technical-preview__body--form .field :is(input, select, textarea):disabled { color: var(--cpr-muted); background: var(--cpr-bg); }
+.technical-preview__body--form .field :is(input, select, textarea):disabled { color:var(--cpr-muted); background:var(--cpr-bg); border-style:dashed; cursor:not-allowed; }
+.technical-preview__body--form .field input[readonly] { background:var(--cpr-bg); cursor:default; }
 .technical-preview__body--form .technical-preview__pending { padding: 1rem; }
 .technical-preview__body--form .technical-preview__pending h3 { margin-bottom: .35rem; }
 .technical-preview__body--form .technical-preview__empty-pending { margin-top: .5rem; }
@@ -621,21 +631,16 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
         left: 0;
         width: 100vw;
         max-width: none;
-        height: var(--dialog-viewport-height, 100dvh);
-        max-height: var(--dialog-viewport-height, 100dvh);
-        margin: 0;
+        height: auto;
+        max-height: calc(var(--dialog-viewport-height, 100dvh) - 1rem);
+        margin: auto;
         border: 0;
         border-radius: 0;
     }
-    dialog.technical-preview--quick { height: var(--dialog-viewport-height, 100dvh); }
     .technical-preview__header { align-items: flex-start; flex-direction: row; padding: max(.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .75rem max(1rem, env(safe-area-inset-left)); }
     .technical-preview__header h2 { font-size: 1.12rem; }
     .technical-preview__header p { font-size: .78rem; }
-    .technical-preview__tabs { display: none; }
-    .technical-preview__mobile-progress { display: grid; gap: .25rem; padding: .35rem max(1rem, env(safe-area-inset-right)) .7rem max(1rem, env(safe-area-inset-left)); font-size: .78rem; }
-    .technical-preview__mobile-progress strong { color: var(--cpr-violet-dark); font-size: .9rem; }
-    .technical-preview__progress-track { height: .2rem; border-radius: 1rem; background: var(--cpr-border); }
-    .technical-preview__progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--cpr-violet); }
+    .technical-preview__tabs { display: flex; }
     .technical-preview__body--form { padding: 1rem max(1rem, env(safe-area-inset-right)) 1rem max(1rem, env(safe-area-inset-left)); }
     .technical-preview__grid, .technical-preview__item, .technical-preview__item--storage,
     .technical-preview__pending ul { grid-template-columns: minmax(0, 1fr); }
@@ -644,7 +649,6 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
     .technical-preview__actions { display: grid; grid-template-columns: minmax(0, 1fr); padding: .55rem max(1rem, env(safe-area-inset-right)) calc(.55rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
     .technical-preview__step-actions { display: flex; justify-content: space-between; gap: .5rem; width: 100%; max-width: 42rem; margin-inline: auto; }
     .technical-preview__save-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; width: 100%; max-width: 42rem; margin-inline: auto; }
-    .technical-preview__save-actions .btn:last-child { grid-column: 1 / -1; grid-row: 1; }
     .technical-preview__save-actions .btn { min-height: 2.85rem; padding: .5rem; }
 }
 
@@ -659,18 +663,28 @@ dialog.technical-preview form { display: flex; flex: 1; flex-direction: column; 
 }
 
 /* Registration refinement: one work surface, optional details and one scrollable body. */
-dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: min(46rem, calc(100dvh - 2rem)); }
-dialog.technical-preview--quick, dialog.technical-preview--quick:has(.registration-photos) { height: min(850px, calc(100dvh - 2rem)); }
+dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: fit-content; }
 .technical-preview__header { padding: 1rem 1.5rem; }
 .technical-preview__header p { max-width: 62ch; margin: .35rem 0 0; line-height: 1.45; }
-.technical-preview__tabs { gap: .5rem; }
-.technical-preview__tabs button { flex: 1; padding-inline: .35rem; font-size: .875rem; }
+.technical-preview__tabs { gap: .75rem; padding: 0 1.5rem .75rem; }
+.technical-preview__tabs button { display:flex; align-items:center; gap:.5rem; flex:1; min-width:0; padding:.5rem; border:1px solid transparent; border-radius:var(--radius-sm); font-size:.875rem; text-align:left; white-space:normal; line-height:1.3; }
+.technical-preview__tabs button.is-active { background:var(--cpr-violet-soft); border-color:var(--cpr-violet); }
+.technical-preview__tabs button:focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+.technical-preview__step-number { display:grid; place-items:center; flex:none; width:1.5rem; height:1.5rem; border:1px solid var(--cpr-border); border-radius:50%; font-variant-numeric:tabular-nums; }
+.is-active .technical-preview__step-number { background:var(--cpr-violet); border-color:var(--cpr-violet); color:var(--cpr-surface); }
 .technical-preview__body--form { padding: 1.25rem 1.5rem; }
 .technical-preview__body--form .technical-preview__section { margin-bottom: 1rem; }
+.technical-preview__body--form .technical-preview__section:not(:first-child) { padding-top:1rem; }
 .technical-preview__body--form .technical-preview__grid { gap: 1rem; }
+.technical-preview__body--form .field { min-width:0; align-content:start; align-self:start; }
+.technical-preview__body--form .field :is(input:not([type=checkbox]),select:not([multiple])) { height:2.75rem; }
+.technical-preview__body--form .field label { margin:0; }
+.technical-preview__code-status { min-height:1.25rem; overflow-wrap:anywhere; }
+.technical-preview__code-status strong { color:var(--cpr-text); }
 .technical-preview__section--first .technical-preview__grid > .field:last-child { grid-column: 1 / -1; }
 .technical-preview__body--form .field label { font-size: .875rem; }
 .technical-preview__body--form .field :is(input, select, textarea) { min-height: 2.75rem; font-size: 1rem; }
+.technical-preview__body--form .field :is(input:not(:disabled):not([readonly]),select:not(:disabled),textarea:not(:disabled)) { background:var(--cpr-surface); }
 .technical-preview__body--form .field small, .registration-help { font-size: .8125rem; color: var(--cpr-muted); line-height: 1.45; }
 .technical-preview__body--form .technical-preview__item { padding: .75rem 0; border: 0; border-bottom: 1px solid var(--cpr-border); border-radius: 0; background: transparent; }
 .technical-preview__body--form .technical-preview__item--storage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
@@ -689,30 +703,48 @@ dialog.technical-preview--quick, dialog.technical-preview--quick:has(.registrati
 .registration-pending strong { color: var(--cpr-text); }
 .registration-photos-start { padding-top: .75rem; border-top: 1px solid var(--cpr-border); }
 .registration-photos-start h3 { margin: 0 0 .6rem; font-size: 1rem; }
-.registration-photos-start p, .registration-readiness { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
-.registration-readiness { margin: 1rem 0 0; padding-top: .75rem; border-top: 1px solid var(--cpr-border); color: var(--cpr-violet-dark); }
+.registration-photos-start p { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.registration-expand { margin-top:.75rem; }
 .registration-list-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
 .registration-list-switch .btn[aria-pressed="true"] { color: var(--cpr-violet-dark); background: var(--cpr-violet-soft); border-color: var(--cpr-violet); }
 .registration-photos[hidden] { display: none; }
 .registration-saved { padding: .7rem 0; color: var(--cpr-positive); font-size: .875rem; font-weight: 600; }
-.technical-preview__actions { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: .75rem 1.5rem; }
+.technical-preview__actions { display:flex; flex-wrap:wrap; padding:.75rem 1.5rem; }
 .technical-preview__next-step { grid-column:1 / -1; }
 .technical-preview__step-actions { display: flex; gap: .5rem; }
 .technical-preview__step-actions:empty { display: none; }
 .technical-preview__save-actions { justify-content: end; }
 .technical-preview__actions .btn { font-size: .875rem; }
+dialog.technical-preview .btn-primary:not(:disabled) { background:var(--cpr-violet); color:var(--cpr-surface); }
+@media (hover:hover) and (pointer:fine) {
+    dialog.technical-preview .btn-primary:hover:not(:disabled) { background:var(--cpr-violet-dark); }
+}
+dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--cpr-violet-dark); }
+@media (hover:none) {
+    dialog.technical-preview .btn:hover:not(:disabled) { transform:none; }
+}
+@media (min-width:64rem) {
+    .technical-preview__content--control { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:1.5rem; }
+    .technical-preview__content--control .technical-preview__section { padding-top:0; border-top:0; }
+    .technical-preview__content--control .registration-pending { grid-column:1 / -1; }
+}
 .registration-options summary:focus-visible, .registration-check:focus-within { outline: 2px solid var(--cpr-violet); outline-offset: 2px; }
 @media (max-width: 54rem) {
-    .technical-preview__actions { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-    .technical-preview__step-actions { justify-content: space-between; width: 100%; }
+    .technical-preview__actions { gap:.5rem; }
 }
 @media (max-width: 40rem), (max-height: 30rem) and (pointer: coarse) {
-    dialog.technical-preview, dialog.technical-preview--quick, dialog.technical-preview--quick:has(.registration-photos) { width: 100vw; height: var(--dialog-viewport-height, 100dvh); max-height: var(--dialog-viewport-height, 100dvh); }
+    dialog.technical-preview { inset:var(--dialog-viewport-top,0px) 0 auto; width:calc(100vw - 1rem); height:auto; max-height:calc(var(--dialog-viewport-height,100dvh) - 1rem); margin:.5rem auto; border:1px solid var(--cpr-border); border-radius:var(--radius-md); }
+    dialog.technical-preview form { max-height:calc(var(--dialog-viewport-height,100dvh) - 1rem - 2px); }
     .technical-preview__body--form { padding: 1rem; }
     .technical-preview__header { padding-inline: 1rem; }
     .technical-preview__header p { font-size: .8125rem; }
     .technical-preview__body--form .technical-preview__item--storage { grid-template-columns: minmax(0, 1fr); }
     .technical-preview__actions { padding: .5rem 1rem calc(.5rem + env(safe-area-inset-bottom)); }
-    .technical-preview__save-actions { margin: 0; }
-    .technical-preview__step-actions .btn:only-child { margin-left: auto; }
+    .technical-preview__tabs { padding:0 .75rem .5rem; gap:.25rem; }
+    .technical-preview__tabs button { flex-direction:column; justify-content:flex-start; gap:.25rem; font-size:.8125rem; text-align:center; }
+    .technical-preview__actions { display:flex; }
+    .technical-preview__next-step { flex-basis:100%; }
+    .technical-preview__step-actions { width:auto; margin:0; }
+    .technical-preview__save-actions { display:flex; flex:1; flex-wrap:wrap; width:auto; max-width:none; margin:0 0 0 auto; }
+    .technical-preview__save-actions .btn { flex:1; }
 }

@@ -150,6 +150,8 @@ export function confirmDiscard(message) {
 }
 
 export function focusTab(index) {
+    const body = document.querySelector('dialog.technical-preview[open] .technical-preview__body--form');
+    if (body) body.scrollTop = 0;
     const tab = document.getElementById(`form-tab-${index}`);
     if (tab?.getClientRects().length) tab.focus();
 }
@@ -159,5 +161,5 @@ export function focusError(dialog) {
 }
 
 export function focusCode(dialog) {
-    dialog?.querySelector('#asset-code')?.focus({ preventScroll: false });
+    dialog?.querySelector('#asset-code-mode, #asset-code, #technical-category')?.focus({ preventScroll: false });
 }

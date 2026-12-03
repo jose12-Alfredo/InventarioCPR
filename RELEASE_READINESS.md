@@ -1,5 +1,13 @@
 # InventarioCPR — preparación final de publicación
 
+## Actualización vigente — registro compacto aprobado, 03/12/2026
+
+El usuario revisó/aprobó las comparativas y autorizó commit/push a `main` después de Build y Publish Release, Markdown y secretos. Registro completo/rápido/edición y preview compartido compactos; reglas de negocio intactas. Evidencia local112/0/10suite,122checksUI y15comprobaciones funcionales agrupadas; acabado posterior18checks dirigidos en seis tamaños, Impeccable delta ship. No se repitieron suites remotas por esta corrección visual.
+
+Build Release correcto0errores/0advertencias y Publish Release externo generado. Acabado coherente con DESIGN: principalvioleta/hoverfine-pressedoscuro sinhoverretenidotáctil;editablewhite/disabledcanvasdashed/readonlycanvas;cierreAppIconaccesible44×44;backdrop42%igualexpediente. Detalle `InventarioCPR/REGISTRATION_LAYOUT_REVIEW.md`;escaneoexactosecretos/paquete y SHApublicado se acreditan con las comprobaciones de cierre. No migraciones nuevas ni cambios de Neon/Cloudinary/DP/credenciales/Render/Auto-Deploy. PushpuedeactivarAuto-Deployexistente;no manualdeploynicertificaciónSHA Live. Materialajeno `design_referencias/` yartefactosprivados excluidos. Las secciones inferiores conservan evidencia histórica de asignaciones y otras publicaciones.
+
+Cierre comprobado: Publish**195archivos**conbootBlazor/JS/SkiaLinux,sinprivados/Development/harness/capturas. **256candidatosdelrepo+195archivospublicados**,comparadoscon8secretoslocales:0coincidencias,sinvaloresimpresosnicomunicacionesremotas. SHA256ensamblado`C4965E37E105A2B07A79F326BF4F0730B4149E5E051A0572CA50EC16C415297D`. Host7491/PG55441detenidos,0baseslocalesdetestsrestantes. La suite segura112/0/10 y122checksbase no se repitieron por los4ajustesmenores;18checksdirigidos y revisión finalship los verifican. SHAdecommit se informa despuésdelpushconfirmado.
+
 ## Cierre vigente — asignaciones contextuales, 03/12/2026
 
 - Migración autorizada `20261201210110_ContextualAssignments` **aplicada solo en test-migracion-inicial/br-flat-smoke-b4kdmosq**. 8 Inventory+1Identity+1DP, cero pendientes; no repetir. Baseline 44tablas/1437filas conservado. Sin backup completo/ensayo por excepción explícita de datos totalmente ficticios; fingerprints no son copia restaurable. Excepción no aplicable a production/datos reales.

@@ -1,12 +1,12 @@
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Infrastructure.Persistence.Models
 
-<div class="characteristic-fields">
+<div class="characteristic-fields @(SingleColumn?"characteristic-fields--single":"")">
 @foreach(var field in Fields.Where(f=>f.IsActive&&f.ControlKind==FormKinds.Simple).OrderBy(f=>f.SortOrder).ThenBy(f=>f.Key))
 {
     var value=Get(field.Key);var id=$"{prefix}-{field.Key}";var help=id+"-help";
-    <div class="characteristic-fields__field" @key="field.Key">
-        <label for="@id">@field.Label @if(field.Unit is{} unit){<span>(@unit)</span>} <small>@(field.IsRequired?"Obligatoria al finalizar":"Opcional")</small></label>
+    <div class="characteristic-fields__field @(field.ValueKind==TechnicalValueKind.LongText?"characteristic-fields__field--wide":"")" @key="field.Key">
+        <label for="@id">@field.Label @if(field.Unit is{} unit){<span>(@unit)</span>} @if(field.IsRequired){<span class="characteristic-fields__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span>}</label>
         @switch(field.ValueKind)
         {
             case TechnicalValueKind.LongText:
@@ -35,8 +35,8 @@
                 <input id="@id" type="text" maxlength="@(field.MaxLength??500)" value="@value.Value" aria-describedby="@help" @oninput="e=>Change(value,e.Value?.ToString())" />
                 break;
         }
-        <small id="@help">@field.Help @if(field.Minimum is not null||field.Maximum is not null){<span>Rango: @(Display(field.Minimum)??"sin mínimo") a @(Display(field.Maximum)??"sin máximo").</span>} @if(field.MaxLength is{} limit){<span>Hasta @limit caracteres.</span>}
-        @if(FieldError(field) is{} problem){<span role="alert">@problem</span>}</small>
+        @if(!string.IsNullOrWhiteSpace(field.Help)||field.Minimum is not null||field.Maximum is not null||field.MaxLength is not null||FieldError(field) is not null){<small id="@help">@field.Help @if(field.Minimum is not null||field.Maximum is not null){<span>Rango: @(Display(field.Minimum)??"sin mínimo") a @(Display(field.Maximum)??"sin máximo").</span>} @if(field.MaxLength is{} limit){<span>Hasta @limit caracteres.</span>}
+        @if(FieldError(field) is{} problem){<span role="alert">@problem</span>}</small>}else{<span id="@help" class="sr-only"></span>}
     </div>
 }
 @if(!Fields.Any(f=>f.IsActive)){<p>No hay características adicionales configuradas.</p>}
@@ -47,6 +47,7 @@
     [Parameter] public List<CharacteristicInput> Values{get;set;}=[];
     [Parameter] public EventCallback Changed{get;set;}
     [Parameter] public string? ValidationMessage{get;set;}
+    [Parameter] public bool SingleColumn{get;set;}
     private readonly string prefix="characteristic-"+Guid.NewGuid().ToString("N")[..8];
     private CharacteristicInput Get(string key){var value=Values.SingleOrDefault(v=>v.Key==key);if(value is null){value=new(){Key=key};Values.Add(value);}return value;}
     private readonly Dictionary<string,string> problems=[];

@@ -27,4 +27,12 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Verificación final
 
+### Correccion local de registro03/12/2026
+
+El archivo tambien contiene Nuevo activo/rapido/edicion. Direccion aprobada: superficie Operate compacta, altura intrinseca segun contenido con maximo de viewport, dos columnas utiles y una en celular, sin espacios vacios artificiales. Grid alineado al inicio, simples44px; renderer compartido con preview, bloques/grupos anchos. Pasos numerados, Siguienteprimaryright/Guardarborradorsecondary/Finalizarsolofinalfull, un Cerrar con foco/descarte. Automatico sininputvacio, status breve y manualeditable. No nueva identidad ni cambios de detalle amplio, businessrules, remotos o migraciones.
+
+Revision fresca/delta ship, ambosP2resueltos(ARIAgenericaquick ygapacciones). Suite112/0/10local,122UIchecks(108matriz+14suplemento),15flows agrupadosdesktop/tablet/movil con6activos/fotossinteticas locales. Capturasregistration-before/after/compare/matrix/journey/supplement ignoradas; provenanceChromevisibleharnesslocal7491,PGloopback/memoryimages, noNeon/Cloudinary/SHAnewRender. Limites y comparativas en `../../REGISTRATION_LAYOUT_REVIEW.md`. Sin rasters nuevos en el producto ni tokens nuevos; sin commit/push.
+
+Autorizacion posterior: usuarioaprobo las comparativas yautoriza commit/pushmaintrasRelease/secretos. Delta4detalles,sinrediseño: primaryrestviolet/hoverfine-presseddeep/touchnosticky;editablewhite/disabledcanvasdashed/readonlycanvas;AppIconcloseconlabel/title44×44;backdrop42%patrondetail.18checks dirigidos6sizes+pointerstates,revisiondeltaSHIPsinP0/P1/P2. Capturasregistration-polish-*;publicacionnocambiaRenderconfig/DP/credenciales/Neon/Cloudinarynimigraciones.
+
 Revisión independiente de fuentes y capturas: disposition **ship**, sin correcciones materiales. Detector final `[]`; 19 comprobaciones de captura con Axe 0 más interacción táctil sintetizada. Resultado y límites en `../../DETAIL_VIEW_VALIDATION.md`. No se añadieron rasters estáticos al producto ni se modificaron tokens de la identidad visual.

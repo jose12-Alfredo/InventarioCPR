@@ -42,7 +42,7 @@
                 @if(roots.Count==0){<p>La ficha está vacía. Añada solo la información que necesite registrar.</p>}
                 <ol class="category-admin__characteristics">@foreach(var f in roots){<li @key="f.Key"><div><strong>@f.Label</strong><small>@Describe(Spec(f)) · @(f.IsRequired?"Obligatoria":"Opcional") @(!f.IsActive?"· Inactiva":"")</small></div><div class="category-admin__actions"><button class="btn btn-secondary" disabled="@busy" @onclick="()=>EditElement(f)">Editar @f.Label</button><button class="btn btn-secondary" disabled="@(!write||busy||roots.First()==f)" @onclick="()=>Move(f,-1)" aria-label="Subir @f.Label">Subir</button><button class="btn btn-secondary" disabled="@(!write||busy||roots.Last()==f)" @onclick="()=>Move(f,1)" aria-label="Bajar @f.Label">Bajar</button>@if(f.LibraryId is{} lid&&library.FirstOrDefault(l=>l.IdentityId==lid)is{} latest&&latest.Revision>f.LibraryRevision){<button class="btn btn-secondary" @onclick="()=>UpdateFromLibrary(f,latest)">Revisar actualización</button>}</div></li>}</ol>
             }
-            else{<h2>Vista previa · @name</h2><p>No guarda activos. Así se verá la ficha al registrar o editar.</p><ConfiguredAssetFields Definitions="fields" Input="preview" />}
+            else{<h2>Vista previa · @name</h2><p>No guarda activos. Así se verá la ficha al registrar o editar.</p>@if(fields.Any(f=>f.IsActive&&f.IsRequired)){<p><span aria-hidden="true">*</span> Requerido para finalizar el registro.</p>}<ConfiguredAssetFields Definitions="fields" Input="preview" />}
             @if(exists){<details><summary>Historial de configuración</summary>@foreach(var a in audit){<p>@a.RecordedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @a.Actor · @a.Action</p>}</details>}
         </section></div>
     }

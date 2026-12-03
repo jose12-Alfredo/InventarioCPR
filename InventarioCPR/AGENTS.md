@@ -1,5 +1,19 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Autorización vigente — publicar registro compacto, 03/12/2026
+
+- El usuario revisó y **aprobó las tres comparativas**. Autoriza commit/push a `main` después de Build/Publish Release, Markdown y secretos. La prohibición local inferior es histórica y queda superada únicamente para esta publicación. No rediseñar otra vez ni añadir funcionalidades; conservar reglas permanentes responsive/usabilidad y todas las reglas de negocio.
+- Acabado aprobado: principal violeta CPR en reposo/foco, oscuro solo hover con ratón/pressed (evitar hover retenido táctil); editables blancos, disabled lienzo/texto atenuado/borde discontinuo, readonly lienzo; cierre SVG existente con aria-label/title y target44×44; backdrop42% como expediente existente.18checks dirigidos en seis tamaños más estados de puntero/foco/descarte, revisor Impeccable delta ship. Evidencia `REGISTRATION_LAYOUT_REVIEW.md` y `registration-polish-*`.
+- No nuevas migraciones, conexiones/escrituras Neon o Cloudinary, modificaciones de DP/credenciales ni configuración Render/Auto-Deploy. El push puede activar el Auto-Deploy existente; no hacer deploy manual ni certificar SHA Live por el push. Excluir `design_referencias/`, capturas, harnesses y artefactos privados del commit.
+
+## Histórico — implementación del registro compacto local, 03/12/2026
+
+- Usuario aprobó corregir UX/UI de Nuevo activo, rápido, edición y vista previa. **Sin staging/commit/push todavía**: revisar primero resultado visual. No migraciones nuevas ni cambios Neon/Cloudinary/DP/credenciales/reglas de negocio. Esta instrucción supera autorizaciones históricas de publicación del módulo anterior.
+- Ventana de altura intrínseca según contenido, máximo de viewport; no volver a imponer736/850px ni pantalla completa a fichas cortas. Un cuerpo desplazable, cabecera/acciones accesibles; impedir scroll programático del diálogo exterior. Grid alineado al inicio y controles simples44px a escala normal; móvil una columna, grupos/RAM/discos claros.
+- Automático sin input vacío: «Se generará al guardar»; manual editable y códigos existentes conservados. Asteriscos/aclaración accesible sin bloquear borrador incompleto. Pasos numerados y teclado; Siguiente primario morado a la derecha en1/2, Guardar borrador secundario, Finalizar registro solo al final del completo. Un cierre con protección de cambios pendientes/foco.
+- Evidencia `REGISTRATION_LAYOUT_REVIEW.md`:112/0/10de122 suite local;122checksUI únicos(108matriz+14suplemento), seis tamaños, revisión visual/fresca/delta ship.15comprobaciones funcionalesdesktop/tablet/móvil; seis activos/fotos sintéticas locales, sin servicios remotos. Antes/después reales en `.impeccable/review/registration-*`, ignorados; no confundir con validación remota de asignaciones anterior.
+- Alturas desktop1440×900: categoría110→44px, Identificación736→451px,3características736→406px,Control736→672px. Características0/1/3/10/20:286/318/406/670/868px; solo20necesita un cuerpo desplazable. No declarar validación por detector/overflow solos; mantener revisión de foco/errores/contraste/legibilidad y estados largos.
+
 ## Estado vigente — asignaciones contextuales validadas, 03/12/2026
 
 - La autorización posterior cubre exclusivamente `20261201210110_ContextualAssignments` en Neon `test-migracion-inicial` / `br-flat-smoke-b4kdmosq`, suite completa, recorridos reales y commit/push a `main` después de las comprobaciones. **Migración ya aplicada** en `ep-raspy-dream-b476uukh`, `neondb`, VerifyFull; 8 Inventory + 1 Identity + 1 DP, cero pendientes. No repetirla ni modificar migraciones aplicadas. Las prohibiciones locales siguientes son históricas y no prevalecen sobre esta autorización.
