@@ -67,4 +67,7 @@ public sealed record EquipmentRow(Guid Id, string Code, string Name, string Cate
 public sealed record EquipmentPage(IReadOnlyList<EquipmentRow> Rows, int Total, InventoryStatistics? Statistics = null);
 public sealed record ConditionOption(string Value, string Label);
 
-public sealed class InventoryValidationException(string message) : Exception(message);
+public sealed class InventoryValidationException(string message,string? field=null) : Exception(message)
+{
+    public string? Field { get; } = field;
+}

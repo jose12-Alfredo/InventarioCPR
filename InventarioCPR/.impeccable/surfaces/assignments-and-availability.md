@@ -16,15 +16,19 @@ THESIS: conocer inmediatamente cuántos definitivos están libres/ocupados y qui
 
 OWN-WORLD: conservar paleta CPR, tipografía Aptos/Segoe UI, superficies blancas, bordes finos y violetas de selección del sistema. Exactamente tres indicadores compactos solicitados por el usuario, sin números de demostración en producción.
 
-STORY: filtrar por empresa propietaria o usuaria de manera explícita, consultar responsable/área real, entrar al expediente y gestionar una operación en flujo separado. Administrar catálogos sin borrar su historia.
+STORY: activo seleccionado → empresa → responsable → confirmar clasificación y custodia en una transacción. Crear/editar catálogos junto al selector, sin abandonar ni perder el formulario. Área/departamento opcionales, inspección formal opcional y explícita; administrar catálogos conservando historia.
 
-FIRST VIEWPORT: tres indicadores, aviso de conciliación si corresponde y listado existente con filtros. Desktop mantiene nueve columnas; tablet/celular usa tarjetas legibles. Asignaciones abre búsqueda y resumen del activo, clasificación independiente, comando e historial; catálogos en vista separada dentro del módulo.
+FIRST VIEWPORT: indicadores y listado existentes conservados. Asignaciones abre búsqueda, resumen compacto y formulario único; usuaria igual marcada solo si no existe distinta. Catálogos contextuales compactos con un solo diálogo/pila de borradores, foco y Guardar/Cancelar. Historial y operaciones adicionales progresivos; edición completa del catálogo sigue disponible. En móvil confirmación y errores visibles al pie, nombres completos debajo de selectores.
 
 FORM: extensión de la composición existente, fijada por el requerimiento del usuario, sin nueva identidad visual ni torneo de conceptos. La auditoría se consulta progresivamente; formularios responsivos con controles nativos y etiquetas específicas.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
 ## Verificación
+
+Estado vigente03/12/2026: migraciónContextualAssignments aplicada solo a la rama autorizada de pruebas; suite real122/0/0 y102checks estado/viewport (60+36+6), seis tamaños, sin violaciones Axe detectadas/overflow/errores de página. Impeccable fresco/delta ship; foco recordado antes de deshabilitar y restaurado al cerrar/reutilizar; error worker desaparece al corregir; nombres área/inspector/parent con wrap. Tab/Shift+Tab/Escape/descarte/tacto sintetizado y espacio reducido390x500, expediente amplio/foto privada, vacío/Consulta y muestreo inventario/categorías/biblioteca verificados. Reglas Axe incompletas documentadas; no hardware/teclado físico/Safari ni nuevo Render. CONTEXTUAL_ASSIGNMENTS.md conserva evidencia, manifiesto y límites. Las cifras locales siguientes son históricas, no se suman.
+
+Extensión contextual local:112aprobadas/0fallidas/10remotas omitidas de122;72checksestado/viewport en seis tamaños, Axe0/overflow0/errores0. Crear empresa/persona sin organización, área sin departamento, departamento contextual, inspección opcional explícita, guardado conjunto/rollbackreal y reintento, transferir/devolver y roles comprobados en Chrome visible local. Revisión fresca/delta ship: P2errorfuera de vista y nombres cortados resueltos con foco/errorenpie/textowrap. Comparación83a local14→5clics6→2campos10→0listas2→0vistas;tiemposdelguion no promesa humana. Evidencia CONTEXTUAL_ASSIGNMENTS.md y capturas assign-context-*. Migración20261201210110preparada, noNeon/nopublicación;las verificaciones siguientes son históricas.
 
 Pruebas locales y capturas iniciales en `.impeccable/review/assignments-*`. Validación autorizada posterior con Neon/Cloudinary reales y fixtures nuevos en `.impeccable/review/assignments-neon-*`: 78 checks (13 estados ×6 viewports), Axe0/overflow0/pageErrors0, teclado/tacto sintetizado, visor contain y privacidad aprobados; detector `[]`. Ninguna de esas capturas es una publicación Render. Esquema en `ASSIGNMENTS.md`; evidencia y límites de ambas fases separados en `ASSIGNMENTS_NEON_VALIDATION.md`.
 

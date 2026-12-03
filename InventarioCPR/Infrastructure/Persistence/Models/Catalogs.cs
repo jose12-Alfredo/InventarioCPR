@@ -41,8 +41,8 @@ public sealed class Department
 public sealed class Area
 {
     public Guid Id { get; set; }
-    public Guid DepartmentId { get; set; }
-    public Department Department { get; set; } = null!;
+    public Guid? DepartmentId { get; set; }
+    public Department? Department { get; set; }
     public string Name { get; set; } = null!;
     public bool IsActive { get; set; } = true;
     public int Revision { get; set; }

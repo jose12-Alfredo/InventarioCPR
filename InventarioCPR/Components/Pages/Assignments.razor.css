@@ -17,6 +17,25 @@
 .assignments-page__command legend { padding-top: 1rem; font-size: 1.05rem; font-weight: 650; }
 .assignments-page__worker-search { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .assignments-page__worker-search .field { flex: 1; min-width: 12rem; }
+.assignments-page__fields--two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.assignments-page__inline { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
+.assignments-page__inline .btn { font-size:.875rem; }
+.assignments-page .field { min-width:0; }
+.assignments-page h3 { margin:.75rem 0; font-size:1.1rem; }
+.assignments-page__command { padding:0 1.25rem; }
+.assignments-page__additional { margin-block:1rem; border-top:1px solid var(--cpr-border); }
+.assignments-page__additional summary,.assignments-page__current summary { padding:.75rem 0; min-height:2.75rem; color:var(--cpr-violet-dark); cursor:pointer; }
+.assignments-page__additional>label { display:block; margin-top:.75rem; }
+.assignments-page__inspection { padding:1rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); }
+.assignments-page__inspection p { color:var(--cpr-muted); }
+.assignments-page__confirm { position:sticky; bottom:0; z-index:2; background:var(--cpr-surface); padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom)); border-top:1px solid var(--cpr-border); }
+.assignments-page__confirm p { margin:.25rem 0 .75rem; color:var(--cpr-muted); font-size:.875rem; }
+.assignments-page__confirm .assignments-page__actions { margin:0; justify-content:flex-end; }
+.assignments-page__confirm .assignments-page__error { color:var(--cpr-danger); }
+.assignments-page__selection { margin-top:.35rem; overflow-wrap:anywhere; }
+.assignments-page small { display:block; color:var(--cpr-muted); font-size:.875rem; line-height:1.45; overflow-wrap:anywhere; }
+.assignments-page small.assignments-page__error { color:var(--cpr-danger); }
+.assignments-page__current { margin-bottom:1.25rem; }
 .assignments-page__check { display: flex; gap: .5rem; align-items: center; min-height: 2.75rem; }
 .assignments-page__check input { width: 1.25rem; height: 1.25rem; accent-color: var(--cpr-violet); }
 .assignments-page__notice { padding: .85rem 1rem; background: var(--cpr-violet-soft); color: var(--cpr-violet-dark); border-radius: var(--radius-sm); line-height: 1.5; }
@@ -27,3 +46,4 @@
 .availability-badge--occupied { color: var(--cpr-violet-dark); background: var(--cpr-violet-soft); }
 @media(max-width:64rem) { .assignments-page__finder { grid-template-columns: minmax(0,1fr) auto; }.assignments-page__finder .field:last-child { grid-column:1/-1; }.assignments-page__current dl,.assignments-page__fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:40rem) { .assignments-page { padding:1rem; }.assignments-page__current dl,.assignments-page__fields { grid-template-columns:minmax(0,1fr); }.assignments-page__tabs { display:grid; grid-template-columns:minmax(0,1fr); }.assignments-page__tabs .btn { width:100%; }.assignments-page__actions .btn { flex:1; }.assignments-page__current-title h2 { flex-basis:100%; } }
+@media(max-width:40rem){.assignments-page__command { padding:0; background:var(--cpr-surface); }.assignments-page__confirm { padding-bottom:calc(.75rem + env(safe-area-inset-bottom)); }.assignments-page__inline .btn { flex:1; }.assignments-page__inspection { padding:.75rem; }}

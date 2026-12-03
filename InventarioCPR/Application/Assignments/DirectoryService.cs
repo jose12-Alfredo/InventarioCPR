@@ -14,11 +14,11 @@ public sealed partial class AssignmentService
         IQueryable<DirectoryOption> query = kind switch
         {
             DirectoryKind.Company => db.Companies.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=x.LegalName }),
-            DirectoryKind.Department => db.Departments.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive }),
-            DirectoryKind.Area => db.Areas.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.Department.IsActive,Context=x.Department.Name }),
-            DirectoryKind.Worker => db.StaffMembers.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.CanReceiveEquipment && x.Area != null && x.Area.IsActive && x.Area.Department.IsActive,
+            DirectoryKind.Department => db.Departments.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=null }),
+            DirectoryKind.Area => db.Areas.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=x.Department!=null?x.Department.Name:"Sin departamento" }),
+            DirectoryKind.Worker => db.StaffMembers.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.CanReceiveEquipment,
                 Context=x.Area != null ? x.Area.Name + " · " + (x.PersonnelCode ?? "Sin código de personal") : "Área no registrada" }),
-            DirectoryKind.Site => db.Sites.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive }),
+            DirectoryKind.Site => db.Sites.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=null }),
             DirectoryKind.Location => db.Locations.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.Site.IsActive,Context=x.Site.Name }),
             _ => throw new InventoryValidationException("Catálogo inválido.")
         };
@@ -47,12 +47,15 @@ public sealed partial class AssignmentService
         var actor = await ActorAsync();var hash = Hash(input);
         Require(input.Id != Guid.Empty && Enum.IsDefined(input.Kind), "Identificador o catálogo inválido.");
         var nameLimit=input.Kind==DirectoryKind.Worker?200:input.Kind==DirectoryKind.Company?160:120;
-        Require(Clean(input.Name) is { } validName && validName.Length<=nameLimit, $"Indique un nombre de hasta {nameLimit} caracteres.");
+        Require(Clean(input.Name) is { } validName && validName.Length<=nameLimit, $"Indique un nombre de hasta {nameLimit} caracteres.","name");
         Require(input.LegalName?.Length is not > 240 && input.TaxIdentifier?.Length is not > 80 && input.PersonnelCode?.Length is not > 80, "Revise la longitud de los datos del catálogo.");
         await using var db = await contexts.CreateDbContextAsync(ct);await using var tx = await db.Database.BeginTransactionAsync(ct);
         await RequestLock(db, input.RequestId, ct);
         if (await Receipt(db, input.RequestId, hash, actor, ct) is not null) return input.Id;
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.Kind.ToString()+input.Id.ToString()}, 1))",ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.Kind+":"+input.Name.Trim().ToUpperInvariant()}, 4))",ct);
+        if(input.ExpectedRevision==0&&!input.ConfirmSimilarName)
+            Require((await SimilarEntriesAsync(input.Kind,input.Name,input.Id,ct)).Count==0,"Ya hay una entrada con ese nombre. Revísela antes de crear otra; confirme si son personas o áreas diferentes.","name");
         var table = input.Kind switch { DirectoryKind.Company => "companies", DirectoryKind.Department => "departments", DirectoryKind.Area => "areas", DirectoryKind.Worker => "staff_members", DirectoryKind.Site => "sites", DirectoryKind.Location => "locations", _ => throw new InventoryValidationException("Catálogo inválido.") };
         // table is selected exclusively from the closed server-side enum above.
         var lockSql = "SELECT 1 FROM " + table + " WHERE \"Id\" = @id FOR UPDATE";
@@ -74,18 +77,16 @@ public sealed partial class AssignmentService
                 if(department is null){department=new Department{Id=input.Id};db.Departments.Add(department);}
                 department.Name=input.Name.Trim();department.IsActive=input.IsActive;department.Revision=nextRevision;after=new{department.Name,department.IsActive};break;
             case DirectoryKind.Area:
-                Require(input.ParentId.HasValue,"Seleccione el departamento del área.");
                 var area=await db.Areas.SingleOrDefaultAsync(x=>x.Id==input.Id,ct);
-                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM departments WHERE \"Id\"={input.ParentId!.Value} FOR SHARE",ct);
-                Require((!input.IsActive&&area?.DepartmentId==input.ParentId)||await db.Departments.AnyAsync(x=>x.Id==input.ParentId&&x.IsActive,ct),"Seleccione un departamento activo.");
+                if(input.ParentId.HasValue){await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM departments WHERE \"Id\"={input.ParentId.Value} FOR SHARE",ct);
+                    Require(area?.DepartmentId==input.ParentId||await db.Departments.AnyAsync(x=>x.Id==input.ParentId&&x.IsActive,ct),"Seleccione un departamento activo o deje el departamento pendiente.");}
                 Require(area?.Revision==input.ExpectedRevision||(area is null&&input.ExpectedRevision==0),"El área cambió. Actualice.");
                 before=area is null?null:new{area.Name,area.DepartmentId,area.IsActive};oldName=area?.Name;
                 if(area is null){area=new Area{Id=input.Id};db.Areas.Add(area);}
-                area.Name=input.Name.Trim();area.DepartmentId=input.ParentId.Value;area.IsActive=input.IsActive;area.Revision=nextRevision;after=new{area.Name,area.DepartmentId,area.IsActive};break;
+                area.Name=input.Name.Trim();area.DepartmentId=input.ParentId;area.IsActive=input.IsActive;area.Revision=nextRevision;after=new{area.Name,area.DepartmentId,area.IsActive};break;
             case DirectoryKind.Worker:
                 var worker=await db.StaffMembers.SingleOrDefaultAsync(x=>x.Id==input.Id,ct);
-                if(input.ParentId.HasValue && (worker?.AreaId!=input.ParentId||(input.IsActive&&input.CanReceiveEquipment)))await AreaActive(db,input.ParentId.Value,ct);
-                Require(!input.CanReceiveEquipment||input.ParentId.HasValue,"Para recibir equipos el trabajador necesita área.");
+                if(input.ParentId.HasValue&&worker?.AreaId!=input.ParentId)await AreaActive(db,input.ParentId.Value,ct);
                 Require(worker?.Revision==input.ExpectedRevision||(worker is null&&input.ExpectedRevision==0),"El trabajador cambió. Actualice.");
                 before=worker is null?null:new{worker.Name,worker.AreaId,worker.IsActive,worker.CanReceiveEquipment,worker.PersonnelCode};oldName=worker?.Name;
                 if(worker is null){worker=new StaffMember{Id=input.Id};db.StaffMembers.Add(worker);}
@@ -111,6 +112,24 @@ public sealed partial class AssignmentService
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
         catch(DbUpdateException error)when(error.InnerException is PostgresException{SqlState:PostgresErrorCodes.UniqueViolation}){throw new InventoryValidationException("Ya existe ese nombre/código en el catálogo. Use la entrada existente.");}
         return input.Id;
+    }
+
+    public async Task<IReadOnlyList<DirectoryOption>> SimilarEntriesAsync(DirectoryKind kind,string name,Guid? excludeId=null,CancellationToken ct=default)
+    {
+        await access.EnsureReadAsync();if(string.IsNullOrWhiteSpace(name))return [];
+        var normalized=name.Trim().ToUpperInvariant();
+        await using var db=await contexts.CreateDbContextAsync(ct);
+        // Match names with the same Unicode rules on Windows test PostgreSQL and Neon.
+        // Only lightweight directory metadata is read; only matching entries leave the service.
+        IQueryable<DirectoryOption> query=kind switch{
+            DirectoryKind.Worker=>db.StaffMembers.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,p.Area!=null?p.Area.Name:p.PersonnelCode)),
+            DirectoryKind.Company=>db.Companies.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,p.LegalName)),
+            DirectoryKind.Area=>db.Areas.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,p.Department!=null?p.Department.Name:null)),
+            DirectoryKind.Department=>db.Departments.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,null)),
+            DirectoryKind.Site=>db.Sites.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,null)),
+            DirectoryKind.Location=>db.Locations.Select(p=>new DirectoryOption(p.Id,p.Name,p.IsActive,p.Site.Name)),
+            _=>throw new InventoryValidationException("Catálogo inválido.")};
+        return (await query.AsNoTracking().ToListAsync(ct)).Where(x=>x.Id!=excludeId&&x.Name.Trim().ToUpperInvariant()==normalized).OrderBy(x=>x.Id).Take(25).ToArray();
     }
 
     public async Task<IReadOnlyList<OperationHistoryItem>> CatalogHistoryAsync(DirectoryKind kind,Guid id,CancellationToken ct=default)

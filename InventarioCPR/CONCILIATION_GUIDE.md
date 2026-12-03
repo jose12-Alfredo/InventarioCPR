@@ -32,7 +32,7 @@ Comprobado en `DirectoryEditor.razor`, `DirectoryService.SaveDirectoryAsync` y e
 
 ## 2. Preparar áreas y trabajadores confirmados
 
-En el mismo catálogo: revisar Departamento → Área; luego Trabajadores. Reutilizar registros existentes por ID y confirmar homónimos/código de personal. Para recibir equipos, la persona debe estar activa, tener área/departamento activos y «Habilitar para recibir equipos». No necesita usuario Identity.
+Con la extensión contextual, la persona debe estar activa y habilitada para recibir; **área y departamento son opcionales**. Se pueden crear/editar persona, área y departamento desde los selectores de asignación sin abandonar el formulario. Reutilizar IDs y revisar homónimos; no necesita usuario Identity. La organización se completa después, sin relleno retrospectivo de custodia. Migración20261201210110 ya aplicada exclusivamente en la rama de pruebas el03/12/2026; no repetir. El usuario confirmó que todos los datos actuales son ficticios: no convertirlos en hechos empresariales ni asignar responsables/fechas reales por inferencia.
 
 **Inspector/verificador anterior no equivale a responsable actual.** La hoja no precarga al inspector como custodio. No habilitar todas las personas antiguas de forma masiva. El área del trabajador y el área administrativa del activo pueden ser diferentes.
 

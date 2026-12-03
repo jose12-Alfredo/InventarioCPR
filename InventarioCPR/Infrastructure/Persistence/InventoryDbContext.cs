@@ -117,6 +117,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(120).IsRequired();
             e.HasIndex(x => new { x.DepartmentId, x.Name }).IsUnique();
+            e.HasIndex(x => x.Name).IsUnique().HasFilter("\"DepartmentId\" IS NULL");
             e.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<Site>(e =>

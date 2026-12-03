@@ -19,7 +19,7 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         if (!WritesEnabled) throw new InventoryValidationException("Las escrituras no están habilitadas en este entorno.");
         return await access.RequireWriteActorAsync();
     }
-    private static void Require(bool valid, string message) { if (!valid) throw new InventoryValidationException(message); }
+    private static void Require(bool valid, string message,string? field=null) { if (!valid) throw new InventoryValidationException(message,field); }
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     private static string Json(object value) => JsonSerializer.Serialize(value);
     private static string Hash(object command) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Json(command))));
@@ -63,16 +63,15 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
     {
         if (id is null) return;
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM companies WHERE \"Id\"={id.Value} FOR SHARE", ct);
-        Require(await db.Companies.AnyAsync(x => x.Id == id && x.IsActive, ct), "Seleccione una empresa activa; los datos históricos no se borran.");
+        Require(await db.Companies.AnyAsync(x => x.Id == id && x.IsActive, ct), "Seleccione una empresa activa; los datos históricos no se borran.","company");
     }
     private static async Task<Area> AreaActive(InventoryDbContext db, Guid id, CancellationToken ct)
     {
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM areas WHERE \"Id\"={id} FOR SHARE", ct);
         var area = await db.Areas.Include(x => x.Department).SingleOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InventoryValidationException("Seleccione un área válida.");
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM departments WHERE \"Id\"={area.DepartmentId} FOR SHARE", ct);
-        await db.Entry(area.Department).ReloadAsync(ct);
-        Require(area.IsActive && area.Department.IsActive, "El área y su departamento deben estar activos.");
+        if(area.DepartmentId is{} department){await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM departments WHERE \"Id\"={department} FOR SHARE", ct);if(area.Department is not null)await db.Entry(area.Department).ReloadAsync(ct);}
+        Require(area.IsActive, "Seleccione un área activa o deje el área pendiente.","area");
         return area;
     }
 
@@ -108,19 +107,38 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         e.OwnerAreaId, OwnerArea = e.OwnerAreaId is { } area ? await db.Areas.Where(x => x.Id == area).Select(x => x.Name).SingleAsync(ct) : null
     };
 
-    public async Task<OperationResult> ExecuteAsync(CustodyCommand command, CancellationToken ct = default)
+    public Task<OperationResult> ExecuteAsync(CustodyCommand command, CancellationToken ct = default)=>ExecuteCoreAsync(command,null,ct);
+
+    public Task<OperationResult> ExecuteWithClassificationAsync(CustodyCommand command,AssetClassification classification,CancellationToken ct=default)
     {
-        var actor = await ActorAsync();var hash = Hash(command);
+        Require(command.EquipmentId==classification.EquipmentId&&command.ExpectedRevision==classification.ExpectedRevision,"La clasificación y la asignación deben corresponder al mismo activo y revisión.");
+        Require(command.Action is CustodyAction.Assign or CustodyAction.Transfer or CustodyAction.ReconcileAssigned,"Para cambiar solo empresa o área utilice Guardar clasificación.");
+        return ExecuteCoreAsync(command,classification,ct);
+    }
+
+    private async Task<OperationResult> ExecuteCoreAsync(CustodyCommand command,AssetClassification? classificationCommand,CancellationToken ct)
+    {
+        var actor = await ActorAsync();var hash = classificationCommand is null?Hash(command):Hash(new{command,classificationCommand});
         Require(Enum.IsDefined(command.Action) && Enum.IsDefined(command.Kind), "Operación o modalidad inválida.");
         Require(command.Note?.Length is not > 4000, "La observación supera 4000 caracteres.");
-        Require(command.EffectiveAtUtc.Offset == TimeSpan.Zero && command.EffectiveAtUtc <= DateTimeOffset.UtcNow, "Indique una fecha efectiva UTC que no sea futura.");
+        Require(command.EffectiveAtUtc.Offset == TimeSpan.Zero && command.EffectiveAtUtc <= DateTimeOffset.UtcNow, "Indique una fecha efectiva UTC que no sea futura.","date");
         await using var db = await contexts.CreateDbContextAsync(ct);await using var tx = await db.Database.BeginTransactionAsync(ct);
         await RequestLock(db, command.RequestId, ct);
         var receipt = await Receipt(db, command.RequestId, hash, actor, ct);
         if (receipt is not null) return new(receipt.Id, command.EquipmentId, (await db.Equipment.AsNoTracking().SingleAsync(x => x.Id == command.EquipmentId, ct)).OperationsRevision);
         var equipment = await LockedEquipment(db, command.EquipmentId, ct);
+        var classificationBefore=await Classification(db,equipment,ct);
         var current = await db.Custodies.SingleOrDefaultAsync(x => x.EquipmentId == equipment.Id && x.EndedAtUtc == null, ct);
         Require(equipment.OperationsRevision == command.ExpectedRevision && current?.Id == command.ExpectedCustodyId, "La custodia cambió en otra sesión. Actualice antes de continuar.");
+        if(classificationCommand is{} chosen){
+            Require(chosen.Note?.Length is not >4000,"La observación supera 4000 caracteres.");
+            foreach(var company in new[]{chosen.OwnerCompanyId!=equipment.OwnerCompanyId?chosen.OwnerCompanyId:null,chosen.UsingCompanyId!=equipment.UsingCompanyId?chosen.UsingCompanyId:null}.Where(x=>x.HasValue).Distinct().OrderBy(x=>x))await CompanyActive(db,company,ct);
+            if(chosen.OwnerAreaId is{} area&&chosen.OwnerAreaId!=equipment.OwnerAreaId)await AreaActive(db,area,ct);
+            equipment.OwnerCompanyId=chosen.OwnerCompanyId;equipment.UsingCompanyId=chosen.UsingCompanyId;equipment.OwnerAreaId=chosen.OwnerAreaId;
+            equipment.OwnerCompany=chosen.OwnerCompanyId is{} owner?await db.Companies.SingleAsync(c=>c.Id==owner,ct):null;
+            equipment.UsingCompany=chosen.UsingCompanyId is{} userCompany?await db.Companies.SingleAsync(c=>c.Id==userCompany,ct):null;
+            equipment.OwnerArea=chosen.OwnerAreaId is{} ownerArea?await db.Areas.SingleAsync(a=>a.Id==ownerArea,ct):null;
+        }
         var opens = command.Action is CustodyAction.Assign or CustodyAction.Transfer or CustodyAction.ReconcileAssigned;
         var closes = command.Action is CustodyAction.Return or CustodyAction.Transfer;
         var reconciles = command.Action is CustodyAction.ReconcileAssigned or CustodyAction.ReconcileFree;
@@ -131,28 +149,30 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         var lastEnd = await db.Custodies.Where(x => x.EquipmentId == equipment.Id && x.EndedAtUtc != null).MaxAsync(x => x.EndedAtUtc, ct);
         if (opens && lastEnd is not null) Require(effective >= lastEnd, "La fecha se solapa con la historia registrada.");
         StaffMember? inspector = null;
-        if (!reconciles)
+        var inspectionRequested=command.RecordInspection||command.ConditionInspectorId.HasValue||new[]{command.DeliveryPhysicalCondition,command.DeliveryOperationalCondition,command.ReturnPhysicalCondition,command.ReturnOperationalCondition}.Any(v=>!string.IsNullOrWhiteSpace(v));
+        if (!reconciles&&inspectionRequested)
         {
-            Require(command.ConditionInspectorId.HasValue,"Seleccione la persona que comprobó las condiciones de entrega o devolución.");
+            Require(command.ConditionInspectorId.HasValue,"Seleccione la persona que comprobó las condiciones de entrega o devolución.","inspector");
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM staff_members WHERE \"Id\"={command.ConditionInspectorId!.Value} FOR SHARE",ct);
             inspector = await db.StaffMembers.SingleOrDefaultAsync(x=>x.Id==command.ConditionInspectorId,ct);
-            Require(inspector is { IsActive: true },"La persona que inspeccionó debe existir y estar activa; no es necesariamente el usuario Identity.");
+            Require(inspector is { IsActive: true },"La persona que inspeccionó debe existir y estar activa; no es necesariamente el usuario Identity.","inspector");
             static bool Condition(string? value) => !string.IsNullOrWhiteSpace(value) && value.Trim().Length<=100;
-            if(opens)Require(Condition(command.DeliveryPhysicalCondition)&&Condition(command.DeliveryOperationalCondition),"Indique condición física y operativa observadas al entregar.");
-            if(closes)Require(Condition(command.ReturnPhysicalCondition)&&Condition(command.ReturnOperationalCondition),"Indique condición física y operativa observadas al recibir la devolución.");
+            if(opens){Require(Condition(command.DeliveryPhysicalCondition),"Indique la condición física observada al entregar.","deliveryPhysical");Require(Condition(command.DeliveryOperationalCondition),"Indique la condición operativa observada al entregar.","deliveryOperational");}
+            if(closes){Require(Condition(command.ReturnPhysicalCondition),"Indique la condición física observada al recibir.","returnPhysical");Require(Condition(command.ReturnOperationalCondition),"Indique la condición operativa observada al recibir.","returnOperational");}
         }
         EquipmentCustody? next = null;
         if (opens)
         {
-            Require(command.WorkerId.HasValue, "Seleccione el trabajador o custodio principal.");
+            Require(command.WorkerId.HasValue, "Seleccione el trabajador o custodio principal.","worker");
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM staff_members WHERE \"Id\"={command.WorkerId!.Value} FOR SHARE", ct);
             var worker = await db.StaffMembers.SingleOrDefaultAsync(x => x.Id == command.WorkerId, ct);
-            Require(worker is { IsActive: true, CanReceiveEquipment: true, AreaId: not null }, "El trabajador debe estar activo, habilitado para recibir equipos y tener área.");
-            var workerArea = await AreaActive(db, worker!.AreaId!.Value, ct);
+            Require(worker is { IsActive: true, CanReceiveEquipment: true }, "Seleccione una persona activa y habilitada para recibir activos. El área es opcional.","worker");
+            Area? workerArea=null;
+            if(worker!.AreaId is{} workerAreaId){await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM areas WHERE \"Id\"={workerAreaId} FOR SHARE",ct);workerArea=await db.Areas.Include(a=>a.Department).SingleAsync(a=>a.Id==workerAreaId,ct);if(workerArea.DepartmentId is{} departmentId){await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM departments WHERE \"Id\"={departmentId} FOR SHARE",ct);if(workerArea.Department is not null)await db.Entry(workerArea.Department).ReloadAsync(ct);}}
             Location? office = null;
             if (command.Kind == CustodyKind.SharedOffice)
             {
-                Require(command.SharedLocationId.HasValue, "Una custodia compartida necesita oficina y custodio principal.");
+                Require(command.SharedLocationId.HasValue, "Una custodia compartida necesita oficina y custodio principal.","office");
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM locations WHERE \"Id\"={command.SharedLocationId!.Value} FOR SHARE", ct);
                 office = await db.Locations.Include(x => x.Site).SingleOrDefaultAsync(x => x.Id == command.SharedLocationId, ct);
                 if (office is not null)
@@ -167,10 +187,10 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
             Require(command.OriginalDeliveryAtUtc is null || (reconciles && command.OriginalDeliveryAtUtc.Value.Offset == TimeSpan.Zero && command.OriginalDeliveryAtUtc <= effective), "La fecha original solo se informa durante conciliación y no puede ser futura respecto de la confirmación.");
             next = new EquipmentCustody
             {
-                Id = Guid.NewGuid(), EquipmentId = equipment.Id, WorkerId = worker.Id, WorkerAreaId = workerArea.Id,
+                Id = Guid.NewGuid(), EquipmentId = equipment.Id, WorkerId = worker.Id, WorkerAreaId = workerArea?.Id,
                 Kind = command.Kind, SharedLocationId = office?.Id, StartedAtUtc = effective,
                 IsInitialReconciliation = reconciles, OriginalDeliveryAtUtc = reconciles ? command.OriginalDeliveryAtUtc : effective,
-                WorkerName = worker.Name, WorkerAreaName = workerArea.Name, WorkerDepartmentName = workerArea.Department.Name,
+                WorkerName = worker.Name, WorkerAreaName = workerArea?.Name, WorkerDepartmentName = workerArea?.Department?.Name,
                 OwnerCompanyName = equipment.OwnerCompany?.Name, UsingCompanyName = equipment.UsingCompany?.Name,
                 OwnerAreaName = equipment.OwnerArea?.Name, SharedLocationName = office?.Name, SharedSiteName = office?.Site.Name
             };
@@ -200,13 +220,14 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
             .OrderByDescending(x => x.InspectedAtUtc).ThenByDescending(x => x.Id)
             .Select(x => new { x.Id, x.InspectedAtUtc, x.PhysicalCondition, x.OperationalCondition }).FirstOrDefaultAsync(ct);
         var op = Audit(command.RequestId, hash, actor, "Equipment", equipment.Id, command.Action.ToString(),
-            current is null ? null : new { CustodyId = current.Id, current.WorkerId, current.WorkerName, current.WorkerAreaId, current.WorkerAreaName },
+            new {custody=current is null ? null : new { CustodyId = current.Id, current.WorkerId, current.WorkerName, current.WorkerAreaId, current.WorkerAreaName },classification=classificationBefore},
             new { CustodyId = next?.Id, WorkerId = next?.WorkerId, Worker = next?.WorkerName, WorkerAreaId = next?.WorkerAreaId,
                 WorkerArea = next?.WorkerAreaName, OfficeId = next?.SharedLocationId, Office = next?.SharedLocationName, classification,
                 Availability = next is null ? "Libre" : "Ocupado", LastRecordedInspection = lastInspection,
                 RecordedInspectionId=inspectionId,InspectorId=inspector?.Id,Inspector=inspector?.Name,
-                DeliveryPhysicalCondition=opens&&!reconciles?Clean(command.DeliveryPhysicalCondition):null,DeliveryOperationalCondition=opens&&!reconciles?Clean(command.DeliveryOperationalCondition):null,
-                ReturnPhysicalCondition=closes?Clean(command.ReturnPhysicalCondition):null,ReturnOperationalCondition=closes?Clean(command.ReturnOperationalCondition):null,equipment.OperationsRevision },
+                InspectionRecorded=inspector is not null,ClassificationIncluded=classificationCommand is not null,
+                DeliveryPhysicalCondition=opens&&inspector is not null?Clean(command.DeliveryPhysicalCondition):null,DeliveryOperationalCondition=opens&&inspector is not null?Clean(command.DeliveryOperationalCondition):null,
+                ReturnPhysicalCondition=closes&&inspector is not null?Clean(command.ReturnPhysicalCondition):null,ReturnOperationalCondition=closes&&inspector is not null?Clean(command.ReturnOperationalCondition):null,equipment.OperationsRevision },
             command.Note, effective, current?.Id, next?.Id);
         db.Operations.Add(op);await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
         return new(op.Id, equipment.Id, equipment.OperationsRevision);

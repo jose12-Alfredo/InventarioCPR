@@ -139,3 +139,6 @@ Por tanto, el retiro físico necesita una **excepción de mantenimiento expresam
 ## Fuera de alcance
 
 De los 46 registros anteriores, **41 tienen prefijos de pruebas previas**. No están incluidos en estos nueve IDs. Deben clasificarse en la conciliación y, si se desea retirarlos, necesitarán otro manifiesto y autorización. No borrar esos 41 ni sus fotos a partir de esta lista.
+# Nota vigente — 03/12/2026
+
+El usuario confirmó que todos los datos actuales son ficticios. ContextualAssignments ya aplicada únicamente en la rama de pruebas: 92activos/47fotos, nueve altas/nueve fotos nuevas frente a83/38 (cincoUI/cuatro suite tras repetición final justificada); manifiesto exacto externo `contextual-neon-20261203/fixture-manifest.json`, documentación `CONTEXTUAL_ASSIGNMENTS.md`. No se ejecutó limpieza. Conservar también códigos/reservas, historia y fixtures de fases anteriores. La excepción de no exigir backup completo/ensayo para cada migración ordinaria del entorno ficticio **no autoriza esta retirada destructiva** ni se extiende a datos empresariales reales/production. Los inventarios y planes inferiores son históricos; recontar y autorizar por IDs antes de cualquier futura limpieza.

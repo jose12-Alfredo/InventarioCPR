@@ -1,5 +1,21 @@
 # Reglas de negocio - InventarioCPR
 
+## Decisión vigente — asignación práctica con organización opcional
+
+El usuario aprobó cambiar las reglas anteriores: **trabajador sin área/departamento puede recibir activos; área sin departamento válida; inspección formal opcional**. Se implementa localmente creación/edición contextual y confirmación atómica de empresa/área/custodia. Migración20261201210110_ContextualAssignments preparada, no aplicada a Neon. No autorización de production/configuración/credenciales/DP/limpieza/commit/push/despliegue. Uso/evidencia en `CONTEXTUAL_ASSIGNMENTS.md`.
+
+### RN-134 — Organización opcional, personas identificadas y datos contextuales
+
+Nombre completo mínimo para crear responsable; activo/habilitado para recibir, sin exigir área/departamento ni cuenta Identity. El área puede existir sin departamento. La organización posterior no rellena snapshots históricos ni cambia custodias. Catálogos creados explícitamente mediante su servicio conservan validación/permisos/auditoría, advierten homónimos y se seleccionan sin perder el formulario; su guardado independiente se informa y no se borra al cancelar asignación.
+
+### RN-135 — Clasificación y custodia coordinadas
+
+La entrega principal confirma propietaria/usuaria/área y custodia en una transacción, con revisión/custodia esperada, actor confiable, recibo idempotente e índice único de custodia activa. Si falla, no hay clasificación parcial. La opción explícita de misma usuaria simplifica nuevas clasificaciones; no sobrescribe existentes distintas al abrir ni fusiona conceptos. La clasificación independiente queda disponible para cambiar solo empresa/área sin abrir/cerrar custodia.
+
+### RN-136 — Inspección formal opcional y explícita
+
+Asignar, transferir o devolver sin inspección no crea EquipmentInspection ni modifica condiciones previas. Si se registra inspección, exige persona activa que realmente comprobó y los datos físicos/operativos observados para ese movimiento. Puede ser el custodio si fue quien inspeccionó, pero nunca se lo atribuye automáticamente ni se usa Identity como persona física por inferencia. No borrar inspecciones ni reescribir condiciones de entrega anteriores.
+
 ## Decisión vigente — simplificación para operadores no técnicos01/12/2026
 
 **Autorización posterior ejecutada:** migración20261201144321 aplicada solo a test-migracion-inicial/br-flat-smoke-b4kdmosq,114/0/0y84checksUIreales aprobados,datos originales44tablas conservados. Se autoriza commit/pushmain condicionado al cierreRelease/secretos;sin cambiosRender/production/credenciales/DP/limpieza. Evidencia `SIMPLIFIED_UX_NEON_VALIDATION.md`. La etapa de implementación local descrita debajo precede a esta autorización.
@@ -481,7 +497,7 @@ Para otras categorías se proponen `DefiniciónAtributoCategoría` (clave establ
 - **Condiciones:** StaffMember representa personas, incluidas las que no tienen cuenta Identity. No se deduce responsabilidad de un inspector o verificador.
 - **Operaciones prohibidas:** Cambiar automáticamente el área del activo al transferir; usar nombres de personas como identidad única; borrar personas o movimientos históricos.
 - **Consecuencias históricas:** Custodia conserva responsable y contexto original aunque el trabajador cambie de nombre/área o se inactive.
-- **Validación de servidor:** Responsable activo, habilitado y con área/departamento válidos para abrir custodia; IDs y revisión, no texto libre como autoridad. Una persona inactiva aún puede figurar como custodio hasta registrar devolución/transferencia explícita.
+- **Validación de servidor:** Responsable activo y habilitado; **área y departamento opcionales**. IDs/revisión y recibo, no nombres como autoridad. Nuevos vínculos organizativos deben existir y estar activos; conservar/completar una organización no reescribe snapshots. Una persona inactiva puede figurar como custodio hasta devolución/transferencia explícita.
 
 ### RN-120 - Disponibilidad binaria e indicadores
 

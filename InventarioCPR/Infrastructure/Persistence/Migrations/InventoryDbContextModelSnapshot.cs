@@ -56,7 +56,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("DepartmentId")
+                    b.Property<Guid?>("DepartmentId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsActive")
@@ -73,6 +73,10 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("\"DepartmentId\" IS NULL");
 
                     b.HasIndex("DepartmentId", "Name")
                         .IsUnique();
@@ -786,16 +790,14 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 
-                    b.Property<Guid>("WorkerAreaId")
+                    b.Property<Guid?>("WorkerAreaId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("WorkerAreaName")
-                        .IsRequired()
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 
                     b.Property<string>("WorkerDepartmentName")
-                        .IsRequired()
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 
@@ -1595,8 +1597,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Department", "Department")
                         .WithMany()
                         .HasForeignKey("DepartmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Department");
                 });
@@ -1786,8 +1787,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Area", "WorkerArea")
                         .WithMany()
                         .HasForeignKey("WorkerAreaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.StaffMember", "Worker")
                         .WithMany()

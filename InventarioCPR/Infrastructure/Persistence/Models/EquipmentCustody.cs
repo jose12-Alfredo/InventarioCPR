@@ -21,8 +21,8 @@ public sealed class EquipmentCustody
     public Equipment Equipment { get; set; } = null!;
     public Guid WorkerId { get; set; }
     public StaffMember Worker { get; set; } = null!;
-    public Guid WorkerAreaId { get; set; }
-    public Area WorkerArea { get; set; } = null!;
+    public Guid? WorkerAreaId { get; set; }
+    public Area? WorkerArea { get; set; }
     public CustodyKind Kind { get; set; }
     public Guid? SharedLocationId { get; set; }
     public Location? SharedLocation { get; set; }
@@ -33,8 +33,8 @@ public sealed class EquipmentCustody
     // Nullable when the original physical delivery date is not known during reconciliation.
     public DateTimeOffset? OriginalDeliveryAtUtc { get; set; }
     public string WorkerName { get; set; } = null!;
-    public string WorkerAreaName { get; set; } = null!;
-    public string WorkerDepartmentName { get; set; } = null!;
+    public string? WorkerAreaName { get; set; }
+    public string? WorkerDepartmentName { get; set; }
     public string? OwnerCompanyName { get; set; }
     public string? UsingCompanyName { get; set; }
     public string? OwnerAreaName { get; set; }

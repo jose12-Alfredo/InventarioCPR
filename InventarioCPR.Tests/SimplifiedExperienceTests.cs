@@ -88,6 +88,7 @@ public sealed class SimplifiedExperienceTests
         var sql=File.ReadAllText(Path.Combine(Path.GetDirectoryName(Source())!,"..","InventarioCPR","Infrastructure","Persistence","Migrations","SimplifiedInventoryExperience.review.sql"));
         Assert.Equal(migrator.GenerateScript("20261130165025_ConfigurableCategoryForms","20261201144321_SimplifiedInventoryExperience",MigrationsSqlGenerationOptions.Idempotent).Replace("\r\n","\n").Trim(),sql.Replace("\r\n","\n").Trim());
         await db.Database.OpenConnectionAsync();await using(var execute=new NpgsqlCommand(sql,(NpgsqlConnection)db.Database.GetDbConnection())){await execute.ExecuteNonQueryAsync();await execute.ExecuteNonQueryAsync();}
+        await db.Database.MigrateAsync(); // Current model includes the later optional-organization extension.
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());Assert.False(db.Database.HasPendingModelChanges());Assert.Equal("EQ_1",(await db.Equipment.SingleAsync(e=>e.Id==asset)).Code);Assert.Equal(2,await db.Set<InventarioCPR.Infrastructure.Persistence.AssetCodeReservation>().CountAsync());
         var input=await f.Input(category);input.Code="";input.AutoGenerateCode=true;var draft=await f.Draft(input);Assert.Equal("EQ-00048",(await f.Inventory.GetAsync(draft))!.Input.Code);Assert.False((await f.Inventory.GetRegistrationReadinessAsync(draft)).CanFinalize);await f.Photo(draft);await f.Inventory.FinalizeRegistrationAsync(draft,1);Assert.False((await f.Inventory.GetAsync(draft))!.IsDraft);
     }

@@ -29,7 +29,7 @@ public sealed class AssignmentLocalFactAttribute : FactAttribute
 public sealed class AssignmentTests
 {
     [AssignmentLocalFact]
-    public async Task MovementRequiresObservedConditionsAndReturnKeepsOriginalDeliveryFacts()
+    public async Task ExplicitInspectionRequiresObservedConditionsAndReturnKeepsOriginalDeliveryFacts()
     {
         await using var f=await Fixture.Create();
         await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Service.ExecuteAsync(f.Command(CustodyAction.Assign,f.A) with{DeliveryOperationalCondition=null}));

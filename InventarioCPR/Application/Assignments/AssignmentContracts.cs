@@ -17,7 +17,7 @@ public sealed record DirectoryEntry(Guid Id, string Name, bool IsActive, int Rev
     string? LegalName = null, string? TaxIdentifier = null, bool CanReceiveEquipment = false, string? PersonnelCode = null);
 public sealed record DirectoryEdit(Guid RequestId, Guid Id, DirectoryKind Kind, string Name, bool IsActive,
     int ExpectedRevision, Guid? ParentId = null, string? LegalName = null, string? TaxIdentifier = null,
-    bool CanReceiveEquipment = false, string? PersonnelCode = null);
+    bool CanReceiveEquipment = false, string? PersonnelCode = null, bool ConfirmSimilarName = false);
 public sealed record AssetClassification(Guid RequestId, Guid EquipmentId, int ExpectedRevision,
     Guid? OwnerCompanyId, Guid? UsingCompanyId, Guid? OwnerAreaId, string? Note);
 public sealed record CustodyCommand(Guid RequestId, Guid EquipmentId, int ExpectedRevision,
@@ -25,9 +25,9 @@ public sealed record CustodyCommand(Guid RequestId, Guid EquipmentId, int Expect
     Guid? SharedLocationId, DateTimeOffset EffectiveAtUtc, string? Note = null,
     DateTimeOffset? OriginalDeliveryAtUtc = null, Guid? ConditionInspectorId = null,
     string? DeliveryPhysicalCondition = null, string? DeliveryOperationalCondition = null,
-    string? ReturnPhysicalCondition = null, string? ReturnOperationalCondition = null);
+    string? ReturnPhysicalCondition = null, string? ReturnOperationalCondition = null, bool RecordInspection = false);
 public sealed record OperationResult(Guid OperationId, Guid EquipmentId, int Revision);
-public sealed record CustodyHistoryItem(Guid Id, Guid WorkerId, string Worker, string WorkerArea, string Department,
+public sealed record CustodyHistoryItem(Guid Id, Guid WorkerId, string Worker, string? WorkerArea, string? Department,
     CustodyKind Kind, string? Office, DateTimeOffset FromUtc, DateTimeOffset? ToUtc, string? Closure,
     string? OwnerCompany, string? UsingCompany, string? OwnerArea, bool Reconciled, DateTimeOffset? OriginalDeliveryAtUtc);
 public sealed record OperationHistoryItem(Guid Id, string Action, string Actor, DateTimeOffset RecordedAtUtc,

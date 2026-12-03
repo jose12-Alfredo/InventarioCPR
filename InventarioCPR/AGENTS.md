@@ -1,5 +1,25 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Estado vigente — asignaciones contextuales validadas, 03/12/2026
+
+- La autorización posterior cubre exclusivamente `20261201210110_ContextualAssignments` en Neon `test-migracion-inicial` / `br-flat-smoke-b4kdmosq`, suite completa, recorridos reales y commit/push a `main` después de las comprobaciones. **Migración ya aplicada** en `ep-raspy-dream-b476uukh`, `neondb`, VerifyFull; 8 Inventory + 1 Identity + 1 DP, cero pendientes. No repetirla ni modificar migraciones aplicadas. Las prohibiciones locales siguientes son históricas y no prevalecen sobre esta autorización.
+- Suite real **122 aprobadas / 0 fallidas / 0 omitidas**. Navegador HTTPS7485 con Neon/Cloudinary reales: **102 comprobaciones estado/viewport** (60 recorridos + 36 suplementarias + 6 delta), seis tamaños, sin violaciones Axe detectadas, overflow ni errores de página. Impeccable fresco/delta: ship; foco al cancelar/reutilizar, error resuelto y nombres completos corregidos. Detalle y límites en `CONTEXTUAL_ASSIGNMENTS.md`.
+- Conservación final: 44 tablas anteriores, filas originales intactas y contadores solo crecientes; Identity/DP/historiales previos exactos. 83→92 activos, 38→47 fotos; nueve altas/nueve fotos ficticias (cinco UI, cuatro de dos ejecuciones de suite). La suite se repitió justificadamente tras corregir el snapshot del área elegida en una confirmación conjunta;122/0/0 final y regresiones de área asignada/cambiada/retirada verificadas. Manifiesto externo exacto, sin limpieza. No modificar production, configuración Render/Auto-Deploy, credenciales ni Data Protection; no deploy manual. El push puede activar el Auto-Deploy existente.
+
+### Regla permanente de respaldo para este entorno ficticio
+
+- El usuario confirmó que **todos los datos actuales son ficticios**. Mientras el entorno siga siendo exclusivamente de pruebas, no exigir un respaldo completo ni ensayo de restauración antes de cada migración ordinaria. Mantener verificación de rama/endpoint/base/TLS, revisión de SQL, autorización, conservación y comprobación posterior. Los hashes de filas no son un respaldo restaurable.
+- Esta excepción no se extiende a datos empresariales reales, production ni una futura operación destructiva de limpieza. Al comenzar a utilizar datos reales, revisar la política de respaldo/recuperación antes de cambios que los afecten. Conservar fixtures/fotos hasta autorización específica por IDs.
+
+## Histórico — implementación contextual local
+
+- Usuario aprobó creación/edición contextual de empresas/personas/áreas/departamentos/inspectores, sin abandonar la asignación. **Área de trabajador y departamento del área son opcionales**; no preguntar ni inventar genéricos. Personas activas/habilitadas pueden recibir sin organización. Completarla después no reescribe snapshots/custodias anteriores.
+- Inspección formal **opcional** en asignar/transferir/devolver. Si se registra, persona real explícita+condiciones completas; no atribuir por defecto al custodio/Identity ni crear hechos/condiciones supuestas. Foto principal para nuevas altas intacta.
+- Flujo Activo→Empresa→Responsable→Confirmar; misma empresa usuaria marcada por defecto solo si no existe diferente, sin escrituras al abrir. Confirmación conjunta transaccional/revisión/recibo/auditoría; fallo revierte clasificación y custodia. Altas de catálogo explícitas persisten aparte con aviso y selección automática. ClassifyAsync independiente conservado.
+- `20261201210110_ContextualAssignments` ySQL revisado preparados **solo local**, sin Neon/production/credenciales/Render/DP/Cloudinary/commit/push/despliegue. No borrar datos históricos/fixtures remotos. HEADpublicado83a21d7 corresponde a la fase anterior; autorizaciones previas no cubren esta extensión.
+- Evidencia en CONTEXTUAL_ASSIGNMENTS.md:112/0/10de122,8tests nuevos;72checksUI locales,6tamaños,Axe0/overflow0/errores0,fallo de auditoría real en harnesslocal y rollback/reintento sin duplicados;rolesSistemas/Consulta y subeditores padre probados. Comparación83a local:14→5clics,6→2campos,10→0selecciones,2→0cambiosdevista;tiemposdeguionlocal documentados,no tiempo humano ni benchmark remoto.
+- Impeccable obligatorio,revisor fresco/delta ship; error operativo en pie/foco y nombres seleccionados completos ajustables en móvil. Mantener una sola ventana contextual con pila de borradores, foco/Guardar/Cancelar/aviso de descarte. No introducir formularios anidados masivos ni depender de configuración previa de toda la empresa.
+
 ## Regla permanente — validar como usuario, no solo como desarrollador
 
 - Toda funcionalidad nueva o modificación de un flujo debe evaluarse también mediante **recorridos reales en el navegador** sobre la versión que se entregará, con datos apropiados y permisos autorizados. Build, tests, Axe y responsive son necesarios, pero no sustituyen usar el formulario y comprobar su persistencia/recuperación.
@@ -102,9 +122,11 @@ Estas reglas son obligatorias para cualquier trabajo que cree o modifique UI/UX,
 - Diseñar toda modificación visual de forma responsive para computadora, tablet y celular.
 
 - Revisar `DESIGN.md` y la implementación existente antes de modificar Razor o CSS.
+- Leer también `PRODUCT.md`, el brief de la superficie y los componentes/patrones compartidos; conservar la identidad actual y reutilizarlos. Cargar las instrucciones completas de la skill y las referencias aplicables, no solo su nombre. Hacer una revisión final y corregir los hallazgos relevantes antes de entregar.
 - Adaptar estructura e interacciones por contexto; no limitarse a reducir una composición de escritorio.
 - Validar como mínimo 360x800, 390x844, 768x1024, 1024x768, 1440x900 y 1920x1080.
 - Comprobar teclado, foco, controles táctiles, formularios, estados, ausencia de scroll horizontal no previsto y capturas reales.
+- En los seis tamaños revisar legibilidad, jerarquía, contraste, tamaños táctiles, solapamientos, nombres largos, diálogos, errores y estados vacío/carga/deshabilitado; medir overflow por sí solo no basta. Distinguir teclado virtual/hardware físico de emulación y registrar comprobaciones incompletas o límites.
 - No modificar base de datos ni lógica empresarial solo para satisfacer requisitos visuales.
 
 ## Registro de equipos y fotografías

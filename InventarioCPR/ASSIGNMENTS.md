@@ -1,5 +1,7 @@
 # Empresas, responsables y disponibilidad
 
+**Reglas vigentes — asignaciones contextuales, 03/12/2026:** personas sin área/departamento y áreas sin departamento; inspección formal opcional; creación/edición junto a los selectores; confirmación conjunta atómica de clasificación y custodia. `20261201210110_ContextualAssignments` **ya aplicada solo a test-migracion-inicial/br-flat-smoke-b4kdmosq**. Suite real **122/0/0**, **102 checks de navegador** (60+36+6) en seis tamaños, conservación de 44 tablas y revisión Impeccable/delta ship. Publicación main autorizada tras comprobaciones, sin cambios de Render/credenciales/DP ni limpieza. Evidencia y límites en `CONTEXTUAL_ASSIGNMENTS.md`; cifras locales/históricas siguientes no son el estado actual.
+
 **Extensión validada con Neon real 2026-11-27:** categorías dinámicas reutilizan Equipment.Id sin cambiar estas reglas. Asignación/reclasificación/transferencia compartida/devolución de un activo general pasaron desde UI; comparación de DB conservó el ID exacto de custodia activa, trabajador, código, foto, empresas/área/ubicación durante reclasificación. Migración dinámica aplicada solo a la rama autorizada, sin publicar código. Evidencia `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. Registro general configurable, no formularios especializados por tipo ni almacén de cantidades.
 Implementación inicial: 16 de noviembre de 2026. **Actualización 17 de noviembre:** migración aplicada con autorización exclusivamente a Neon `test-migracion-inicial`, tras preflight y recuperación lógica ensayada. Suite Release **89 aprobadas / 0 fallidas / 0 omitidas**, 23 checks de servicio reales y 78 checks de navegador con Neon/Cloudinary reales. Evidencia, fixtures, conservación y límites en `ASSIGNMENTS_NEON_VALIDATION.md`. Sin commit/push/despliegue del módulo.
 
@@ -8,12 +10,12 @@ Preparación final posterior: auditoría READ ONLY sin pendientes/modelos nuevos
 ## Funcionalidad
 
 - Catálogo configurable de empresas: nombre visible, razón social/identificación fiscal opcionales, edición, activación y desactivación auditadas. **No se precargaron CPRSA, DMA o MAA.** Confirmar denominaciones en la conciliación antes de registrarlas; no se supone ninguna relación legal entre ellas.
-- Empresa propietaria, empresa usuaria y área administrativa del activo son tres relaciones opcionales e independientes. Se clasifican desde Asignaciones después de finalizar el registro. No se obliga a tener empresa o responsable para registrar un activo. Cambiar usuaria no abre/cierra custodia ni cambia propietario, área o ubicación.
-- Trabajadores reutilizan `StaffMember` y no necesitan cuenta Identity. Se admite código de personal opcional para distinguir homónimos; la selección/relación usa ID, no nombres. Los verificadores anteriores no se habilitan automáticamente para recibir equipos.
+- Empresa propietaria, empresa usuaria y área administrativa son relaciones opcionales e independientes. El caso habitual ofrece «La empresa usuaria es la misma que la propietaria»; existentes distintas se conservan al abrir. La asignación guarda empresas/área y custodia conjuntamente; cambiar solo empresa/área sigue disponible como operación independiente. No se obliga a tener empresa o responsable para finalizar el alta con su foto.
+- Personas reutilizan StaffMember sin cuenta Identity; nombre completo mínimo y código de personal opcional. Pueden recibir si están activas/habilitadas aunque no tengan área/departamento. Área y departamento son opcionales, no se inventan estructuras genéricas. La selección usa ID y advierte homónimos; verificadores anteriores no se habilitan automáticamente.
 - Administración de departamentos, áreas, sedes y ubicaciones/oficinas existentes. Desactivar catálogos impide nuevas selecciones incompatibles y conserva relaciones/historia. Desactivar un trabajador **no libera** sus equipos: se deben registrar transferencias o devoluciones explícitas; el responsable sigue visible hasta cerrarlas.
 - Asignar, transferir atómicamente y liberar. Custodia individual o compartida en ubicación/oficina existente con un solo custodio principal; la oficina no sustituye área ni empresa. No se implementan usuarios secundarios de un equipo compartido como custodias principales duplicadas.
 - Historial permanente de custodios, periodos, movimientos y cambios de clasificación, con actor Identity, hora de registro UTC y fecha efectiva separadas. Los periodos conservan nombres del trabajador/área/departamento/empresas/oficina al abrirse; las operaciones conservan valores antes/después e IDs. Renombrar catálogos no reescribe esos hechos.
-- Entrega/devolución exige condición física y operativa observadas e inspector StaffMember activo, separado del usuario Identity. La transferencia registra recepción y nueva entrega por separado en la auditoría; la inspección del estado resultante conserva la nueva entrega. Devolución/entrega no copian automáticamente las condiciones previas. La conciliación inicial no simula una nueva inspección de entrega antigua.
+- La inspección formal es opcional en asignación/transferencia/devolución. Si se solicita, exige condiciones física/operativa realmente observadas e inspector StaffMember activo seleccionado explícitamente, nunca atribuido por ser custodio/usuario Identity. Sin inspección se conserva la última condición sin crear hechos nuevos. La transferencia inspeccionada registra recepción y nueva entrega; la conciliación no inventa una inspección antigua.
 - Inventario conserva sidebar, Registro rápido, Nuevo equipo, Definitivos/Borradores, fotografías y apertura de expediente en **ventana amplia**. Se añade sección Asignaciones al expediente y ruta `/asignaciones?equipo=<id>` al flujo separado.
 
 ## Disponibilidad: exclusivamente Libre u Ocupado
@@ -34,7 +36,7 @@ La migración marca los registros ya existentes `NeedsCustodyReconciliation=true
 
 Procedimiento:
 1. Confirmar empresas y denominaciones; crear catálogos reales cuando estén autorizados. No asignar activos antiguos a CPRSA por defecto.
-2. Revisar áreas/trabajadores existentes por ID, evitando convertir verificadores homónimos en receptores sin revisión. Completar área y habilitación cuando corresponda.
+2. Revisar personas por ID y habilitación, evitando convertir verificadores homónimos en receptores sin revisión. El área/departamento pueden completarse después; no son requisito para registrar custodia.
 3. Para cada definitivo: registrar empresa propietaria/usuaria/área solo cuando existan datos; confirmar físicamente si tiene custodio.
 4. Usar **Conciliar custodia existente** para registrar al custodio comprobado, o **Confirmar libre físicamente** si se comprobó que no tiene custodia. Se auditan actor y fecha de confirmación digital. La fecha original de entrega es opcional y queda nula si se desconoce; no se inventan movimientos antiguos ni fechas.
 5. Conservar el aviso mientras haya registros sin revisar. Libre/Ocupado refleja **asignaciones registradas**, no una garantía de disponibilidad física ya conciliada.
@@ -50,7 +52,7 @@ Reconciliar no importa Excel ni fusiona personas automáticamente. Las correccio
 - Índice único parcial de custodia activa. FKs restrictivas y compuestas al mismo equipo. Trigger de inserción verifica equipo definitivo y solapamientos de periodos; triggers de historia impiden DELETE/UPDATE de auditoría y solo permiten cerrar una custodia vigente sin modificar sus datos originales. Guardas EF duplican esa protección en la aplicación.
 - No se permiten fechas efectivas futuras ni devoluciones anteriores a la entrega; tiempos almacenados en UTC. La UI etiqueta UTC explícitamente: no se adoptó sin confirmación una zona horaria empresarial. La conciliación admite fecha original conocida como metadato, separada del comienzo de la confirmación digital.
 - Las denominaciones son snapshots de los catálogos confirmados al registrar. El módulo no es un historial de contratación/afiliación laboral capaz de deducir automáticamente el área de una persona años atrás: al registrar fechas pasadas el operador debe confirmar el contexto real. La conciliación distingue la confirmación actual de una fecha original desconocida.
-- Las operaciones incluyen la referencia/valores de la inspección previa si existe, y registran una **nueva inspección explícita** con la persona y condiciones observadas que el operador confirmó. En transferencias, la auditoría conserva tanto recepción como entrega; la inspección del estado final muestra la entrega. No se reutilizan condiciones antiguas como si se acabaran de comprobar. Firmas, comprobantes, nuevas fotos obligatorias por movimiento y políticas definitivas para equipos limitados siguen fuera de esta fase.
+- Las operaciones conservan referencia a la inspección previa si existe; crean otra solo cuando se opta explícitamente por registrar una inspección completa. En transferencias inspeccionadas, auditoría conserva recepción/entrega y el estado final refleja entrega. Sin inspección no se cambian ni reutilizan condiciones como si fueran nuevas. Firmas/comprobantes/fotos obligatorias por movimiento siguen fuera de esta fase.
 - Inactivar al trabajador no borra historia ni cierra custodia. Puede registrarse la devolución de una persona actualmente inactiva.
 
 ## Arquitectura y entidades
@@ -81,7 +83,9 @@ dotnet ef migrations has-pending-model-changes --project .\InventarioCPR\Inventa
 
 Ambos comandos usan la factoría ficticia de diseño, sin cargar credenciales ni aplicar cambios a Neon.
 
-## Pruebas y resultados
+## Pruebas vigentes y resultados históricos
+
+Extensión contextual local:112/0/10de122,8casos nuevos de organización opcional/transacción/rollback/concurrencia/inspección/permisos/upgrade. Navegador72checks, nuevos recorridos desktop/móvil y comparación equivalente en `CONTEXTUAL_ASSIGNMENTS.md`. Las pruebas y cifras iniciales siguientes acreditan la versión anterior, incluida su antigua exigencia de inspección; no son la regla vigente.
 
 Pruebas relacionales: `InventarioCPR.Tests/AssignmentTests.cs`, opt-in **INVENTARIOCPR_ASSIGNMENTS_LOCAL_POSTGRES**. Solo acepta base administrativa postgres en loopback y crea/elimina bases aleatorias `inventariocpr_custody_test_<GUID>`. No usa User Secrets ni Neon. Fixtures de empresas/personas/imágenes son exclusivos de esas bases desechables.
 

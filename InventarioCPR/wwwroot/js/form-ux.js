@@ -3,8 +3,9 @@ export function focus(id) {
     if (element) { element.scrollIntoView({block: "center"}); element.focus({preventScroll: true}); }
 }
 export function confirmDiscard() { return window.confirm("Hay cambios sin guardar. ¿Quiere descartarlos?"); }
+export function rememberEditorFocus(dialog) { dialog.pendingReturnFocus = document.activeElement; }
 export function showEditor(dialog) {
-    if (!dialog.open) { dialog.returnFocus = document.activeElement; dialog.showModal(); }
+    if (!dialog.open) { dialog.returnFocus = dialog.pendingReturnFocus || document.activeElement; dialog.pendingReturnFocus = null; dialog.showModal(); }
     dialog.querySelector("input:not([readonly]):not([type=hidden]),select:not([disabled])")?.focus();
 }
 export function closeEditor(dialog) { if (dialog.open) dialog.close(); dialog.returnFocus?.focus(); }
