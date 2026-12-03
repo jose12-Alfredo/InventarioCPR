@@ -1,5 +1,11 @@
 # InventarioCPR — preparación final de publicación
 
+## Corrección Categorías/Safari — publicación autorizada
+
+Defecto de importaciónJS sin capturar reproducido con bloqueo de descarga en navegador contra Render; corregido para conservar circuito y ofrecer recuperación real. WebKit/Chrome normales publicados funcionaron; **la causa del iPhone físico no está confirmada y no hubo acceso a logs privados Render**.20checks locales de recuperación en seis tamaños,112/0/10suiteRelease yBuild0errores/advertencias. Detalle `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`. Usuario ordenó corregir/subirGitHub; sin migraciones ni cambios de datos/credenciales/DP/Cloudinary/Render. Conservar esas limitaciones al informar publicación.
+
+Cierre: Publish195archivos conboot/JS/SkiaLinux,sinprivados;257candidatosrepo+195packagevs8secretos0match,sinvaloresimpresos/conexionesremotasdeauditoría. EnsambladoSHA256 `616D417EE42010FF110AA1D742379206BD96C69B7E00D23B66E90FBD2E01A41C`. WebKitmobilecreaciónlocaldeficha/lista2opciones/reaperturapasa;revisorship;HTTPS7491/PG55441detenidos0localtestDBs. Nada guardadoenRenderdurantediagnóstico;no deploymanual ni cambios Auto-Deploy. SHA Git se informa traspushverificado.
+
 ## Actualización vigente — registro compacto aprobado, 03/12/2026
 
 El usuario revisó/aprobó las comparativas y autorizó commit/push a `main` después de Build y Publish Release, Markdown y secretos. Registro completo/rápido/edición y preview compartido compactos; reglas de negocio intactas. Evidencia local112/0/10suite,122checksUI y15comprobaciones funcionales agrupadas; acabado posterior18checks dirigidos en seis tamaños, Impeccable delta ship. No se repitieron suites remotas por esta corrección visual.

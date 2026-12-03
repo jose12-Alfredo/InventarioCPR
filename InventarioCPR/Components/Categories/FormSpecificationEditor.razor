@@ -1,7 +1,6 @@
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Infrastructure.Persistence.Models
 @using Microsoft.AspNetCore.Components.Web
-@inject IJSRuntime JS
 
 <div class="spec-editor">
     <div class="spec-editor__grid">
@@ -20,7 +19,7 @@
         @if(Spec.ValueKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect){
             <fieldset><legend>Opciones disponibles</legend><p>Escriba los nombres. Pulse Enter para añadir la siguiente opción.</p>
                 @for(var i=0;i<Spec.Options.Count;i++){var index=i;var option=Spec.Options[index];
-                    <div class="spec-editor__grid"><div><label for="@(prefix+"option-label-"+index)">Opción @(index+1)</label><input id="@(prefix+"option-label-"+index)" data-option-label maxlength="160" value="@option.Label" @oninput="e=>OptionLabel(index,e)" /></div>
+                    <div class="spec-editor__grid"><div><label for="@(prefix+"option-label-"+index)">Opción @(index+1)</label><input @ref="lastOption" id="@(prefix+"option-label-"+index)" data-option-label maxlength="160" value="@option.Label" @oninput="e=>OptionLabel(index,e)" /></div>
                     <label class="spec-editor__check"><input type="checkbox" checked="@option.IsActive" @onchange="e=>OptionActive(index,e)" /> Disponible</label></div>
                 }
                 <button type="button" data-add-option class="btn btn-secondary" @onclick="AddOption">Añadir opción</button>
@@ -58,11 +57,11 @@
     [Parameter] public EventCallback Changed{get;set;}
     private readonly string prefix="spec-"+Guid.NewGuid().ToString("N")[..8]+"-";
     private FormSpecification? previous;private HashSet<string> existingChildKeys=[];
-    private bool focusOption;
+    private bool focusOption;private ElementReference lastOption;
     private bool NameError=>ValidationMessage?.StartsWith("Nombre",StringComparison.OrdinalIgnoreCase)==true;
     private string EditorType=>Spec.Kind==FormKinds.Simple?"Simple:"+Spec.ValueKind:Spec.Kind;
     protected override void OnParametersSet(){if(!ReferenceEquals(previous,Spec)){previous=Spec;existingChildKeys=Existing?Spec.Children.Where(c=>c.Key!="").Select(c=>c.Key).ToHashSet():[];}}
-    protected override async Task OnAfterRenderAsync(bool first){if(first||focusOption){await using var module=await JS.InvokeAsync<IJSObjectReference>("import","./js/form-ux.js");if(focusOption){focusOption=false;await module.InvokeVoidAsync("focus",prefix+"option-label-"+(Spec.Options.Count-1));}}}
+    protected override async Task OnAfterRenderAsync(bool first){if(focusOption){focusOption=false;try{await lastOption.FocusAsync();}catch(JSDisconnectedException){}}}
     private Task Notify()=>Changed.InvokeAsync();
     private async Task TypeChanged(ChangeEventArgs e){if(Existing)return;var type=e.Value?.ToString()??"Simple:Text";Spec.Children=[];Spec.Options=[];Spec.Minimum=Spec.Maximum=null;Spec.MaxLength=null;Spec.Unit=null;Spec.Kind=type.StartsWith("Simple:")?FormKinds.Simple:type;if(Spec.Kind==FormKinds.Simple)Spec.ValueKind=Enum.Parse<TechnicalValueKind>(type[7..]);if(Spec.ValueKind is TechnicalValueKind.Select or TechnicalValueKind.MultiSelect&&Spec.Kind==FormKinds.Simple)Spec.Options.Add(new("",""));await Notify();}
     private Task OptionLabel(int i,ChangeEventArgs e){Spec.Options[i]=Spec.Options[i] with{Label=e.Value?.ToString()??""};return Notify();}

@@ -1,5 +1,6 @@
 @page "/categorias"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Application.Inventory
 @using InventarioCPR.Infrastructure.Persistence.Models
@@ -7,21 +8,24 @@
 @using Microsoft.AspNetCore.Components.Routing
 @inject CategoryService Service
 @inject IJSRuntime JS
+@inject ILogger<Categories> Logger
 
 <PageTitle>Categorías y fichas | InventarioCPR</PageTitle>
 <NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigation" />
 <div class="page-heading"><div><h1>Categorías y fichas</h1><p>Elija qué información necesita. Los identificadores internos los resuelve el sistema.</p></div></div>
 <div class="category-admin">
+    @if(initializationError is not null){<section aria-label="Recuperar administrador de categorías"><p role="alert" class="category-admin__error">@initializationError</p><button type="button" class="btn btn-secondary" disabled="@(initializing||retrying)" @onclick="RetryInitialization">@(initializing||retrying?"Reintentando…":"Reintentar carga")</button></section>}
+    else if(!ready){<p role="status">Cargando administrador de categorías…</p>}
     <nav class="category-admin__tabs" aria-label="Administración de fichas"><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-pressed="@(!libraryMode?"true":"false")" @onclick="()=>SwitchMode(false)">Categorías</button><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-pressed="@(libraryMode?"true":"false")" @onclick="()=>SwitchMode(true)">Biblioteca reutilizable</button></nav>
     @if(message is not null){<p role="status">@message</p>}
     @if(error is not null&&!editOpen){<p role="alert" class="category-admin__error">@error</p>}
     @if(!libraryMode){
         <div class="category-admin__toolbar"><button class="btn btn-primary" disabled="@(!write||!ready||busy)" @onclick="NewCategory">Nueva categoría</button></div>
-        <div class="category-admin__selected"><strong>@(exists?name:"Nueva categoría")</strong><button class="btn btn-secondary" aria-expanded="@(showCatalog?"true":"false")" @onclick="()=>showCatalog=!showCatalog">Cambiar categoría</button></div>
+        <div class="category-admin__selected"><strong>@(exists?name:"Nueva categoría")</strong><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-expanded="@(showCatalog?"true":"false")" @onclick="()=>showCatalog=!showCatalog">Cambiar categoría</button></div>
         <div class="category-admin__layout @(showCatalog?"is-choosing":"")">
         <section class="category-admin__catalog" aria-label="Catálogo de categorías">
             <label for="category-search">Buscar categoría</label><input id="category-search" disabled="@(!ready)" @bind="search" @bind:event="oninput" />
-            <ul class="category-admin__list">@foreach(var c in FilteredCategories){<li><button disabled="@busy" aria-pressed="@(id==c.Id?"true":"false")" @onclick="()=>SelectCategory(c.Id)"><strong>@c.Name</strong><span>@c.Definitives activos · @c.Drafts borradores @(!c.IsActive?"· Inactiva":"")</span></button></li>}</ul>
+            <ul class="category-admin__list">@foreach(var c in FilteredCategories){<li><button disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" @onclick="()=>SelectCategory(c.Id)"><strong>@c.Name</strong><span>@c.Definitives activos · @c.Drafts borradores @(!c.IsActive?"· Inactiva":"")</span></button></li>}</ul>
             @if(!FilteredCategories.Any()){<p role="status">No hay categorías con ese nombre. Cambie la búsqueda o cree una nueva.</p>}
         </section>
         <section class="category-admin__editor" aria-label="Ficha de categoría">
@@ -63,6 +67,7 @@
     private IReadOnlyList<CategoryItem> categories=[];private IReadOnlyList<LibraryItem> library=[];private IReadOnlyList<CategoryAttributeDefinition> fields=[];private List<CategoryAttributeDefinition> roots=[];
     private IReadOnlyList<InventarioCPR.Application.Assignments.OperationHistoryItem> audit=[];
     private bool ready,loaded,write,busy,libraryMode,exists,editOpen,editingExisting,active=true,libraryActive=true,showCatalog,libraryPicker,categoryDirty,elementDirty,libraryDirty,showElement;
+    private bool initializing,retrying,disposed;private int moduleAttempts;private string? initializationError;private readonly CancellationTokenSource lifetime=new();
     private int revision,tab,libraryRevision;private ElementReference elementDialog;private IJSObjectReference? ux;
     private Guid id=Guid.NewGuid(),request=Guid.NewGuid(),elementRequest=Guid.NewGuid(),libraryId=Guid.NewGuid(),libraryRequest=Guid.NewGuid();private Guid? boundLibrary;private int? boundVersion;
     private string name="",code="",icon="inventory",profile="General",search="",copyName="",libraryCode="",libraryName="",librarySearch="",libraryFilter="";private string? description,error,message,assetPrefix;
@@ -71,8 +76,13 @@
     private bool PrefixError=>error?.Contains("Prefijo",StringComparison.OrdinalIgnoreCase)==true;
     private IEnumerable<CategoryItem> FilteredCategories=>categories.Where(c=>c.Name.Contains(search,StringComparison.OrdinalIgnoreCase));
     private IEnumerable<LibraryItem> FilteredLibrary=>library.Where(l=>(l.Name+" "+l.Specification.Help+" "+l.Specification.Unit+" "+string.Join(" ",l.UsedBy??[])).Contains(librarySearch,StringComparison.OrdinalIgnoreCase)&&(libraryFilter==""||l.Specification.Kind==libraryFilter));
-    protected override async Task OnInitializedAsync(){try{write=await Service.CanWriteAsync();await Refresh();if(categories.Count>0)await Open(categories[0].Id);loaded=true;}catch{error="No se pudo cargar. Compruebe la conexión y la migración local.";}}
-    protected override async Task OnAfterRenderAsync(bool first){if(first)ux=await JS.InvokeAsync<IJSObjectReference>("import","./js/form-ux.js");if(!ready&&loaded&&ux is not null){ready=true;StateHasChanged();}if(showElement&&ux is not null){showElement=false;await ux.InvokeVoidAsync("showEditor",elementDialog);}}
+    protected override async Task OnInitializedAsync()=>await LoadInitialData();
+    private async Task LoadInitialData(){try{write=await Service.CanWriteAsync();await Refresh();if(categories.Count>0)await Open(categories[0].Id);loaded=true;}catch(Exception ex){initializationError="No se pudieron cargar las categorías. Compruebe la conexión y reintente; no se ha guardado ningún cambio.";LogInitializationFailure(ex,"data");}}
+    protected override async Task OnAfterRenderAsync(bool first){if(!ready&&loaded&&initializationError is null&&!initializing&&!retrying){await InitializeInteraction();if(!disposed)StateHasChanged();}if(showElement&&ux is not null){showElement=false;try{await ux.InvokeVoidAsync("showEditor",lifetime.Token,elementDialog);}catch(JSException ex){error="No se pudo abrir el editor. Los datos de la ficha se conservan; vuelva a intentarlo.";LogInitializationFailure(ex,"editor");editOpen=false;StateHasChanged();}catch(OperationCanceledException)when(disposed){}catch(JSDisconnectedException){}}}
+    private async Task InitializeInteraction(){if(initializing||disposed)return;initializing=true;try{if(!loaded)return;if(ux is null){var path="./"+Assets["js/form-ux.js"];if(moduleAttempts++>0)path+="?recovery="+Guid.NewGuid().ToString("N");ux=await JS.InvokeAsync<IJSObjectReference>("import",lifetime.Token,path);}ready=true;initializationError=null;}catch(JSDisconnectedException){initializationError="Se interrumpió la conexión interactiva. Espere a que se reconecte y reintente.";}catch(OperationCanceledException)when(disposed){}catch(Exception ex){initializationError="No se pudo cargar la interacción del administrador. Compruebe la conexión y pulse Reintentar carga. Sus datos no se han modificado.";LogInitializationFailure(ex,"module");}finally{initializing=false;}}
+    private async Task RetryInitialization(){if(initializing||retrying||disposed)return;retrying=true;try{if(!loaded)await LoadInitialData();await InitializeInteraction();}finally{retrying=false;}}
+    private void LogInitializationFailure(Exception ex,string phase)=>Logger.LogError(new EventId(4101,"CategoryInitializationFailed"),"No se pudo iniciar Categorías. Fase: {Phase}; tipo: {ErrorType}; traza: {StackTrace}",phase,ex.GetType().FullName,ex.StackTrace);
+    public async ValueTask DisposeAsync(){disposed=true;await lifetime.CancelAsync();if(ux is not null){try{await ux.DisposeAsync();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}lifetime.Dispose();}
     private async Task<bool> Leave()=>!Pending||ux is not null&&await ux.InvokeAsync<bool>("confirmDiscard");
     private async Task BeforeNavigation(LocationChangingContext context){if(!await Leave())context.PreventNavigation();}
     private async Task SwitchMode(bool mode){if(mode==libraryMode||!await Leave())return;await Work(async()=>{if(categoryDirty&&exists)await Open(id);else if(categoryDirty){name=code="";description=assetPrefix=null;}if(libraryDirty){if(libraryRevision>0)SetLibrary(library.Single(l=>l.IdentityId==libraryId));else{libraryName=libraryCode="";librarySpec=new();}}categoryDirty=libraryDirty=false;libraryMode=mode;error=null;});}
@@ -81,7 +91,7 @@
     private async Task NewCategory(){if(!await Leave())return;id=Guid.NewGuid();request=Guid.NewGuid();name=code="";description=assetPrefix=null;icon="inventory";profile="General";active=true;revision=tab=0;exists=false;fields=[];roots=[];categoryDirty=false;showCatalog=false;error=message=null;}
     private async Task SelectCategory(Guid selected){if(!await Leave())return;await Work(async()=>{await Open(selected);showCatalog=false;});}
     private async Task Open(Guid selected){var schema=await Service.SchemaAsync(selected);var c=schema.Category;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;exists=true;fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);}
-    private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch{error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
+    private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch(Exception ex){LogInitializationFailure(ex,"operation");error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
     private Task SaveCategory()=>Work(async()=>{await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active,assetPrefix));await Refresh();await Open(id);tab=1;message="Categoría guardada. Añada las características que necesite.";});
     private static FormSpecification Copy(FormSpecification s)=>System.Text.Json.JsonSerializer.Deserialize<FormSpecification>(System.Text.Json.JsonSerializer.Serialize(s))!;
     private FormSpecification Spec(CategoryAttributeDefinition d)=>new(){Key=d.GroupKey is null?d.Key:d.Key[(d.GroupKey.Length+2)..],Label=d.Label,Kind=d.ControlKind,ValueKind=d.ValueKind,Help=d.Help,Unit=d.Unit,Required=d.IsRequired,Active=d.IsActive,Order=d.SortOrder,Minimum=d.Minimum,Maximum=d.Maximum,MaxLength=d.MaxLength,Repeatable=d.IsRepeatable,MinItems=d.MinItems,MaxItems=d.MaxItems,Options=d.Options.OrderBy(o=>o.SortOrder).Select(o=>new OptionEdit(o.Key,o.Label,o.IsActive,o.SortOrder)).ToList(),Children=fields.Where(f=>f.GroupKey==d.Key).Select(Spec).ToList()};

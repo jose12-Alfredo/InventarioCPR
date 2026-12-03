@@ -25,6 +25,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Verificación local
 
+Correccion de recuperacion Categorias/Safari: fallo de descargaJS capturado antes de rompercircuito, estado/error/reintento conpatrones existentes; loaded/readylifecycle yguardias singleflight, URLretryreal;foco deopciones viaElementReference.20checkslocalesWebKit/Chromeincluyenfallopersistente/recuperacion/editor/libraryyseis tamaños,reviewfrescoSHIP. ReproduccionRenderconbloqueobrowser,sinmodificardatos. No causaexactadel iPhoneconfirmada/logsprivadosRendernoaccesibles;documentarhonestamente enCATEGORY_SAFARI_RECOVERY.md.
+
 Correccion visual local03/12/2026: renderercompartido con rejilla real de simples2cols/1movil, largos/bloques/grupos ancho completo, controles44px alineadosinicio, asteriscos accesibles/ayudas no vacias. Preview y captura con0/1/3/10/20campos y ocho tipos verificados en seis tamaños;RAM3modulos/discos3/gruporepetible3filas, historial/valores intactos.122checksUI(108+14) y15flows agrupadosdesktop/tablet/movil, suite112/0/10local;Impeccablefresco/deltaship. Evidencia REGISTRATION_LAYOUT_REVIEW.md; ninguna integracion/modelo/migracion modificada ni commit/push. Las alturas850px y resultados de las viñetas siguientes son historicos y quedan superados para registro por la nueva altura intrinseca.
 
 Posteriormente usuarioaprobo diseño ypublicacionmaintrasRelease/secretos. Ajustepuntualdisabled/readonlyutilizaelmismopatrón enlainterfazcompartida:superficieeditableblanca,disabledlienzotextomutedbordediscontinuo,readonlylienzo.18checksdeacabadoen6sizesyreviewerdeltaship;no nuevosrequisitosniserviciosremotos. Lasnotassincommit/pushanterioresdescribenlafaseinicial.

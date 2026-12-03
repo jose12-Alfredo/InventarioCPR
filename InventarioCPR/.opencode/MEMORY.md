@@ -1,5 +1,12 @@
 # MEMORY — InventarioCPR
 
+## Corrección Categorías/Safari — publicación autorizada
+
+- UsuarioiPhoneSafari/iOSactual fallaURldirectaymenú,logueócuentahabitualenChromeCDP9233;noaccesodashboardRenderni logsprivados. Chrome390yWebKit27.2normalesauthRender21cats/50library/direct/internal/editorcancel/previewpass,_blazorWSalive. No remotechanges. Bloqueando descargaform-ux.q0xceuklnm.jsenbrowserRender reproducefatalglobalcircuitterminated+7buttonsdisabled21catsloaded. Esreprocontrolada,NOcausaoriginaliphoneconfirmada.
+- FixCategoriesJSimportguarded,loaded/readylifecycle,initerror+retry cachebustafterfailedURL,read-onlydataretry/singleflight,disposecancel/module,4101phase/type/stack noexmessage/secrets;FormSpecElementReferencefocuslastoptionnoduplicateimport. NoAppservice/dbschema/migrations/DP/Cloudinary/creds/Renderconfigchanges. UsuarioexpresamenteordenócorregirysubirGitHub.
+- LocalWebKit+Chrome20checks(faultpersistent/retryrealwithoutreload/recovered6sizes/editorEnterfocuscancel/library),0Axeviolations/overflow/pageerrors;112/0/10safeRelease,Build0/0. Logs4101localcaptured. MasterCATEGORY_SAFARI_RECOVERY.md;external safari-categories-20261203 ycapturasignoredcategories-recovery-*. No declarariPhonefísicoresueltosinretest;noexportar cookiesauth/logsprivados. ReviewfrescoSHIP.
+- Cierre:Publish195files/bootJSskiaLinux/noPrivate,257repo+195publishvs8secretos0match;artifactSHA616D417EE42010FF110AA1D742379206BD96C69B7E00D23B66E90FBD2E01A41C. WebKitmobilelocalcreatecategory+select2options/save/reopenpass. Catalogselect/Cambiarreadyguardadded. HTTPS7491PG55441stopped0testDBsleft,proofretained. NoRenderlogsaccess,Nodevicecausetrace,reporthonest. Userauthorizescommitpushmainofcorrection.
+
 ## Autorización vigente — publicar registro aprobado03/12/2026
 
 - Usuario revisó/aprobó comparativasdesktop/tablet/mobile yautoriza commit/pushmain trasBuildPublishRelease/Markdown/secretos. Esto supera el NOcommit/push de la fase local inferior; no nuevo rediseño, solo cuatro detallesmenores coherentes con DESIGN/Impeccable.

@@ -1,5 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Corrección vigente — inicialización de Categorías/Safari
+
+- Usuario pidió corregir y subir a GitHub. Se reprodujo en Render con WebKit **mediante descarga de módulo bloqueada en el navegador**: importación JS sin capturar termina circuito y deja controles deshabilitados. El Safari físico sigue sin traza/log privado: **no afirmar causa exacta del incidente confirmada ni logs de Render inspeccionados**. Chrome/WebKit normales autenticados funcionaron en lectura.
+- `Categories` debe capturar fallos de inicialización, conservar circuito/datos cargados y ofrecer reintento real/single-flight con URL nueva tras fallo de módulo; no habilitar escritura antes de datos+JS listos. Respetar carga asíncrona aunque primer render ocurra antes. Cancelar/disponer módulo al salir. Editor usa ElementReference para foco, sin otra importación de primer render.
+- Evento4101 fase/tipo/stack para diagnóstico, sin secretos/mensajes privados. No esconder `blazor-error-ui`, no migrar ni modificar datos/credenciales/configuración para silenciarlo. Evidencia `CATEGORY_SAFARI_RECOVERY.md`:20checksChrome/WebKit,seis tamaños,suite112/0/10local,reviewship. No guardar cambios remotos durante reproducción; commit/push autorizados de esta corrección.
+
 ## Autorización vigente — publicar registro compacto, 03/12/2026
 
 - El usuario revisó y **aprobó las tres comparativas**. Autoriza commit/push a `main` después de Build/Publish Release, Markdown y secretos. La prohibición local inferior es histórica y queda superada únicamente para esta publicación. No rediseñar otra vez ni añadir funcionalidades; conservar reglas permanentes responsive/usabilidad y todas las reglas de negocio.
