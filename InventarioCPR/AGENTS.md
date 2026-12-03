@@ -1,5 +1,10 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Incidente móvil aún abierto — nueva captura
+
+- ChromeiPhone sigue con error global durante Cargando y ficha vacía tras af538d6. No corresponde al fallo JS controlado con21categorías ya cargadas: no dar por resuelto el sistema móvil ni repetir una hipótesis como causa confirmada.
+- Diagnóstico de excepciones de circuito en memoria, acotado/15min, sin mensajes privados; endpoint `/_diagnostics/interactive` solo Administrador y errores del propio usuario. Capturar excepción real del siguiente intento antes de elegir otra corrección. No DB/DP/credenciales/configRender. Evidencia en CATEGORY_SAFARI_RECOVERY.md.
+
 ## Corrección vigente — inicialización de Categorías/Safari
 
 - Usuario pidió corregir y subir a GitHub. Se reprodujo en Render con WebKit **mediante descarga de módulo bloqueada en el navegador**: importación JS sin capturar termina circuito y deja controles deshabilitados. El Safari físico sigue sin traza/log privado: **no afirmar causa exacta del incidente confirmada ni logs de Render inspeccionados**. Chrome/WebKit normales autenticados funcionaron en lectura.

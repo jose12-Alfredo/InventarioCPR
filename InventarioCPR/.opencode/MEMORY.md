@@ -1,5 +1,10 @@
 # MEMORY — InventarioCPR
 
+## Nuevo intento móvil: fallo de arranque no resuelto
+
+- UsuarioenviócapturaChromeiPhone:globalBlazorerror+Cargandoadmin+NuevaCategoríavacía. Demuestraaf538d6nobasta;noatribuircausaconfirmadaJSimportdadoantes21catsloaded. NecesitaexcepciónactualsinRenderdashboard.
+- Instrumentacióndiagnósticaenmemoria Components/SignalR/Http.Connections excepciónType+stack (nomessage/cookies/forms/connectionstrings),circuit/requestauthusercorrelation,15min128circuits5errors,endpointGET/_diagnostics/interactiveAdminownonlyno-store10entries.5tests isolation/redaction/bounds/concurrency/pre-circuitpass;locksharedregister/capture/prune. NoDB/creds/DP/Renderconfig. Nocerrarincidentehasta phoneerrortrace+fix verificado.
+
 ## Corrección Categorías/Safari — publicación autorizada
 
 - UsuarioiPhoneSafari/iOSactual fallaURldirectaymenú,logueócuentahabitualenChromeCDP9233;noaccesodashboardRenderni logsprivados. Chrome390yWebKit27.2normalesauthRender21cats/50library/direct/internal/editorcancel/previewpass,_blazorWSalive. No remotechanges. Bloqueando descargaform-ux.q0xceuklnm.jsenbrowserRender reproducefatalglobalcircuitterminated+7buttonsdisabled21catsloaded. Esreprocontrolada,NOcausaoriginaliphoneconfirmada.

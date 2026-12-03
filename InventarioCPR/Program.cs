@@ -389,9 +389,12 @@ if (renderDeployment)
 builder.Services.AddInventoryDataProtection(builder.Configuration, builder.Environment.IsDevelopment(), renderDeployment);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSingleton<InventarioCPR.Infrastructure.Diagnostics.InteractiveCircuitDiagnostics>();
+builder.Services.AddSingleton<ILoggerProvider>(services => services.GetRequiredService<InventarioCPR.Infrastructure.Diagnostics.InteractiveCircuitDiagnostics>());
 if (identityEnabled)
 {
     builder.Services.AddCascadingAuthenticationState();
+    builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, InventarioCPR.Infrastructure.Diagnostics.DiagnosticCircuitHandler>();
     builder.Services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
     builder.Services.AddDbContext<AccessDbContext>(options =>
         options.UseNpgsql(NeonConnection.Runtime(builder.Configuration, builder.Environment.IsDevelopment()),
@@ -520,12 +523,30 @@ if (identityEnabled || !app.Environment.IsDevelopment()) app.UseHttpsRedirection
 
 app.UseAntiforgery();
 
+app.Use(async (http, next) =>
+{
+    if (http.Request.Path.StartsWithSegments("/_blazor") &&
+        http.User.Identity?.IsAuthenticated == true &&
+        http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value is { } userId)
+    {
+        using (app.Logger.BeginScope(new Dictionary<string, object?> { ["DiagnosticUserId"] = userId }))
+            await next(http);
+    }
+    else await next(http);
+});
+
 app.MapStaticAssets();
 app.MapGet("/healthz", () => Results.NoContent()).AllowAnonymous();
 var components = app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 if (identityEnabled)
 {
     components.RequireAuthorization(InventoryPolicies.Read);
+    app.MapGet("/_diagnostics/interactive", (HttpContext http, InventarioCPR.Infrastructure.Diagnostics.InteractiveCircuitDiagnostics diagnostics) =>
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var id = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return id is null ? Results.Unauthorized() : Results.Ok(diagnostics.ForUser(id));
+    }).RequireAuthorization(InventoryPolicies.ManageUsers);
     SecurityEndpoints.Map(app);
     PhotoEndpoints.Map(app);
 }

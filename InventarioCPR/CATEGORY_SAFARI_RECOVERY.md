@@ -1,5 +1,13 @@
 # Categorías: fallo de inicialización y recuperación — 03/12/2026
 
+## Nuevo dato del teléfono — diagnóstico del arranque
+
+Tras publicar la protección del módulo, el usuario aportó una captura de Chrome en iPhone que sigue mostrando el error global, **«Cargando administrador de categorías…» y la ficha nueva todavía vacía**. No corresponde al estado de21categorías cargadas de la reproducción controlada anterior. Por tanto, aquella prueba no acredita corregido este incidente y no se debe cerrar como «Safari resuelto».
+
+Para obtener el error real sin acceso al dashboard se añadió diagnóstico acotado del circuito: captura exclusivamente tipo/stack de excepciones de Components/SignalR/Http.Connections; correlación con el usuario autenticado desde el arranque de `/_blazor` y el CircuitHandler; máximo128circuitos/5errores por circuito/15minutos. No se retienen mensajes de excepción, cookies, datos de formularios ni cadenas de conexión. `GET /_diagnostics/interactive` exige rol Administrador, devuelve solo errores propios (máximo10) y `Cache-Control:no-store`. No modifica DB ni credenciales. Cinco tests comprueban aislamiento entre usuarios, omisión de mensajes privados, límites/concurrencia y fallo anterior al registro del circuito. Registro/captura/purga usan la misma exclusión mutua para no exceder límites o dejar colas huérfanas.
+
+Esta instrumentación permite recoger la excepción del siguiente intento físico; **no se presenta como una corrección causal por sí misma**. La causa del arranque del iPhone sigue pendiente hasta correlacionar esa nueva traza.
+
 ## Incidente y alcance de la evidencia
 
 El usuario informa que Safari en su iPhone con iOS actual muestra el aviso global de Blazor «Ocurrió un error inesperado» al entrar a Categorías, tanto por URL directa como desde Inventario, y deja controles deshabilitados. Confirmó que sigue ocurriendo al reintentar y pidió corregir/publicar en GitHub.
