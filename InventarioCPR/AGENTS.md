@@ -1,6 +1,12 @@
 # Instrucciones permanentes de InventarioCPR
 
-## Arranque compatible con iOS y sesión vigente
+## Corrección confirmada de render WebKit26 — batch2
+
+- LogiPhoneaportado mostró error applyingbatch2. Causa reproducida nativamente enWebKit26.0: Razor emitía `@oncancel:preventDefault` como atributo literal; setAttribute lanza InvalidCharacterError. Chrome/WebKit27aceptaban el nombre y ocultaban el defecto. No atribuir este error a VPN/proxy/cookies sin evidencia.
+- No usar `@oncancel:preventDefault` en diálogos: conservar @oncancel válido y prevenir cierre nativo sincrónicamente mediante showEditor/cancelGuardBound; C# decide cierre/descarte. Se corrigió Categories yContextDirectoryEditor. Dos tests inspeccionan árbol compilado para nombres inválidos;119/0/10de129suite,sixsizesWK26,beforefallabatch2/afterpass,Escape/persistencia/foto/localcorrectos,reviewship.
+- Transporte restaurado a negociación normal SignalR para **todos**; forzarLongPollingeniOSeraunahipótesis y se retiró. Comprobaciónsesión/BFCache permanece. Documento CATEGORY_SAFARI_RECOVERY.md distingue causa reproducida frente a hipótesis históricas y hardware no probado. Publicación autorizada;sinDB/credenciales/DP/Cloudinary/Renderconfig/migraciones.
+
+## Histórico — mitigación de arranque y sesión
 
 - Mantener el arranque único explícito `app-start.js`: sesión204antes de circuito,401/no-store para inválida/inactiva con retorno local al acceso; sesión perdida en pestaña restaurada informa sin borrar por sí sola campos pendientes. BFCache/pagehide/pageshow con generación y single-flight, nunca doble Blazor.start.
 - iPhone/iPad usa transporte SignalRLongPollingHTTPS autenticado; Android/escritorio negociación habitual. No cambia roles, contraseñas, reglas de negocio, DB/DP/Cloudinary o límites/configuración Render. Detección de plataforma es de compatibilidad, nunca de autorización.

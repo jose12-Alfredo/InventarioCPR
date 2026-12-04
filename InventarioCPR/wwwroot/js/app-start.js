@@ -4,8 +4,6 @@
     if (window.cprStartup) return;
     const state = window.cprStartup = { started: false, transport: 'negotiated' };
     const requiresAuthentication = document.body.dataset.authRequired === 'true';
-    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     let checking;
     let sessionController;
     let pageHidden = false;
@@ -96,16 +94,9 @@
                 return;
             }
             const options = {};
-            if (ios) {
-                // SignalR LongPolling (4) uses authenticated HTTPS requests rather
-                // than iOS's WebSocket path. Android/desktop keep normal negotiation.
-                state.transport = 'long-polling';
-                options.circuit = {
-                    configureSignalR: builder => builder.withUrl(new URL('_blazor', document.baseURI).href, {
-                        transport: 4, withCredentials: true
-                    })
-                };
-            }
+            // Use SignalR's supported negotiation/fallback on every platform.
+            // The iOS render-batch failure was an invalid DOM attribute, not a
+            // reason to force a different transport for all Apple devices.
             startRequested = true;
             await Blazor.start(options);
             state.started = true;

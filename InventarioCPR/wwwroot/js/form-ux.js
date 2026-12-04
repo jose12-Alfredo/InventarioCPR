@@ -5,6 +5,14 @@ export function focus(id) {
 export function confirmDiscard() { return window.confirm("Hay cambios sin guardar. ¿Quiere descartarlos?"); }
 export function rememberEditorFocus(dialog) { dialog.pendingReturnFocus = document.activeElement; }
 export function showEditor(dialog) {
+    // Razor does not support :preventDefault for oncancel. Emitting that
+    // directive literally is rejected by strict DOM implementations (iOS).
+    // Cancel the native close synchronously; the .NET handler decides whether
+    // to close after the unsaved-change confirmation has completed.
+    if (!dialog.dataset.cancelGuardBound) {
+        dialog.addEventListener("cancel", event => event.preventDefault());
+        dialog.dataset.cancelGuardBound = "true";
+    }
     if (!dialog.open) { dialog.returnFocus = dialog.pendingReturnFocus || document.activeElement; dialog.pendingReturnFocus = null; dialog.showModal(); }
     dialog.querySelector("input:not([readonly]):not([type=hidden]),select:not([disabled])")?.focus();
 }

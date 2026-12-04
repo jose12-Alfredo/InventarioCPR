@@ -1,6 +1,45 @@
 # Categorías: fallo de inicialización y recuperación — 03/12/2026
 
-## Actualización — arranque y sesión en iPhone/iPad
+## Causa reproducida con WebKit26.0 — error al aplicar batch2, 04/12/2026
+
+El usuario aportó el log de ChromeiPhone: aviso de LongPolling, seguido de **`There was an error applying batch 2`**, excepción fatal del circuito y desconexión. El número2 es el primer lote de renderizado de Blazor Server, no prueba que la descarga del módulo haya fallado. Se dejó de tratar ese aviso de transporte como la causa.
+
+### Defecto preciso
+
+`<dialog ... @oncancel="CancelElement" @oncancel:preventDefault>` en Categorías parecía una directiva de Razor válida, pero el código generado realmente contenía:
+
+```csharp
+__builder.AddAttribute(426, "@oncancel:preventDefault");
+```
+
+El modificador de ese evento **no se transformaba en una instrucción de Blazor**: llegaba literalmente a `Element.setAttribute`. El mismo defecto estaba en `ContextDirectoryEditor`. WebKit26.0 rechaza nativamente ese nombre con:
+
+```text
+InvalidCharacterError: Invalid qualified name: '@oncancel:preventDefault'
+```
+
+Chrome y WebKit27.2 aceptaban el nombre, por lo que las primeras pruebas no detectaron la incompatibilidad. Se instaló y ejecutó **WebKit26.0 real de Playwright1.55/build2203**; no se usó solo un user-agent de iPhone ni una excepción inyectada.
+
+### Reproducción antes/después
+
+- Host local7492 con el ensamblado publicado anterior, PostgreSQL/Identity ficticios locales: en WebKit26.0, `setAttribute` lanza el error nativo exacto, aparece **error applying batch2**, aviso global, Cargando y controles deshabilitados. Un wrapper de observación registró la llamada y relanzó la excepción original; no fabricó el fallo.
+- Host7491 con la corrección, mismo motor: Categorías carga sin atributo inválido, error global ni errores de página en360×800,390×844,768×1024,1024×768,1440×900,1920×1080.
+- Escape de editor abierto con teclado: rechazar descarte conserva texto/ventana; aceptarlo cierra y restaura foco. El editor contextual de empresas también conserva su guardia de descarte.
+- Categoría ficticia local nueva con lista/dos opciones guardada y recuperada tras recargar; Enter añade/enfoca opción. Borrador/foto sintética/finalización y arranque de Asignaciones correctos con WebKit26.0.
+- **Dos regresiones sobre el árbol de render compilado** fallaron con el binario anterior por ese atributo y pasaron con el corregido. Escaneo de código Razor generado final: ningún `AddAttribute` literal cuyo nombre empiece por`@`.
+- Suite segura Release: **119aprobadas/0fallidas/10remotasomitidas de129**. Build0errores/advertencias. Revisión independiente final **ship**.
+
+### Corrección mínima
+
+Se quitaron los dos modificadores no soportados. `showEditor` instala una sola vez un listener nativo `cancel` que llama a `preventDefault()` sincrónicamente; el `@oncancel` válido sigue llamando al controlador C# para confirmar descarte y cerrar cuando corresponde. No se cambió el diseño, permisos, guardados, datos o reglas de negocio.
+
+**Se retiró la ruta forzada LongPolling para iOS**, que no solucionaba este defecto del DOM: todos los dispositivos vuelven a la negociación/fallback soportados por SignalR. La comprobación de sesión y sus protecciones de recuperación permanecen. En el código oficial de Blazor el aviso observado se emite al usar LongPolling, incluso cuando se eligió explícitamente; no basta para diagnosticar VPN/proxy o fallo WebSocket.
+
+Evidencia externa `webkit26-regression.result.json`, `webkit26-features.result.json`, código generado/baseline local y capturas ignoradas `categories-webkit26-before-390x844.png` / `categories-webkit26-after-{resolución}.png`. Se reprodujo y corrigió en el motor26.0; la confirmación posterior del teléfono físico es distinta y no se inventa. Las hipótesis e instrumentaciones de las secciones siguientes se conservan **como historia del diagnóstico**, no como causas aún propuestas para este error concreto. No se modificó ningún dato remoto, credencial, Data Protection ni configuración Render, y no hay nuevas migraciones.
+
+Cierre Release: Publish**198archivos**, bootBlazor/JS/SkiaLinux presentes y sin archivos privados. **261candidatosdelrepo+198archivosdelpaquete** comparados contra8secretoslocales:0coincidencias, sin valores impresos ni conexiones remotas de la auditoría. EnsambladoSHA256 `2CD6F3DCC2C114D9EEF7C07D0C28F18EE495C274F06C84B21A5A96E4EF853FD9`. Diffcheck correcto; hosts7491/7492 yPG55441 detenidos, cero bases desechables locales restantes; capturas/resultados conservados. Commit/push autorizados; SHA Git y entrega de assets Render se comprueban después de publicar, sin modificar Auto-Deploy ni ejecutar deploy manual.
+
+## Histórico — hipótesis de arranque y sesión en iPhone/iPad
 
 El usuario confirmó iOS26, funcionamiento en tabletAndroid y redirección al acceso al consultar el diagnóstico desde el iPhone. Se añadió una ruta de compatibilidad de arranque, **sin afirmar que el problema original de WebSocket haya quedado demostrado**:
 

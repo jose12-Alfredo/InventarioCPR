@@ -4,7 +4,7 @@
 @inject AssignmentService Service
 @inject IJSRuntime JS
 
-<dialog @ref="dialog" class="context-directory" aria-labelledby="context-directory-title" @oncancel="CancelAsync" @oncancel:preventDefault>
+<dialog @ref="dialog" class="context-directory" aria-labelledby="context-directory-title" @oncancel="CancelAsync">
     @if(draft is{} d){
     <form @onsubmit="SaveAsync" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty">
         <header><div><h2 id="context-directory-title">@(d.Existing?"Editar":"Crear") @Label(d.Kind)</h2><p>Se guarda en el catálogo aunque después cancele la asignación.</p></div><button type="button" class="btn btn-secondary" disabled="@busy" @onclick="CancelAsync">Cerrar</button></header>

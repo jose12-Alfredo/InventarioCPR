@@ -1,5 +1,11 @@
 # InventarioCPR — preparación final de publicación
 
+## Corrección causal WebKit26 — fallo applyingbatch2
+
+Defecto reproducido con motorWebKit26.0real: compilado anterior emiteatributo literal `@oncancel:preventDefault`,lanzaInvalidCharacterError/primerbatch2fatal/Cargando/disabledbuttons. Corregido enCategories+ContextDirectoryEditorconprevencióncancelnativa+guardiaC#sin cambiarUXnegocio. Antes/Después conelmismomotor,sixsizes,Escape/descarte/foco,categoría/opcionespersistidas/foto/finalizaciónlocalespassed.2regresionesdeárbolcompiladofallanantes/pasandespués;119/0/10safe129suite,Build0/0,revisorship. Se retiróforcedLongPollingiOS:todosnegocianSignalRnormal. Hipótesis inferiores sonhistóricas. Doc `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`;sinDB/credenciales/DP/Cloudinary/Renderconfig/migraciones nuevas. GitHubpublicaciónautorizada;verificarassetsRendertraspush,no afirmarhardwareprobado.
+
+Cierre04/12:Publish198archivossinprivados,261repo+198paquetevs8secretos0match;assemblySHA256 `2CD6F3DCC2C114D9EEF7C07D0C28F18EE495C274F06C84B21A5A96E4EF853FD9`;hosts7491/7492PG55441detenidos0testDBs,diffcheckcorrecto. Archivoajeno design_referencias excluido. Sin otro cambio de funcionalidades/configuración remota.
+
 ## Arranque compatible iPhone/iPad — actualización posterior
 
 ArranqueúnicoBlazor+validaciónsesión/no-store ytransporteSignalRLongPollingHTTPS soloeniOS;Android/escritoriohabituales. Sin cambiosdeDB/credenciales/DP/Cloudinary/Render. LocalWebKit0WS28HTTPcircuitready6sizes+categoríalista2opcionessave/reopen+foto/borrador/finalpass;Android1WSnormal.117/0/10suite127,18dirigidas yVMlifecyclepass;Build0errores/advertencias,reviewship. **No se confirmó la causa original del teléfono físico**; la ruta alternativa y la gestión de sesión están verificadas y deben reintentarse tras el despliegue. Documento `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`. Publicación autorizada; no migraciones ni deploy manual.
