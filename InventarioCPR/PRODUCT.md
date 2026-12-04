@@ -24,6 +24,10 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 
 ## Capabilities and Constraints
 
+- **Edición contextual de activos:** desde el expediente se corrige la ficha de la persona o se cambian vínculos del activo y ubicación con auditoría. Transferencia y devolución conservan su significado; se mantiene el expediente amplio. Implementación local sin publicar, ver `ASSET_CONTEXT_EDITING.md`.
+
+- **Tarjetas de inventario, corrección local04/12:** identidad con foto solo en cabecera, datos largos a ancho completo, etiquetas compactas y acción de expediente sin superposiciones/controles anidados. Conserva tabla escritorio e información/custodias/fotos; Chromium/WebKit26 seis tamaños y medición por elemento.48inspeccionesde matriz+38suplementarias sin incidencias de tarjetas,24aperturasexactas,PNGtabla1440idénticos. Reporte/límites en `INVENTORY_CARDS_RESPONSIVE_REVIEW.md`; sin cambios remotos, migraciones, staging/commit/push hasta revisar capturas.
+
 - **Corrección WebKit26 de Categorías:** primer lote de render fallaba por atributo literal `@oncancel:preventDefault` emitido por Razor y rechazado por WebKit26.0. Corregido con cancelación nativa sincrónica y controlador C# de descarte; categorías/asignaciones preservados. Antes falla y después funciona en motor26.0/seis tamaños,119/0/10suite y regresiones del árbol compilado. Se retiró la mitigación de transporte por plataforma; todos usan negociación SignalR normal. `CATEGORY_SAFARI_RECOVERY.md` conserva causa/evidencia e hipótesis superadas.
 
 - **Recuperación de Categorías/Safari:** inicialización Interactive Server protegida ante fallos de módulo JS, reintento real sin perder circuito ni datos cargados, diagnóstico de servidor y foco de opciones sin importación redundante.20checks locales WebKit/Chrome y suite112/0/10; reproducción controlada del defecto en Render sin guardar cambios. No se confirmó la causa exacta del iPhone físico por ausencia de sus logs; límites en `CATEGORY_SAFARI_RECOVERY.md`. Publicación GitHub autorizada, sin cambios empresariales/esquema/credenciales.

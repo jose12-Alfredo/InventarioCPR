@@ -1,5 +1,23 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Edición contextual desde el expediente — local, sin publicar
+
+- Mantener las ediciones de catálogo, los vínculos del activo, la ubicación física y los movimientos de custodia como operaciones diferenciadas. Advertir el alcance compartido del catálogo. No editar la sede de catálogo de una ubicación existente desde el editor contextual del activo; registrar traslado desde el selector de destino.
+- En «Transferir a otra persona», excluir la custodia actual en ambos selectores y validar el cambio de persona bajo el bloqueo del servidor antes de cualquier modificación combinada. No registrar clasificación sin cambio. Conservar snapshots, historial, fotos y condiciones.
+- Comparativas y verificación local: `ASSET_CONTEXT_EDITING.md`. No hacer commit ni push de esta fase ni de las tarjetas pendientes antes de revisar las capturas.
+
+## Trabajo vigente — tarjetas responsive de Inventario, 04/12/2026
+
+- Usuario aprobó implementar la corrección de tarjetas con cabecera foto/código/nombre/categoría, datos a ancho completo y pie con condición/disponibilidad/Ver expediente. Tarjeta entera operable, sin botones interactivos anidados, etiquetas compactas, datos largos legibles. Mantener tabla de escritorio, reglas de negocio, expediente e identidad CPR. **No staging/commit/push hasta revisar las nuevas capturas**; las autorizaciones de publicación anteriores no cubren esta fase.
+- Únicamente cambios locales de UI/documentación. No nuevas migraciones ni cambios Neon/Cloudinary/DP/credenciales. Usar fixtures realistas y extremos locales, con/sin foto, Libre/Ocupado y condiciones diversas; Chromium y WebKit en las seis resoluciones. No afirmar prueba de iPhone físico a partir de emulación.
+
+## Regla permanente — contención y solapamientos por elemento
+
+- En **todos los módulos actuales y futuros**, verificar solo que la página no tiene overflow horizontal **no es suficiente**. Revisar individualmente **tarjetas, contenedores, textos, etiquetas de estado, selectores, botones, formularios, ventanas modales y tablas**, tanto sus límites exteriores como sus hijos internos.
+- Medir desbordamiento (`scrollWidth/clientWidth`, rectángulos reales y límites del contenedor), **solapamientos entre texto/imagen/iconos/acciones** y **contenido recortado**. Inspeccionar capturas y uso real, además de las mediciones. Un ancestro que recorta contenido no convierte el resultado en correcto. Excluir de esas mediciones solo elementos deliberadamente invisibles/accesibles (`sr-only`) o casos documentados de desplazamiento nativo, no el texto visible que resulta incómodo de distribuir.
+- **No utilizar `overflow:hidden`, `overflow:clip`, elipsis o límites de líneas para esconder un problema estructural de distribución.** Corregir Grid/Flex, tamaños intrínsecos, `min-width:0`, columnas `minmax(0,1fr)`, wrap y colocación de acciones. El recorte decorativo de imágenes/bordes y el scroll deliberado de un visor/tabla se justifican por su función, nunca como excusa para perder información.
+- Probar longitudes realistas y extremas, nombres completos, palabras sin espacios, vacíos, estados y contenido dinámico. Las etiquetas deben medir lo que su contenido necesite y envolver cuando no quepan; no estirarlas como barras por herencia de Grid/Flex. Confirmar teclado/foco/tacto y que la corrección no deteriora otros breakpoints. Documentar evidencias y límites de navegador/hardware.
+
 ## Corrección confirmada de render WebKit26 — batch2
 
 - LogiPhoneaportado mostró error applyingbatch2. Causa reproducida nativamente enWebKit26.0: Razor emitía `@oncancel:preventDefault` como atributo literal; setAttribute lanza InvalidCharacterError. Chrome/WebKit27aceptaban el nombre y ocultaban el defecto. No atribuir este error a VPN/proxy/cookies sin evidencia.

@@ -1,5 +1,13 @@
 # InventarioCPR — preparación final de publicación
 
+## Worktree local — edición contextual pendiente de revisión visual
+
+Edición desde «Asignación actual», catálogo compartido advertido, sede/ubicación auditadas y transferencias independientes. Suite local 125/0/10, 72 verificaciones Chromium/WebKit, Build y Publish Release correctos; no hay cambios de modelo. Ver `InventarioCPR/ASSET_CONTEXT_EDITING.md`. Sin commit ni push; las tarjetas responsive previas también siguen pendientes de revisión.
+
+## Worktree posterior — tarjetas responsive, NO publicar todavía
+
+Corrección local04/12 de tarjetas: contenido largo legible, foto solo en cabecera, etiquetas compactas y botón único de expediente.119/0/10suite segura,Build0/0;Chromium/WebKit26seis tamaños,48inspeccionesmatriz+38extras de tarjetas0incidencias y24aperturas exactas;tabla1440PNGidénticosenambosmotores. Impeccable/delta ship; limitación de encabezado global con texto ampliado documentada. `InventarioCPR/INVENTORY_CARDS_RESPONSIVE_REVIEW.md` contiene comparativas y evidencia. **No staging/commit/push hasta aprobación de capturas.** No nuevas migraciones, reglas empresariales ni cambios de Neon/Cloudinary/DP/credenciales. Las autorizaciones de publicación inferiores corresponden a fases anteriores.
+
 ## Corrección causal WebKit26 — fallo applyingbatch2
 
 Defecto reproducido con motorWebKit26.0real: compilado anterior emiteatributo literal `@oncancel:preventDefault`,lanzaInvalidCharacterError/primerbatch2fatal/Cargando/disabledbuttons. Corregido enCategories+ContextDirectoryEditorconprevencióncancelnativa+guardiaC#sin cambiarUXnegocio. Antes/Después conelmismomotor,sixsizes,Escape/descarte/foco,categoría/opcionespersistidas/foto/finalizaciónlocalespassed.2regresionesdeárbolcompiladofallanantes/pasandespués;119/0/10safe129suite,Build0/0,revisorship. Se retiróforcedLongPollingiOS:todosnegocianSignalRnormal. Hipótesis inferiores sonhistóricas. Doc `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`;sinDB/credenciales/DP/Cloudinary/Renderconfig/migraciones nuevas. GitHubpublicaciónautorizada;verificarassetsRendertraspush,no afirmarhardwareprobado.

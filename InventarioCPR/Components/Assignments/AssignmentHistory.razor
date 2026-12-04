@@ -24,5 +24,5 @@
 </section>
 @code {
     [Parameter, EditorRequired] public AssignmentSummary Summary { get; set; } = null!;
-    public static string ActionLabel(string action) => action switch { "Assign" => "Asignación", "Transfer" => "Transferencia", "Return" => "Devolución", "ReconcileAssigned" => "Conciliación de custodia", "ReconcileFree" => "Conciliación sin custodia", "Classification" => "Cambio de empresa o área administrativa", _ => action };
+    public static string ActionLabel(string action) => action switch { "Assign" => "Asignación", "Transfer" => "Transferencia", "Return" => "Devolución", "ReconcileAssigned" => "Conciliación de custodia", "ReconcileFree" => "Conciliación sin custodia", "Classification" => "Cambio de empresa o área administrativa", "Location" => "Cambio de sede o ubicación física", _ => action };
 }

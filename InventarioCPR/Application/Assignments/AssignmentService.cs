@@ -86,6 +86,8 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         if (receipt is not null) return new(receipt.Id, command.EquipmentId, (await db.Equipment.AsNoTracking().SingleAsync(x => x.Id == command.EquipmentId, ct)).OperationsRevision);
         var equipment = await LockedEquipment(db, command.EquipmentId, ct);
         Require(equipment.OperationsRevision == command.ExpectedRevision, "El equipo cambió. Actualice antes de guardar su clasificación.");
+        Require(command.OwnerCompanyId != equipment.OwnerCompanyId || command.UsingCompanyId != equipment.UsingCompanyId || command.OwnerAreaId != equipment.OwnerAreaId,
+            "No cambió ninguna relación del activo.");
         var changedCompanies = new List<Guid?>();
         if(command.OwnerCompanyId != equipment.OwnerCompanyId) changedCompanies.Add(command.OwnerCompanyId);
         if(command.UsingCompanyId != equipment.UsingCompanyId) changedCompanies.Add(command.UsingCompanyId);
@@ -109,16 +111,22 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
 
     public Task<OperationResult> ExecuteAsync(CustodyCommand command, CancellationToken ct = default)=>ExecuteCoreAsync(command,null,ct);
 
+    public Task<OperationResult> TransferToAnotherWorkerAsync(CustodyCommand command, CancellationToken ct = default)
+    {
+        Require(command.Action == CustodyAction.Transfer, "Seleccione una transferencia.");
+        return ExecuteCoreAsync(command, null, ct, requireDifferentWorker: true);
+    }
+
     public Task<OperationResult> ExecuteWithClassificationAsync(CustodyCommand command,AssetClassification classification,CancellationToken ct=default)
     {
         Require(command.EquipmentId==classification.EquipmentId&&command.ExpectedRevision==classification.ExpectedRevision,"La clasificación y la asignación deben corresponder al mismo activo y revisión.");
         Require(command.Action is CustodyAction.Assign or CustodyAction.Transfer or CustodyAction.ReconcileAssigned,"Para cambiar solo empresa o área utilice Guardar clasificación.");
-        return ExecuteCoreAsync(command,classification,ct);
+        return ExecuteCoreAsync(command,classification,ct,requireDifferentWorker: command.Action == CustodyAction.Transfer);
     }
 
-    private async Task<OperationResult> ExecuteCoreAsync(CustodyCommand command,AssetClassification? classificationCommand,CancellationToken ct)
+    private async Task<OperationResult> ExecuteCoreAsync(CustodyCommand command,AssetClassification? classificationCommand,CancellationToken ct,bool requireDifferentWorker=false)
     {
-        var actor = await ActorAsync();var hash = classificationCommand is null?Hash(command):Hash(new{command,classificationCommand});
+        var actor = await ActorAsync();var hash = classificationCommand is not null?Hash(new{command,classificationCommand}):requireDifferentWorker?Hash(new{command,requireDifferentWorker}):Hash(command);
         Require(Enum.IsDefined(command.Action) && Enum.IsDefined(command.Kind), "Operación o modalidad inválida.");
         Require(command.Note?.Length is not > 4000, "La observación supera 4000 caracteres.");
         Require(command.EffectiveAtUtc.Offset == TimeSpan.Zero && command.EffectiveAtUtc <= DateTimeOffset.UtcNow, "Indique una fecha efectiva UTC que no sea futura.","date");
@@ -130,6 +138,7 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         var classificationBefore=await Classification(db,equipment,ct);
         var current = await db.Custodies.SingleOrDefaultAsync(x => x.EquipmentId == equipment.Id && x.EndedAtUtc == null, ct);
         Require(equipment.OperationsRevision == command.ExpectedRevision && current?.Id == command.ExpectedCustodyId, "La custodia cambió en otra sesión. Actualice antes de continuar.");
+        if(requireDifferentWorker) Require(current is not null && command.WorkerId != current.WorkerId, "Seleccione una persona distinta del responsable actual.", "worker");
         if(classificationCommand is{} chosen){
             Require(chosen.Note?.Length is not >4000,"La observación supera 4000 caracteres.");
             foreach(var company in new[]{chosen.OwnerCompanyId!=equipment.OwnerCompanyId?chosen.OwnerCompanyId:null,chosen.UsingCompanyId!=equipment.UsingCompanyId?chosen.UsingCompanyId:null}.Where(x=>x.HasValue).Distinct().OrderBy(x=>x))await CompanyActive(db,company,ct);

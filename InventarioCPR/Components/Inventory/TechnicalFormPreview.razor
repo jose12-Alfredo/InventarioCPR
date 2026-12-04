@@ -122,11 +122,21 @@
                         var categoryKey = CategoryKey(row.Category);
                         <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
                             <button type="button" data-equipment-id="@row.Id" class="inventory-workbench__card" disabled="@(!interactiveReady)" @onclick="() => OpenAsync(row.Id)">
-                                <span class="sr-only">Ver expediente de </span>
-                                @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
-                                else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" aria-hidden="true"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
-                                <span class="inventory-workbench__card-copy"><span class="inventory-workbench__card-top"><strong title="@row.Code">@row.Code</strong><span title="@row.Category">@row.Category</span></span><b title="@row.Name">@row.Name</b><small>Propietaria: @(row.OwnerCompany ?? "Sin registrar")</small><small>Área del activo: @(row.OwnerArea ?? "Sin registrar")</small><span class="inventory-workbench__card-responsible"><small>Responsable</small> @(row.Responsible ?? "Sin asignar")</span>@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)@if (!showDrafts) { <span class="inventory-availability @(row.IsOccupied ? "is-occupied" : "is-free")">@(row.IsOccupied ? "Ocupado" : "Libre")</span> }</span>
-                                <span class="inventory-workbench__card-action"><AppIcon Name="arrow" /></span>
+                                <span class="sr-only">@(showDrafts ? "Retomar borrador de " : "Ver expediente de ")</span>
+                                <span class="inventory-workbench__card-header">
+                                    @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
+                                    else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" aria-hidden="true"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
+                                    <span class="inventory-workbench__card-identity"><strong class="inventory-workbench__card-code" title="@row.Code">@row.Code</strong><b class="inventory-workbench__card-name" title="@row.Name">@row.Name</b><span class="inventory-workbench__card-category" title="@row.Category">@row.Category</span></span>
+                                </span>
+                                <span class="inventory-workbench__card-facts">
+                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Propietaria:</span> <span>@(row.OwnerCompany ?? "Sin registrar")</span></span>
+                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Área del activo:</span> <span>@(row.OwnerArea ?? "Sin registrar")</span></span>
+                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Responsable:</span> <span>@(row.Responsible ?? "Sin asignar")</span></span>
+                                </span>
+                                <span class="inventory-workbench__card-footer">
+                                    <span class="inventory-workbench__card-badges">@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)@if (!showDrafts) { <span class="inventory-availability @(row.IsOccupied ? "is-occupied" : "is-free")">@(row.IsOccupied ? "Ocupado" : "Libre")</span> }</span>
+                                    <span class="inventory-workbench__card-action"><span>@(showDrafts ? "Retomar borrador" : "Ver expediente")</span><AppIcon Name="arrow" /></span>
+                                </span>
                             </button>
                         </li>
                     }
@@ -173,9 +183,7 @@
                     {
                         <h3>Identificación</h3>
                         <dl class="inventory-workbench__summary-facts">@if(HasKind(FormKinds.Brand)||details.Input.Brand is not null){<div><dt>Marca</dt><dd>@(details.Input.Brand??"No registrada")</dd></div>}@if(HasKind(FormKinds.Model)||details.Input.Model is not null){<div><dt>Modelo</dt><dd>@(details.Input.Model??"No registrado")</dd></div>}@if(HasKind(FormKinds.Serial)||details.Input.Serial is not null){<div><dt>Número de serie</dt><dd>@(details.Input.Serial??"No registrado")</dd></div>}</dl>
-                        <h3>Ubicación y responsable</h3>
-                        <dl class="inventory-workbench__summary-facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación actual</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Responsable</dt><dd>@(details.Assignment?.Worker ?? "Sin asignar")</dd></div></dl>
-                        @if (details.Assignment is { } currentAssignment) { <h3>Empresa y disponibilidad</h3><dl class="inventory-workbench__summary-facts"><div><dt>Empresa propietaria</dt><dd>@(currentAssignment.OwnerCompany ?? "No registrada")</dd></div><div><dt>Empresa usuaria</dt><dd>@(currentAssignment.UsingCompany ?? "No registrada")</dd></div><div><dt>Área administrativa del activo</dt><dd>@(currentAssignment.OwnerArea ?? "No registrada")</dd></div><div><dt>Disponibilidad registrada</dt><dd>@(currentAssignment.CustodyId is null ? "Libre" : "Ocupado")</dd></div><div><dt>Área del trabajador</dt><dd>@(currentAssignment.WorkerArea ?? "No registrada")</dd></div></dl><p class="inventory-workbench__honest-note">La empresa, el área, la ubicación y la custodia son datos independientes.</p> }
+                        @if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />}
                     }
                     else if (detailTab == 1) {
                         @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {FormatCapacity(d.Capacity,d.Unit)}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
@@ -185,16 +193,12 @@
                         @if(specializedHistory.Count>0){<details><summary>Historial especializado conservado</summary><ul>@foreach(var line in specializedHistory){<li>@line</li>}</ul></details>}
                         @if(canWrite){<ReclassifyAsset EquipmentId="details.Id" Changed="ReclassifiedAsync" />}
                     }
-                    else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Sede</dt><dd>@(details.Input.Site ?? "No registrada")</dd></div><div><dt>Ubicación física</dt><dd>@(details.Input.Location ?? "No registrada")</dd></div><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl> }
+                    else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl>@if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />} }
                     else if (detailTab == 3) { <h3>Historial técnico</h3>@if (details.History.Count == 0) { <p>No hay revisiones ni observaciones registradas.</p> } else { <ul class="inventory-workbench__history">@foreach (var entry in details.History) { <li>@entry</li> }</ul> } }
                     else if (detailTab == 4) { <EquipmentPhotos @key="details.Id" EquipmentId="details.Id" Changed="PhotosChangedAsync" /> }
                     else if (details.Assignment is { } assignment)
                     {
-                        <h3>Custodia actual: @(assignment.CustodyId is null ? "Libre" : "Ocupado")</h3><p>Responsable: <strong>@(assignment.Worker ?? "Sin asignar")</strong>. Área del trabajador: @(assignment.WorkerArea ?? "No registrada").</p>
-                        @if (assignment.NeedsReconciliation) { <p class="inventory-reconciliation">Conciliación inicial pendiente. La disponibilidad refleja únicamente custodias registradas.</p> }
-                        <a class="btn btn-primary" href="@($"asignaciones?equipo={details.Id}")">@(canWrite ? assignment.CustodyId is null ? "Asignar / conciliar" : "Transferir / liberar" : "Consultar asignaciones")</a>
-                        <AssignmentHistory Summary="assignment" />
-                        @if (assignment.HasMoreHistory) { <a href="@($"asignaciones?equipo={details.Id}")">Consultar historial completo</a> }
+                        <AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />
                     }
                     </div>
                 </div>
@@ -587,6 +591,17 @@
         activeTab = 0;
         openRequested = true;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AssignmentContextChangedAsync()
+    {
+        if(details is null)return;
+        var refreshed=await Inventory.GetAsync(details.Id);
+        if(refreshed is not null)details=refreshed;
+        companyOptions=await Assignments.OptionsAsync(DirectoryKind.Company,true);
+        areaOptions=await Assignments.OptionsAsync(DirectoryKind.Area,true);
+        workerOptions=await Assignments.OptionsAsync(DirectoryKind.Worker,true);
+        await RefreshAsync();
     }
 
     private async Task OpenEditAsync()

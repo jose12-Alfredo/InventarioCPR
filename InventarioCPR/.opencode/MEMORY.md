@@ -1,5 +1,19 @@
 # MEMORY — InventarioCPR
 
+## Edición contextual de activos — 04/12/2026
+
+- `AssetAssignmentPanel` en expediente y en resumen ocupado de Asignaciones: catálogo de persona/empresa/área/sede/ubicación reutilizado; clasificación independiente, traslado auditado e inspecciones sin cambio; transferencia/devolución separadas. Guardado de catálogo explícito. Se preserva el trabajo previo de tarjetas y no se publica ninguna fase.
+- 125 aprobadas/0 fallidas/10 remotas omitidas, Build/Publish Release y EF modelo sin cambios. Dos jornadas en Chromium/WebKit 26 y 72 estados/resoluciones, más verificación de importación recuperable, búsqueda, exclusión del custodio y cancelación. Impeccable final aprobado. Informe y capturas en `ASSET_CONTEXT_EDITING.md`.
+
+## Trabajo vigente: tarjetas de Inventario locales, sin commit/push
+
+- Usuario aprobó corregir cartas móviles tras captura realiPhone: nombres/empresa recortados,responsableencimaflecha,barrasLibre/Ocupadofuera. UIlocalonly,conservarDesktop/business/schema/Neon/Cloudinary/DP;NOstagecommitpush hasta capturas revisadas. HEADbase74d9478 publicado es faseanterior.
+- Fuente TechnicalFormPreview.razor/css:botónúnico3regiones (headerphoto48px/code/name/category,fullwidthfactsownerarearesponsible,footercompactbadges+Verexpedienteinlinearrow),sininteractivosanidados niellipsis;minwidth0/minmax0/flexwrap/anywhere. Headerflexidentitybasis12rem+cap48px apilaalcrecertexto. App.csshtmlminwidthmin(20rem,100%) evita20rem→640pxal200% rootfont. NoDesktopmarkup/stylechange;tabla1440PNGbeforeafterbyteigualChrome/WK26;1440/1920text/columns/rowheights exactmatch.
+- Harnessinventory-cards-20261204 HTTPS7493PG17loopback55441/Identityficticia/memoryPNG,fixturesrenderseedlegacyficticios6definitivos (3foto/3no,3free3occupied)+1draft;no altasempresariales ni remotechanges. Longrealasset/company/fullname/category/area +X190/E150/R180/A110/C95unbroken. Before12matrix48cardsallissues;after12matrix48cards0issues/Axeviolations0/errors0 +36interactionrecords:24modalsidexact/Escapefocus,EnterSpace/touch,130/200text, draftretomar/noavailability,emptysearch,actualimage-networkfaultfallback.38extra cardinspections=86total.
+- FreshImpeccablereview+deltafinalSHIPdespuésfix200%identitysqueezed+Chromiumlayoutvsvisualviewport discrepancy (rootminwidth). KnownP2outsidecardsscope:topbarglobaloverflowtext130/200documentedunmodifiedShellOverflow,no claimwholeappzoomcertified. Actualscreens inventory-cards-before/after-*,comparativasinventory-cards-compare-{mobile,tablet,desktop-table}.pngignored. MASTERINVENTORY_CARDS_RESPONSIVE_REVIEW.md. Suite119/0/10de129local/Build0/0, no newmarkupmirrortests.
+- AGENTSpermanentruleaddedallmodules:individualcards/containers/text/badges/selectors/buttons/forms/modals/tables boundaries+overlap+clipping;neveroverflowhideasstructuralfix. ComparelayoutclientWidth+visualviewportnotinnerWidthalone. No physicaliPhoneclaim. DESIGN/PRODUCT/briefupdated,materialajenodesign_referenciaspreservado.
+- Cierre:HTTPS7493/PG55441detenidos,ceroDBinventariocpr_*localesrestantes,JSON/screens/scriptsretained. Diffcheckcorrecto,indexempty,HEAD74d9478nocommit/push. Only3UI files+docs:TechnicalFormPreview.razor/css yapp.csssinglehtmlminline. Root/desktop/persistencemodels/security unchangedotherwise.
+
 ## Causa reproducida WebKit26: atributo inválido en primer render
 
 - LogChromeiPhone realerrorapplyingbatch2. CompiladorRazor emitía AddAttribute("@oncancel:preventDefault") enCategories+ContextDirectoryEditor. WebKit26.0realbuild2203rechazanative InvalidCharacterError qualifiedname;WK27.2/Chromeaceptan porrelajaciónDOM. Hostantes7492conDLLpublishffa9 reproduceexactamenteCargando/disabled/globalfatalbatch2;hostafter7491sameenginepass6sizes. Wrappernativeobservasolo/rethrow,sinfaultinjection.

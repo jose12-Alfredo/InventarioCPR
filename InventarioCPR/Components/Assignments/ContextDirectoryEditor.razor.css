@@ -21,3 +21,4 @@
 .context-directory :is(button,input,select,summary):focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
 @media(max-width:40rem){.context-directory { width:calc(100vw - 1rem); max-height:calc(100dvh - 1rem); }.context-directory form { max-height:calc(100dvh - 1rem); }.context-directory header,.context-directory footer,.context-directory__body { padding:1rem; }.context-directory footer .btn { flex:1; }}
 .context-directory__selection { display: block; overflow-wrap: anywhere; }
+.context-directory select { contain:paint; }

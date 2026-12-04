@@ -156,7 +156,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var latest = equipment.TechnicalConfigurations.SingleOrDefault(x => x.EffectiveToUtc is null);
         var inspection = equipment.Inspections.OrderByDescending(x => x.InspectedAtUtc).ThenByDescending(x => x.Id).FirstOrDefault();
         var location = await db.LocationObservations.AsNoTracking().Include(x => x.Location).ThenInclude(x => x.Site)
-            .Where(x => x.EquipmentId == id).OrderByDescending(x => x.ObservedAtUtc)
+            .Where(x => x.EquipmentId == id).OrderByDescending(x => x.ObservedAtUtc).ThenByDescending(x => x.Id)
             .FirstOrDefaultAsync(cancellationToken);
         var verification = await db.TechnicalVerifications.AsNoTracking().Include(x => x.Verifier)
             .Where(x => x.EquipmentId == id).OrderByDescending(x => x.VerifiedAtUtc)

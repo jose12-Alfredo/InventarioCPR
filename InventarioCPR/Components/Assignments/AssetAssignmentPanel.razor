@@ -1,0 +1,119 @@
+@using InventarioCPR.Application.Assignments
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Infrastructure.Persistence.Models
+@using Microsoft.AspNetCore.Components.Routing
+@implements IAsyncDisposable
+@inject AssignmentService Service
+@inject IJSRuntime JS
+
+<NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigation" />
+<section class="asset-context" aria-label="Asignación actual">
+    <header><h3>Asignación actual</h3>@if(summary is not null){<span class="asset-context__availability @(summary.CustodyId is null?"is-free":"is-occupied")">@(summary.CustodyId is null?"Libre":"Ocupado")</span>}</header>
+    @if(message is not null){<p role="status" class="asset-context__notice">@message</p>}
+    @if(error is not null&&target==Target.None){<p role="alert" class="asset-context__error">@error</p>}
+    @if(moduleFailed){<button type="button" class="btn btn-secondary" disabled="@importing" @onclick="LoadModule">Reintentar edición contextual</button>}
+    @if(summary is null){<p role="status">Consultando asignación y ubicación…</p>}
+    else{
+        <dl class="asset-context__facts">
+            <div><dt>Responsable</dt><dd><span>@(summary.Worker??"Sin asignar")</span>@if(canWrite&&summary.WorkerId is{} person){<button type="button" class="asset-context__edit" disabled="@(busy||ux is null)" @onclick='()=>OpenCatalog(DirectoryKind.Worker,person,"current-worker")' aria-label="Editar datos del responsable">Editar datos</button>}</dd></div>
+            <div><dt>Área de la persona</dt><dd><span>@(summary.WorkerArea??"Sin registrar")</span></dd></div>
+            <div><dt>Empresa propietaria</dt><dd><span>@(summary.OwnerCompany??"Sin registrar")</span>@EditAction(Target.Owner,"Cambiar empresa propietaria")</dd></div>
+            <div><dt>Empresa usuaria</dt><dd><span>@(summary.UsingCompany??"Sin registrar")</span>@EditAction(Target.Using,"Cambiar empresa usuaria")</dd></div>
+            <div><dt>Área del activo</dt><dd><span>@(summary.OwnerArea??"Sin registrar")</span>@EditAction(Target.Area,"Cambiar área del activo")</dd></div>
+            <div><dt>Sede</dt><dd><span>@(location?.Site??"Sin registrar")</span>@EditAction(Target.Location,"Cambiar sede del activo")</dd></div>
+            <div><dt>Ubicación física</dt><dd><span>@(location?.Location??"Sin registrar")</span>@EditAction(Target.Location,"Cambiar ubicación física")</dd></div>
+            @if(summary.AssignedAtUtc is{} date){<div><dt>Asignado desde</dt><dd>@date.ToString("yyyy-MM-dd HH:mm") UTC</dd></div>}
+        </dl>
+        <p class="asset-context__hint">Los datos de la persona, el área del activo y la ubicación física son independientes. Editar datos no transfiere el activo.</p>
+        @if(canWrite&&ShowMovements){<div class="asset-context__movements">@if(summary.CustodyId is null){<button type="button" class="btn btn-secondary" disabled="@(busy||ux is null)" @onclick="()=>Open(Target.Assign)">Asignar a una persona</button>}else{<button type="button" class="btn btn-secondary" disabled="@(busy||ux is null)" @onclick="()=>Open(Target.Transfer)">Transferir a otra persona</button><button type="button" class="btn btn-secondary" disabled="@(busy||ux is null)" @onclick="()=>Open(Target.Return)">Registrar devolución</button>}</div>}
+        @if(summary.NeedsReconciliation){<p class="asset-context__hint">Conciliación inicial pendiente. Estos datos no certifican una entrega anterior.</p>}
+        @if(ShowHistory){<details><summary>Historial de asignaciones y cambios</summary><AssignmentHistory Summary="summary" />@if(summary.HasMoreHistory){<a href="@($"asignaciones?equipo={EquipmentId}")">Consultar más movimientos</a>}</details>
+        @if(location?.History.Count>0){<details><summary>Historial de ubicación</summary><p class="asset-context__hint">Últimas 25 observaciones. Se muestran los nombres conocidos al registrar cada ubicación.</p><ol>@foreach(var item in location.History){<li><strong>@item.Site · @item.Location</strong><span>@item.AtUtc.ToString("yyyy-MM-dd HH:mm:ss") UTC</span></li>}</ol></details>}}
+    }
+</section>
+
+<dialog @ref="editor" class="asset-context-editor" aria-labelledby="asset-context-title" @oncancel="Cancel">
+@if(target!=Target.None){
+    <form @onsubmit="Save" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty" novalidate>
+        <header><h2 id="asset-context-title">@Title</h2><button type="button" class="asset-context__close" aria-label="Cerrar edición contextual" title="Cerrar edición contextual" disabled="@busy" @onclick="Cancel"><AppIcon Name="close" /></button></header>
+        <div class="asset-context-editor__body"><fieldset disabled="@busy">
+            @if(IsClassification){
+                <p>Solo cambia este vínculo del activo. No cambia responsable, fechas de custodia ni las otras relaciones.</p>
+                <label for="asset-context-relation">@Title</label><select id="asset-context-relation" @bind="relationId"><option value="">Sin registrar</option>@foreach(var option in RelationOptions){<option value="@option.Id">@option.Name @(!option.Active?"(inactiva)":"")</option>}</select>@Selection(RelationOptions,relationId)
+                @CatalogActions(RelationKind,relationId,"relation")
+            }
+            else if(target==Target.Location){
+                <p>Registra una ubicación nueva de este activo; conserva la anterior. No cambia la custodia, el área del trabajador ni la oficina de una custodia compartida.</p>
+                <label for="asset-context-site">Sede</label><select id="asset-context-site" @bind="siteId" @bind:after="SiteChanged"><option value="">Seleccione sede</option>@foreach(var option in sites){<option value="@option.Id">@option.Name @(!option.Active?"(inactiva)":"")</option>}</select>@Selection(sites,siteId)@CatalogActions(DirectoryKind.Site,siteId,"site")
+                <label for="asset-context-location">Ubicación física</label><select id="asset-context-location" @bind="locationId" disabled="@(siteId is null)"><option value="">Seleccione ubicación de la sede</option>@foreach(var option in locations){<option value="@option.Id">@option.Name @(!option.Active?"(inactiva)":"")</option>}</select>@Selection(locations,locationId)@CatalogActions(DirectoryKind.Location,locationId,"location")
+            }
+            else{
+                <p>@(target==Target.Return?"Cierra la custodia vigente y conserva las empresas y la ubicación del activo.":target==Target.Transfer?"Cierra la entrega actual y registra una nueva a la persona elegida. No corrige la ficha de la persona anterior.":"Registra una nueva custodia del activo sin cambiar sus empresas o ubicación.")</p>
+                @if(target!=Target.Return){<label for="asset-context-worker-search">Buscar persona (opcional)</label><input id="asset-context-worker-search" type="search" @bind="workerSearch" /><button type="button" class="asset-context__edit" @onclick="SearchWorkers">Buscar persona</button><label for="asset-context-worker">Nueva persona responsable</label><select id="asset-context-worker" @bind="workerId"><option value="">Seleccione persona</option>@foreach(var option in workers){<option value="@option.Id">@option.Name · @option.Context</option>}</select>@Selection(workers,workerId)@CatalogActions(DirectoryKind.Worker,workerId,"worker")
+                <details><summary>Modalidad de custodia</summary><label for="asset-context-kind">Modalidad</label><select id="asset-context-kind" @bind="kind"><option value="Individual">Individual</option><option value="SharedOffice">Compartido en oficina</option></select>@if(kind==CustodyKind.SharedOffice){<label for="asset-context-office">Oficina compartida</label><select id="asset-context-office" @bind="officeId"><option value="">Seleccione oficina</option>@foreach(var option in offices){<option value="@option.Id">@option.Name · @option.Context</option>}</select>@Selection(offices,officeId)@CatalogActions(DirectoryKind.Location,officeId,"office")}</details>}
+                <label for="asset-context-effective">Fecha efectiva (UTC)</label><input id="asset-context-effective" type="datetime-local" @bind="effective" />
+                <small>Este movimiento no registra una inspección ni modifica condiciones o fotografías.</small>
+            }
+            <label for="asset-context-note">Observación (opcional)</label><textarea id="asset-context-note" rows="2" maxlength="4000" @bind="note"></textarea>
+            @if(catalogNotice is not null){<p role="status">@catalogNotice</p>}
+        </fieldset></div>
+        <footer>@if(error is not null){<p id="asset-context-error" role="alert" tabindex="-1" class="asset-context__error">@error</p>}<button type="button" class="btn btn-secondary" disabled="@busy" @onclick="Cancel">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(busy||NoRelationChange)">@(busy?"Guardando…":IsClassification||target==Target.Location?"Guardar cambio":target==Target.Return?"Confirmar devolución":target==Target.Transfer?"Confirmar transferencia":"Confirmar asignación")</button></footer>
+    </form>
+}
+</dialog>
+<ContextDirectoryEditor @ref="directory" SharedModule="ux" Saved="CatalogSaved" />
+
+@code{
+    [Parameter] public Guid EquipmentId{get;set;}
+    [Parameter] public EventCallback Changed{get;set;}
+    [Parameter] public bool ShowHistory{get;set;}=true;
+    [Parameter] public bool ShowMovements{get;set;}=true;
+    private enum Target{None,Owner,Using,Area,Location,Assign,Transfer,Return}
+    private Target target;
+    private AssignmentSummary? summary;
+    private AssetLocationState? location;
+    private Guid? loadedId,relationId,siteId,locationId,workerId,officeId,expectedCustody,expectedObservation;
+    private Guid request=Guid.NewGuid();private int revision;
+    private IReadOnlyList<DirectoryOption> companies=[],areas=[],sites=[],locations=[],workers=[],offices=[];
+    private bool canWrite,busy,opening,catalogOpening,dirty,showRequested,focusError;
+    private bool moduleFailed,importing;
+    private int imports;
+    private string workerSearch="";
+    private string? error,message,note,catalogNotice;
+    private DateTime effective=DateTime.UtcNow;
+    private CustodyKind kind;
+    private ElementReference editor;
+    private ContextDirectoryEditor? directory;
+    private IJSObjectReference? ux;
+    private bool Pending=>dirty||directory?.HasUnsavedChanges==true;
+    private bool IsClassification=>target is Target.Owner or Target.Using or Target.Area;
+    private bool NoRelationChange=>(IsClassification&&summary is not null&&relationId==(target==Target.Owner?summary.OwnerCompanyId:target==Target.Using?summary.UsingCompanyId:summary.OwnerAreaId))||(target==Target.Location&&locationId==location?.LocationId&&siteId==location?.SiteId);
+    private DirectoryKind RelationKind=>target==Target.Area?DirectoryKind.Area:DirectoryKind.Company;
+    private IReadOnlyList<DirectoryOption> RelationOptions=>target==Target.Area?areas:companies;
+    private string Title=>target switch{Target.Owner=>"Empresa propietaria",Target.Using=>"Empresa usuaria",Target.Area=>"Área del activo",Target.Location=>"Sede y ubicación física",Target.Assign=>"Asignar a una persona",Target.Transfer=>"Transferir a otra persona",Target.Return=>"Registrar devolución",_=>"Editar"};
+
+    protected override async Task OnParametersSetAsync(){if(loadedId==EquipmentId)return;loadedId=EquipmentId;try{canWrite=await Service.CanWriteAsync();await RefreshCurrent();}catch{error="No se pudieron cargar la asignación y ubicación. Vuelva a abrir el expediente.";}}
+    private async Task RefreshCurrent(){summary=await Service.SummaryAsync(EquipmentId);location=await Service.LocationStateAsync(EquipmentId);}
+    protected override async Task OnAfterRenderAsync(bool first){if(first){await LoadModule();StateHasChanged();}if(showRequested&&ux is not null){showRequested=false;await ux.InvokeVoidAsync("showEditor",editor);}if(focusError&&ux is not null){focusError=false;await ux.InvokeVoidAsync("focus","asset-context-error");}}
+    private async Task LoadModule(){if(importing||ux is not null)return;importing=true;try{var url="./"+Assets["js/form-ux.js"];if(imports++>0)url+="?recovery="+Guid.NewGuid().ToString("N");ux=await JS.InvokeAsync<IJSObjectReference>("import",url);if(moduleFailed)error=null;moduleFailed=false;}catch(JSDisconnectedException){}catch(JSException){moduleFailed=true;error="No se pudo cargar la edición contextual. Puedes seguir consultando el expediente y reintentar la edición.";}finally{importing=false;}}
+    private RenderFragment EditAction(Target mode,string label)=>@<text>@if(canWrite){<button type="button" class="asset-context__edit" aria-label="@label" disabled="@(busy||ux is null)" @onclick="()=>Open(mode)">Cambiar</button>}</text>;
+    private RenderFragment Selection(IReadOnlyList<DirectoryOption> options,Guid? id)=>@<text>@if(options.FirstOrDefault(x=>x.Id==id)is{} selected){<small class="asset-context__selection">@selected.Name @if(selected.Context is{} context){<span>· @context</span>}</small>}</text>;
+    private RenderFragment CatalogActions(DirectoryKind catalog,Guid? id,string destination)=>@<span class="asset-context__catalog-actions"><button type="button" class="asset-context__edit" disabled="@(busy||directory is null||catalog==DirectoryKind.Location&&destination=="location"&&siteId is null)" @onclick="()=>OpenCatalog(catalog,null,destination)">Crear @ContextDirectoryEditor.Label(catalog)</button><button type="button" class="asset-context__edit" disabled="@(busy||id is null)" @onclick="()=>OpenCatalog(catalog,id,destination)">Editar @ContextDirectoryEditor.Label(catalog) del catálogo</button></span>;
+    private async Task<bool> Leave()=>!Pending||ux is not null&&await ux.InvokeAsync<bool>("confirmDiscard");
+    private async Task BeforeNavigation(LocationChangingContext c){if(!await Leave())c.PreventNavigation();}
+    private async Task<IReadOnlyList<DirectoryOption>> Include(IReadOnlyList<DirectoryOption> options,DirectoryKind catalog,Guid? id){if(id is not{} selected||options.Any(x=>x.Id==selected))return options;var entry=await Service.GetDirectoryEntryAsync(catalog,selected);return entry is null?options:options.Append(new DirectoryOption(entry.Id,entry.Name,entry.IsActive)).ToArray();}
+    private async Task LoadOptions(){if(IsClassification){if(target==Target.Area)areas=await Include(await Service.OptionsAsync(DirectoryKind.Area,true),DirectoryKind.Area,relationId);else companies=await Include(await Service.OptionsAsync(DirectoryKind.Company,true),DirectoryKind.Company,relationId);}else if(target==Target.Location){sites=await Include(await Service.OptionsAsync(DirectoryKind.Site,true),DirectoryKind.Site,siteId);await LoadLocations();}else if(target is Target.Assign or Target.Transfer){await LoadWorkers();offices=await Include(await Service.OptionsAsync(DirectoryKind.Location),DirectoryKind.Location,officeId);}}
+    private async Task LoadWorkers(){workers=await Include(await Service.OptionsAsync(DirectoryKind.Worker,false,workerSearch),DirectoryKind.Worker,workerId);if(target==Target.Transfer){workers=workers.Where(x=>x.Id!=summary?.WorkerId).ToArray();if(workerId==summary?.WorkerId)workerId=null;}}
+    private async Task SearchWorkers(){if(busy)return;busy=true;try{await LoadWorkers();}catch{error="No se pudo buscar a la persona. Vuelva a intentarlo.";focusError=true;}finally{busy=false;}}
+    private async Task LoadLocations(){locations=siteId is{} site?await Service.LocationOptionsAsync(site):[];if(locationId is{} selected){var entry=await Service.GetDirectoryEntryAsync(DirectoryKind.Location,selected);if(entry?.ParentId==siteId)locations=await Include(locations,DirectoryKind.Location,selected);else locationId=null;}}
+    private async Task SiteChanged(){dirty=true;locationId=null;try{await LoadLocations();}catch{error="No se pudieron consultar las ubicaciones de la sede. Conserve los datos y reintente.";focusError=true;}}
+    private async Task Open(Target mode){if(!canWrite||busy||opening||ux is null)return;opening=true;try{if(!await Leave())return;await ux.InvokeVoidAsync("rememberEditorFocus",editor);busy=true;await RefreshCurrent();if(summary is null)return;target=mode;revision=summary.Revision;expectedCustody=summary.CustodyId;expectedObservation=location?.ObservationId;relationId=mode==Target.Owner?summary.OwnerCompanyId:mode==Target.Using?summary.UsingCompanyId:summary.OwnerAreaId;siteId=location?.SiteId;locationId=location?.LocationId;workerId=null;workerSearch="";kind=summary.CurrentKind??CustodyKind.Individual;officeId=summary.SharedLocationId;effective=DateTime.UtcNow;note=error=catalogNotice=null;dirty=false;request=Guid.NewGuid();await LoadOptions();showRequested=true;}catch{target=Target.None;error="No se pudo abrir la edición. Los datos del activo se conservan.";}finally{busy=false;opening=false;}}
+    private async Task OpenCatalog(DirectoryKind catalog,Guid? id,string destination){if(!canWrite||busy||catalogOpening||directory is null)return;catalogOpening=true;try{await directory.RememberFocusAsync();await directory.OpenAsync(catalog,id,destination,catalog==DirectoryKind.Location?siteId:null);}catch{error="No se pudo abrir el catálogo. Conserve estos datos y reintente.";focusError=target!=Target.None;}finally{catalogOpening=false;}}
+    private async Task CatalogSaved(ContextDirectoryEditor.SavedEntry entry){var before=(relationId,siteId,locationId,workerId,officeId);if(entry.Target=="relation")relationId=entry.Id;else if(entry.Target=="site")siteId=entry.Id;else if(entry.Target=="location"){locationId=entry.Id;siteId=(await Service.GetDirectoryEntryAsync(DirectoryKind.Location,entry.Id))?.ParentId;}else if(entry.Target=="worker")workerId=entry.Id;else if(entry.Target=="office")officeId=entry.Id;if(target!=Target.None&&before!=(relationId,siteId,locationId,workerId,officeId))dirty=true;catalogNotice=$"Se guardó/seleccionó {ContextDirectoryEditor.Label(entry.Kind)}: {entry.Name}. El catálogo tiene guardado independiente; la relación del activo solo cambia al confirmar una selección diferente.";await RefreshCurrent();if(target!=Target.None)await LoadOptions();else message="Datos del catálogo actualizados. Responsable, custodia y fechas de entrega se conservan.";await Changed.InvokeAsync();}
+    private void MarkDirty()=>dirty=true;
+    private async Task Cancel(){if(busy||!await Leave())return;await Close();}
+    private async Task Close(){StateHasChanged();if(ux is not null)await ux.InvokeVoidAsync("closeEditor",editor);target=Target.None;dirty=false;error=null;}
+    private static DateTimeOffset Utc(DateTime date)=>new(DateTime.SpecifyKind(date,DateTimeKind.Utc));
+    private async Task Save(){if(busy||!canWrite||summary is null||NoRelationChange)return;busy=true;error=null;var committed=false;try{if(IsClassification){await Service.ClassifyAsync(new(request,EquipmentId,revision,target==Target.Owner?relationId:summary.OwnerCompanyId,target==Target.Using?relationId:summary.UsingCompanyId,target==Target.Area?relationId:summary.OwnerAreaId,note));}else if(target==Target.Location){await Service.ChangeLocationAsync(new(request,EquipmentId,revision,expectedObservation,siteId??Guid.Empty,locationId??Guid.Empty,note));}else{var command=new CustodyCommand(request,EquipmentId,revision,expectedCustody,target==Target.Return?CustodyAction.Return:target==Target.Transfer?CustodyAction.Transfer:CustodyAction.Assign,target==Target.Return?null:workerId,kind,target!=Target.Return&&kind==CustodyKind.SharedOffice?officeId:null,Utc(effective),note);if(target==Target.Transfer)await Service.TransferToAnotherWorkerAsync(command);else await Service.ExecuteAsync(command);}committed=true;dirty=false;await RefreshCurrent();await Changed.InvokeAsync();busy=false;await Close();message="Cambio guardado. La información visible y el historial se han actualizado.";}catch(InventoryValidationException ex){error=ex.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite esta operación.";}catch{error=committed?"El cambio se guardó, pero no se pudo actualizar la vista. Cierre y vuelva a abrir el expediente.":"No se confirmó el cambio. Conserve los datos y reintente esta misma solicitud.";}finally{busy=false;focusError=error is not null;}}
+    public async ValueTask DisposeAsync(){if(ux is not null){try{await ux.DisposeAsync();}catch(JSDisconnectedException){}}}
+}

@@ -35,6 +35,6 @@ public sealed partial class AssignmentService
         var ops=await db.Operations.AsNoTracking().Where(x=>x.EquipmentId==id).OrderByDescending(x=>x.RecordedAtUtc).ThenByDescending(x=>x.Id).Skip(page*25).Take(26)
             .Select(x=>new OperationHistoryItem(x.Id,x.Action,x.ActorName,x.RecordedAtUtc,x.EffectiveAtUtc,x.Note,x.BeforeJson,x.AfterJson)).ToListAsync(ct);
         return new(id,e.OperationsRevision,e.OwnerCompanyId,e.OwnerCompany?.Name,e.UsingCompanyId,e.UsingCompany?.Name,e.OwnerAreaId,e.OwnerArea?.Name,
-            current?.Id,current?.WorkerId,current?.Worker.Name,current?.Worker.Area?.Name,current?.SharedLocation?.Name,current?.StartedAtUtc,e.NeedsCustodyReconciliation,histories.Take(25).ToList(),ops.Take(25).ToList(),histories.Count>25||ops.Count>25);
+             current?.Id,current?.WorkerId,current?.Worker.Name,current?.Worker.Area?.Name,current?.SharedLocation?.Name,current?.StartedAtUtc,e.NeedsCustodyReconciliation,histories.Take(25).ToList(),ops.Take(25).ToList(),histories.Count>25||ops.Count>25){CurrentKind=current?.Kind,SharedLocationId=current?.SharedLocationId};
     }
 }

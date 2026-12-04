@@ -27,6 +27,14 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Verificación final
 
+- **Asignación actual:** acciones discretas por dato y editores nativos compactos sobre el expediente. Cambios de catálogo advertidos; traslado del activo y custodia independientes. Dos recorridos completos, 72 checks en seis tamaños con Chromium/WebKit y revisión independiente final aprobada. Capturas y límites en `../../ASSET_CONTEXT_EDITING.md`. Sin publicación.
+
+### Tarjetas del listado — correccion local04/12/2026
+
+Alcance aprobado de tarjetas sin cambiar tabla/expediente:headerfoto48px+identidadconwrap,datoslargosfullwidth,pieetiquetascompactas+Verexpedienteflecha;tarjetaunboton,sincontrolesanidados. ModoOperateyCPRexistentes. Autoheight,minwidth0,minmax0,flexwrap,anywhere;noellipsis/overflowhideparaperderdatos. Headerapilacuandocrecetexto yrootmin20remcap100%evitaviewportfalso640px.
+
+12checksChr/WK26×6sizes,48cards0issues+38extrascardinspectionsen36registrosfuncionales,24exactmodalopens/Escapefocus,EnterSpace/touch,130/200text,draft/empty/imagefailure. Desktop1440tablePNGbyteidenticosineachenginey1440/1920geometry/textmatch. Suite119/0/10localBuild0/0;ImpeccablereviewdeltaSHIP. ExistingglobaltopbarP2undertextzoomseparatelydocumentado,nocertificacionwholeapp200%. Capturasrealbefore/after/compositesignoredinventory-cards-*,provenanceHTTPS7493PGlocal/memoryphoto;noNeonCloudinaryfísicoiPhone. Report../../INVENTORY_CARDS_RESPONSIVE_REVIEW.md;noStageCommitPushhastarevisionusuario.
+
 ### Correccion local de registro03/12/2026
 
 El archivo tambien contiene Nuevo activo/rapido/edicion. Direccion aprobada: superficie Operate compacta, altura intrinseca segun contenido con maximo de viewport, dos columnas utiles y una en celular, sin espacios vacios artificiales. Grid alineado al inicio, simples44px; renderer compartido con preview, bloques/grupos anchos. Pasos numerados, Siguienteprimaryright/Guardarborradorsecondary/Finalizarsolofinalfull, un Cerrar con foco/descarte. Automatico sininputvacio, status breve y manualeditable. No nueva identidad ni cambios de detalle amplio, businessrules, remotos o migraciones.
