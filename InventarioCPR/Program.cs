@@ -502,7 +502,12 @@ if (identityEnabled)
             if ((await users.GetUserAsync(context.User))?.IsActive != true)
             {
                 await context.SignOutAsync(IdentityConstants.ApplicationScheme);
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                if (context.Request.Path.Equals("/_session"))
+                {
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                }
+                else context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
         }

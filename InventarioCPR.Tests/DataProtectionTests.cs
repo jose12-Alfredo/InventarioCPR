@@ -111,6 +111,9 @@ public sealed class DataProtectionTests
         {
             var client = host.GetTestClient();
             Assert.Equal(HttpStatusCode.Redirect, (await Send(client, "/private", cookies)).StatusCode);
+            var anonymousSession = await Send(client, "/_session", cookies);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousSession.StatusCode);
+            Assert.True(anonymousSession.Headers.CacheControl?.NoStore);
             var page = await Send(client, "/acceso", cookies);
             anonymousToken = Token(await page.Content.ReadAsStringAsync());
             Assert.Equal(HttpStatusCode.BadRequest, (await Send(client, "/acceso", cookies, Login("invalid"))).StatusCode);
@@ -118,6 +121,7 @@ public sealed class DataProtectionTests
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.Equal("/private", response.Headers.Location!.OriginalString);
             Assert.Equal(HttpStatusCode.OK, (await Send(client, "/private", cookies)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await Send(client, "/_session", cookies)).StatusCode);
         }
         await using (var host = await fixture.Start(certificate))
         {
@@ -130,6 +134,7 @@ public sealed class DataProtectionTests
                 new() { ["__RequestVerificationToken"] = token })).StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await Send(client, "/private", cookies)).StatusCode);
             Assert.Equal(HttpStatusCode.Redirect, (await Send(client, "/private", priorSession)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, "/_session", priorSession)).StatusCode);
         }
         // Anonymous antiforgery form issued before a restart is still decryptable afterwards.
         var anonymousCookies = new Dictionary<string, string>();

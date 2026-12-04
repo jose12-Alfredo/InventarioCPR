@@ -1,5 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Arranque compatible con iOS y sesión vigente
+
+- Mantener el arranque único explícito `app-start.js`: sesión204antes de circuito,401/no-store para inválida/inactiva con retorno local al acceso; sesión perdida en pestaña restaurada informa sin borrar por sí sola campos pendientes. BFCache/pagehide/pageshow con generación y single-flight, nunca doble Blazor.start.
+- iPhone/iPad usa transporte SignalRLongPollingHTTPS autenticado; Android/escritorio negociación habitual. No cambia roles, contraseñas, reglas de negocio, DB/DP/Cloudinary o límites/configuración Render. Detección de plataforma es de compatibilidad, nunca de autorización.
+- Validación: WebKitperfil iPhone0WS/HTTPSreal, categoría/opcioneslocalesguardadas/reabiertas y foto/borrador/finalización;Android1WSnormal;seis tamaños;117/0/10suite y18dirigidas;reviewship. Usuario autorizó corregir/publicar. No afirmar causa física del WebSocket confirmada ni dar por resuelto el iPhone sin reintento de la versión nueva. MasterCATEGORY_SAFARI_RECOVERY.md.
+
 ## Incidente móvil aún abierto — nueva captura
 
 - ChromeiPhone sigue con error global durante Cargando y ficha vacía tras af538d6. No corresponde al fallo JS controlado con21categorías ya cargadas: no dar por resuelto el sistema móvil ni repetir una hipótesis como causa confirmada.

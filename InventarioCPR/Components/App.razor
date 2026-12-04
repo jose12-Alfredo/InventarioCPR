@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject IConfiguration Configuration
+<!DOCTYPE html>
 <html lang="es">
 
 <head>
@@ -13,10 +14,11 @@
     <HeadOutlet />
 </head>
 
-<body>
+<body data-auth-required="@(Configuration.GetValue("Security:EnableIdentity", true) ? "true" : "false")">
     <Routes />
     <ReconnectModal />
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+    <script src="@Assets["js/app-start.js"]"></script>
 </body>
 
 </html>

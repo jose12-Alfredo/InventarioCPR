@@ -1,5 +1,27 @@
 # Categorías: fallo de inicialización y recuperación — 03/12/2026
 
+## Actualización — arranque y sesión en iPhone/iPad
+
+El usuario confirmó iOS26, funcionamiento en tabletAndroid y redirección al acceso al consultar el diagnóstico desde el iPhone. Se añadió una ruta de compatibilidad de arranque, **sin afirmar que el problema original de WebSocket haya quedado demostrado**:
+
+- `App.razor` inicia Blazor explícitamente mediante asset fingerprinted `js/app-start.js`, no mediante autostart paralelo.
+- En iPhone/iPad (incluido iPad con identificación de escritorio), el cliente utiliza **SignalR LongPolling por HTTPS con credenciales same-origin**. No depende del canal WebSocket de WebKit. Android y escritorio conservan la negociación habitual/WebSockets. Es el transporte HTTP soportado por SignalR, no una simulación de interfaz ni un bypass de autorización. Puede realizar más solicitudes que WebSockets; no se cambiaron límites del hub ni configuración Render.
+- Antes del circuito, `GET /_session` comprueba autenticación, securitystamp y cuenta activa:204si válida,401si no, siempre `no-store`. Las cuentas inactivas reciben también401/no-store en esa ruta desde el middleware previo. No expone información personal, no cambia contraseñas/roles ni añade una cuenta.
+- HTML de una sesión antigua no inicia un circuito inválido: lleva al acceso conservando la URL local de retorno. Si la sesión caduca al restaurar una pestaña ya interactiva, muestra una acción explícita de acceso y **no recarga ni borra por sí sola los campos pendientes**. Los mecanismos de reconexión preexistentes mantienen su comportamiento; no se promete conservar un circuito perdido en todos los escenarios.
+- El ciclo `pagehide/pageshow` cancela consultas obsoletas y reanuda un arranque previo interrumpido por BFCache. Guardias single-flight impiden llamar dos veces a Blazor.start. Si se interrumpió un inicio de circuito ya solicitado, ofrece recargar en vez de quedar suspendido o reiniciar repetidamente.
+
+### Verificación del arranque actualizado
+
+- WebKit con perfil de iPhone: circuito iniciado, **0WebSockets y28peticionesHTTPS de circuito** en el recorrido final; Categorías/biblioteca operativas, seis tamaños sin overflow/error global. Chromium con perfil Android: negociación normal y1WebSocket. Cero errores JavaScript de página en el recorrido final.
+- Sesión caducada al inicio: redirección antes de cualquier solicitud de circuito y retorno `/categorias` preservado. Sesión caducada tras restaurar: mensaje de acceso sin borrar el nombre aún no guardado.
+- WebKit móvil: crear categoría **solo local**, guardar lista con dos opciones y recuperar configuración tras recargar. Registro rápido local por LongPolling: borrador, subida/confirmación de imagen sintética y finalización correctos.
+- Simulación del ciclo de vida ejecutando el JavaScript real: interrupción previa al arranque se recupera; una sola llamada a Blazor.start; sesión inválida redirige; interrupción de arranque ya solicitado ofrece recarga sin segunda llamada.
+- Suite segura local **117aprobadas/0fallidas/10remotasomitidas de127**;18pruebas dirigidas de sesión/DP/diagnóstico también aprobadas tras los últimos ajustes. Se ampliaron las regresiones existentes del endpoint de sesión; código y certificados DP de producción intactos. Build0errores/advertencias y revisión independiente final **ship**, dos P2 de BFCache/401 de cuenta inactiva corregidos.
+
+Evidencia externa `mobile-startup.result.json`, `save-smoke.result.json`, `ios-photo-smoke.result.json`, `startup-lifecycle.cjs` y capturas ignoradas `.impeccable/review/mobile-startup-*`. No se guardó ningún dato en Render/Neon/Cloudinary. **La captura y la redirección justifican manejar sesión y ofrecer el transporte alternativo; no prueban por sí mismas la causa original ni certifican el teléfono físico.** La siguiente comprobación debe hacerse sobre la nueva versión desplegada, sin dar por resuelto el incidente solo por subir GitHub.
+
+Cierre de esta actualización: PublishRelease**198archivos**conbootstrap/Blazor/SkiaLinuxysinprivados;**260archivoscandidatosrepo+198delpaquete**comparadoscontra8secretoslocales,cero coincidencias,sin valoresimpresos. EnsambladoSHA256 `88F2EE69E1EC0E8DEBA57A864D96363B4DCCEB8379C8557C888A4E360DF9259E`. Diffcheck correcto, host7491 yPG55441detenidos/ceroDBsdesechablesrestantes;capturasresultadosretenidos. No configuraciónRender/Auto-Deploy/deploymanual/migraciones nuevas ni cambios de datos existentes/credenciales. PublicaciónGitHub autorizada,confirmarSHAtraspush.
+
 ## Nuevo dato del teléfono — diagnóstico del arranque
 
 Tras publicar la protección del módulo, el usuario aportó una captura de Chrome en iPhone que sigue mostrando el error global, **«Cargando administrador de categorías…» y la ficha nueva todavía vacía**. No corresponde al estado de21categorías cargadas de la reproducción controlada anterior. Por tanto, aquella prueba no acredita corregido este incidente y no se debe cerrar como «Safari resuelto».

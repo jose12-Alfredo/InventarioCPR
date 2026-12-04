@@ -1,5 +1,11 @@
 # InventarioCPR — preparación final de publicación
 
+## Arranque compatible iPhone/iPad — actualización posterior
+
+ArranqueúnicoBlazor+validaciónsesión/no-store ytransporteSignalRLongPollingHTTPS soloeniOS;Android/escritoriohabituales. Sin cambiosdeDB/credenciales/DP/Cloudinary/Render. LocalWebKit0WS28HTTPcircuitready6sizes+categoríalista2opcionessave/reopen+foto/borrador/finalpass;Android1WSnormal.117/0/10suite127,18dirigidas yVMlifecyclepass;Build0errores/advertencias,reviewship. **No se confirmó la causa original del teléfono físico**; la ruta alternativa y la gestión de sesión están verificadas y deben reintentarse tras el despliegue. Documento `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`. Publicación autorizada; no migraciones ni deploy manual.
+
+Publish198files,sinprivados,260repo+198packagevs8secretos0match;assemblySHA256 `88F2EE69E1EC0E8DEBA57A864D96363B4DCCEB8379C8557C888A4E360DF9259E`. Host7491PG55441detenidos0testDBsrestantes,diffcheckpasa. Esta evidencia sustituye la cifra195del paquete anterior para este arranque.
+
 ## Corrección Categorías/Safari — publicación autorizada
 
 Defecto de importaciónJS sin capturar reproducido con bloqueo de descarga en navegador contra Render; corregido para conservar circuito y ofrecer recuperación real. WebKit/Chrome normales publicados funcionaron; **la causa del iPhone físico no está confirmada y no hubo acceso a logs privados Render**.20checks locales de recuperación en seis tamaños,112/0/10suiteRelease yBuild0errores/advertencias. Detalle `InventarioCPR/CATEGORY_SAFARI_RECOVERY.md`. Usuario ordenó corregir/subirGitHub; sin migraciones ni cambios de datos/credenciales/DP/Cloudinary/Render. Conservar esas limitaciones al informar publicación.

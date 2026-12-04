@@ -12,6 +12,14 @@ public static class SecurityEndpoints
 {
     public static void Map(WebApplication app)
     {
+        app.MapGet("/_session", async (HttpContext context, SignInManager<AccessUser> signIn) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (context.User.Identity?.IsAuthenticated != true) return Results.Unauthorized();
+            var account = await signIn.ValidateSecurityStampAsync(context.User);
+            return account?.IsActive == true ? Results.NoContent() : Results.Unauthorized();
+        }).AllowAnonymous();
+
         app.MapGet("/acceso", (HttpContext context, IAntiforgery antiforgery) =>
         {
             var token = HtmlEncoder.Default.Encode(antiforgery.GetAndStoreTokens(context).RequestToken ?? "");
