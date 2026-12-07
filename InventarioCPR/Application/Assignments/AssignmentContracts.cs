@@ -6,7 +6,7 @@ public enum EquipmentAvailability { Free, Occupied }
 public enum DirectoryKind { Company, Department, Area, Worker, Site, Location }
 public enum CustodyAction { Assign, Transfer, Return, ReconcileAssigned, ReconcileFree }
 public sealed record InventoryScope(Guid? OwnerCompanyId = null, bool WithoutOwnerCompany = false,
-    Guid? UsingCompanyId = null, bool WithoutUsingCompany = false, Guid? OwnerAreaId = null,
+    Guid? UsingCompanyId = null, bool WithoutUsingCompany = false, Guid? AreaId = null,
     Guid? WorkerId = null, EquipmentAvailability? Availability = null, bool FreeFunctional = false);
 public sealed record InventoryStatistics(int Total, int Free, int Occupied, int ReconciliationPending);
 public sealed record DirectoryOption(Guid Id, string Name, bool Active, string? Context = null)
@@ -14,7 +14,8 @@ public sealed record DirectoryOption(Guid Id, string Name, bool Active, string? 
     public DirectoryOption() : this(Guid.Empty, "", false, null) { }
 }
 public sealed record DirectoryEntry(Guid Id, string Name, bool IsActive, int Revision, Guid? ParentId,
-    string? LegalName = null, string? TaxIdentifier = null, bool CanReceiveEquipment = false, string? PersonnelCode = null);
+    string? LegalName = null, string? TaxIdentifier = null, bool CanReceiveEquipment = false, string? PersonnelCode = null,
+    int AssignedAssets = 0);
 public sealed record DirectoryEdit(Guid RequestId, Guid Id, DirectoryKind Kind, string Name, bool IsActive,
     int ExpectedRevision, Guid? ParentId = null, string? LegalName = null, string? TaxIdentifier = null,
     bool CanReceiveEquipment = false, string? PersonnelCode = null, bool ConfirmSimilarName = false);
@@ -44,6 +45,10 @@ public sealed record AssignmentSummary(Guid EquipmentId, int Revision, Guid? Own
     bool HasMoreHistory)
 {
     public EquipmentAvailability Availability => CustodyId.HasValue ? EquipmentAvailability.Occupied : EquipmentAvailability.Free;
+    public Guid? WorkerAreaId { get; init; }
+    /// <summary>Single effective area: the current custodian's area while occupied, otherwise the asset's own optional area.</summary>
+    public Guid? AreaId => CustodyId.HasValue ? WorkerAreaId : OwnerAreaId;
+    public string? Area => CustodyId.HasValue ? WorkerArea : OwnerArea;
     public CustodyKind? CurrentKind { get; init; }
     public Guid? SharedLocationId { get; init; }
 }

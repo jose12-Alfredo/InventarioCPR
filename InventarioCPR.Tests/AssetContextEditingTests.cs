@@ -58,8 +58,11 @@ public sealed class AssetContextEditingTests
         await f.Service.ChangeLocationAsync(await Move(f, b));
         var owner = await f.Company("Nueva propietaria ficticia"); var user = await f.Company("Nueva usuaria ficticia");
         var afterMove = (await f.Service.SummaryAsync(f.Equipment))!;
-        await f.Service.ClassifyAsync(new(Guid.NewGuid(), f.Equipment, afterMove.Revision, owner, user, f.AreaB, null));
+        var areaChange = await Assert.ThrowsAsync<InventoryValidationException>(() => f.Service.ClassifyAsync(new(Guid.NewGuid(), f.Equipment, afterMove.Revision, owner, user, f.AreaB, null)));
+        Assert.Equal("area", areaChange.Field); // While occupied the area comes from the custodian.
+        await f.Service.ClassifyAsync(new(Guid.NewGuid(), f.Equipment, afterMove.Revision, owner, user, afterMove.OwnerAreaId, null));
         var after = (await f.Service.SummaryAsync(f.Equipment))!;
+        Assert.Equal(f.AreaA, after.AreaId);
         Assert.Equal(before.CustodyId, after.CustodyId); Assert.Equal(before.WorkerId, after.WorkerId); Assert.Equal(before.AssignedAtUtc, after.AssignedAtUtc);
         Assert.Equal(EquipmentAvailability.Occupied, after.Availability); Assert.Equal(owner, after.OwnerCompanyId); Assert.Equal(user, after.UsingCompanyId);
         Assert.Equal("Nueva sede", (await f.Service.LocationStateAsync(f.Equipment)).Site);

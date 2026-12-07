@@ -22,6 +22,8 @@ FIRST VIEWPORT: listado visible sin consulta previa, buscador principal con filt
 
 REFINEMENT07/12: título2rem y regreso secundario, navegación de dos vistas, lupa/buscador amplio y filtros contiguos, tres indicadores uniformes. Tarjetas compactas con pie alineado por fila; información sin recortar. Barra global sin cambios.24combinaciones de datos habituales/extremos y seis tamaños en Chromium/WebKit26,400inspecciones de tarjetas,12pruebas adicionales de controles y2regresiones Inventario;2recorridos de custodia. Detectorlayout[] y revisión visual final. Capturas `assignment-density-*`, aprobadas visualmente por el usuario el 07/12; publicación autorizada.
 
+AREA07/12: una sola fila/columna «Área» (efectiva). Ocupado = área del responsable con nota «Según el responsable» y sin acción Cambiar; libre = área propia opcional. Sin selector de área al asignar/transferir; la devolución avisa que queda sin área; editor de persona avisa cuántos activos cambiarán. Ver `../../EFFECTIVE_AREA.md`.
+
 FORM: extensión de la composición existente, fijada por el requerimiento del usuario, sin nueva identidad visual ni torneo de conceptos. La auditoría se consulta progresivamente; formularios responsivos con controles nativos y etiquetas específicas.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

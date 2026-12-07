@@ -5,9 +5,9 @@
     @if (Summary.History.Count == 0) { <p>No hay custodias registradas en esta página.</p> }
     <ol>@foreach (var item in Summary.History)
     {
-        <li><strong>@item.Worker</strong><span>@(item.WorkerArea??"Área no registrada al asignar") @if(item.Department is{} department){<span>· @department</span>}</span><span>@(item.Kind == CustodyKind.SharedOffice ? $"Compartido · {item.Office}" : "Individual")</span>
+        <li><strong>@item.Worker</strong><span>Área: @(item.WorkerArea??"sin área al asignar") @if(item.Department is{} department){<span>· @department</span>}</span><span>@(item.Kind == CustodyKind.SharedOffice ? $"Compartido · {item.Office}" : "Individual")</span>
             <span>@item.FromUtc.ToString("yyyy-MM-dd HH:mm") UTC → @(item.ToUtc is { } end ? end.ToString("yyyy-MM-dd HH:mm") + " UTC" : "Vigente")</span>
-            <small>Propietaria: @(item.OwnerCompany ?? "No registrada") · Usuaria: @(item.UsingCompany ?? "No registrada") · Área del activo: @(item.OwnerArea ?? "No registrada")</small>
+            <small>Propietaria: @(item.OwnerCompany ?? "No registrada") · Usuaria: @(item.UsingCompany ?? "No registrada")</small>
             @if (item.Reconciled) { <small>Conciliación: fecha original de entrega @(item.OriginalDeliveryAtUtc is { } original ? original.ToString("yyyy-MM-dd HH:mm") + " UTC" : "desconocida"). El inicio indica la confirmación digital.</small> }
         </li>
     }</ol>
@@ -24,5 +24,5 @@
 </section>
 @code {
     [Parameter, EditorRequired] public AssignmentSummary Summary { get; set; } = null!;
-    public static string ActionLabel(string action) => action switch { "Assign" => "Asignación", "Transfer" => "Transferencia", "Return" => "Devolución", "ReconcileAssigned" => "Conciliación de custodia", "ReconcileFree" => "Conciliación sin custodia", "Classification" => "Cambio de empresa o área administrativa", "Location" => "Cambio de sede o ubicación física", _ => action };
+    public static string ActionLabel(string action) => action switch { "Assign" => "Asignación", "Transfer" => "Transferencia", "Return" => "Devolución", "ReconcileAssigned" => "Conciliación de custodia", "ReconcileFree" => "Conciliación sin custodia", "Classification" => "Cambio de empresa o área", "Location" => "Cambio de sede o ubicación física", _ => action };
 }

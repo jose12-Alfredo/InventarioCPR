@@ -40,7 +40,7 @@ HTTPS7485 y PostgreSQL local55441 detenidos; cero bases locales `inventariocpr_*
 
 **Activo → Empresa → Responsable → Confirmar.** Al seleccionar un definitivo Libre se abre la asignación. No hay que pulsar Guardar clasificación y después Confirmar operación para una misma entrega.
 
-- Empresa propietaria opcional, casilla **La empresa usuaria es la misma que la propietaria**, responsable y área del activo opcional. Fecha/hora actuales predeterminadas, almacenadas y etiquetadas en UTC.
+- Empresa propietaria opcional, casilla **La empresa usuaria es la misma que la propietaria** y responsable. Desde 07/12 no se pide área: el activo toma la del responsable (`EFFECTIVE_AREA.md`). Fecha/hora actuales predeterminadas, almacenadas y etiquetadas en UTC.
 - La casilla empieza marcada si no existe usuaria distinta. Si ya hay propietaria/usuaria diferentes, abre desmarcada conservando ambas. Abrir el formulario no guarda ni modifica relaciones. Desmarcar permite elegir/crear otra usuaria; no transmite propiedad ni cambia al custodio por sí solo.
 - Crear/Editar junto a empresa propietaria, usuaria, responsable, área e inspector. El departamento se crea/edita junto al selector opcional de departamento dentro del área. Las personas que inspeccionan reutilizan StaffMember, sin cuenta Identity.
 - Los diálogos son compactos, con foco, Guardar/Cancelar y aviso de cambios pendientes. Para persona→área→departamento se reutiliza **un único diálogo**, conservando el borrador del nivel anterior, nombre y elecciones. No se acumulan formularios dentro de formularios.

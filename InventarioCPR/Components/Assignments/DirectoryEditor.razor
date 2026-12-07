@@ -30,7 +30,7 @@
                 }
                 @if (kind is DirectoryKind.Area or DirectoryKind.Worker or DirectoryKind.Location)
                 {
-                    <div class="field"><label for="directory-parent">@(kind == DirectoryKind.Area ? "Departamento (opcional)" : kind == DirectoryKind.Worker ? "Área de la persona (opcional)" : "Sede")</label><select id="directory-parent" @bind="parentId"><option value="">No registrado</option>@foreach (var option in parents) { <option value="@option.Id">@option.Name @(option.Active ? "" : "(inactiva)")</option> }</select></div>
+                    <div class="field"><label for="directory-parent">@(kind == DirectoryKind.Area ? "Departamento (opcional)" : kind == DirectoryKind.Worker ? "Área (opcional)" : "Sede")</label><select id="directory-parent" @bind="parentId"><option value="">No registrado</option>@foreach (var option in parents) { <option value="@option.Id">@option.Name @(option.Active ? "" : "(inactiva)")</option> }</select>@if (kind == DirectoryKind.Worker && assignedAssets > 0) { <p class="directory-editor__hint">@ContextDirectoryEditor.AssignedAssetsNotice(assignedAssets)</p> }</div>
                 }
                 @if (kind == DirectoryKind.Worker)
                 {
@@ -61,11 +61,11 @@
     private string name = "", search = "";
     private string? legalName, taxId, personnelCode, error, message;
     private bool active = true, canReceive, canWrite, busy, editingExisting;
-    private int revision;
+    private int revision, assignedAssets;
     private IReadOnlyList<DirectoryOption> similar=[];private bool confirmSimilar;
     private async Task CheckSimilarAsync(){similar=await Service.SimilarEntriesAsync(kind,name,id);}
     protected override async Task OnInitializedAsync() { canWrite = await Service.CanWriteAsync(); await LoadAsync(); }
-    private void New() { id = Guid.NewGuid();requestId = Guid.NewGuid();revision = 0;name = "";legalName = taxId = personnelCode = null;parentId = null;active = true;canReceive = kind == DirectoryKind.Worker;editingExisting = false;history = [];similar=[];confirmSimilar=false;error = message = null; }
+    private void New() { id = Guid.NewGuid();requestId = Guid.NewGuid();revision = assignedAssets = 0;name = "";legalName = taxId = personnelCode = null;parentId = null;active = true;canReceive = kind == DirectoryKind.Worker;editingExisting = false;history = [];similar=[];confirmSimilar=false;error = message = null; }
     private async Task ChangeKindAsync() { New();search = "";await LoadAsync(); }
     private async Task LoadAsync()
     {
@@ -82,7 +82,7 @@
         try
         {
             var entry = await Service.GetDirectoryEntryAsync(kind, selected);if (entry is null) return;
-            id = entry.Id;revision = entry.Revision;name = entry.Name;active = entry.IsActive;parentId = entry.ParentId;legalName = entry.LegalName;taxId = entry.TaxIdentifier;canReceive = entry.CanReceiveEquipment;personnelCode = entry.PersonnelCode;requestId = Guid.NewGuid();editingExisting = true;
+            id = entry.Id;revision = entry.Revision;name = entry.Name;active = entry.IsActive;parentId = entry.ParentId;legalName = entry.LegalName;taxId = entry.TaxIdentifier;canReceive = entry.CanReceiveEquipment;personnelCode = entry.PersonnelCode;assignedAssets = entry.AssignedAssets;requestId = Guid.NewGuid();editingExisting = true;
             history = await Service.CatalogHistoryAsync(kind,id);error = message = null;
         }
         catch { error = "No se pudo abrir la entrada. Reintente la consulta."; }

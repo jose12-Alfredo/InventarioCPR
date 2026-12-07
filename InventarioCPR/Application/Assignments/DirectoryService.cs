@@ -35,7 +35,7 @@ public sealed partial class AssignmentService
             DirectoryKind.Company => await db.Companies.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,null,x.LegalName,x.TaxIdentifier,false,null)).SingleOrDefaultAsync(ct),
             DirectoryKind.Department => await db.Departments.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,null,null,null,false,null)).SingleOrDefaultAsync(ct),
             DirectoryKind.Area => await db.Areas.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,x.DepartmentId,null,null,false,null)).SingleOrDefaultAsync(ct),
-            DirectoryKind.Worker => await db.StaffMembers.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,x.AreaId,null,null,x.CanReceiveEquipment,x.PersonnelCode)).SingleOrDefaultAsync(ct),
+            DirectoryKind.Worker => await db.StaffMembers.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,x.AreaId,null,null,x.CanReceiveEquipment,x.PersonnelCode,db.Custodies.Count(c=>c.WorkerId==x.Id&&c.EndedAtUtc==null))).SingleOrDefaultAsync(ct),
             DirectoryKind.Site => await db.Sites.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,null,null,null,false,null)).SingleOrDefaultAsync(ct),
             DirectoryKind.Location => await db.Locations.Where(x => x.Id == id).Select(x => new DirectoryEntry(x.Id,x.Name,x.IsActive,x.Revision,x.SiteId,null,null,false,null)).SingleOrDefaultAsync(ct),
             _ => null

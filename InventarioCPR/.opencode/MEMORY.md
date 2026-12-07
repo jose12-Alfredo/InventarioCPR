@@ -1,5 +1,12 @@
 # MEMORY — InventarioCPR
 
+## Área efectiva única — validada y publicada
+
+- 07/12 el usuario aprobó una sola Área (ocupado = área del responsable; libre = área propia opcional; devolución deja sin área, opción B). Sin migración. Servicios, consultas, interfaz y siete pruebas actualizados; detalle en `EFFECTIVE_AREA.md`.
+- Build Release 0/0, detector Impeccable `[]`, suite completa con PostgreSQL local 127/0/10. Navegador: 12 combinaciones Chromium/WebKit 26 × seis tamaños, 0 defectos por elemento/Axe/overflow; recorridos asignar/devolver/clasificar/editor de persona en ambos motores; la devolución audita `"OwnerAreaId":null`. Corregido `landmark-unique` previo en «Asignación actual». 07/12 el usuario autorizó commit/push a `main` («Si, subi los cambios»); sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales, el push puede activar el Auto-Deploy existente. Fases nuevas requieren su propia autorización.
+- PostgreSQL 17.4 local nuevo en `%USERPROFILE%\InventarioCPR-dev` (`pgdata`, 127.0.0.1:55443). El de Temp (`opencode/pgsql`, `dynamic-categories/pgdata`) quedó dañado por la limpieza de Windows y no se usa.
+- Hallazgo previo sin corregir: la tabla de escritorio de Inventario recorta con elipsis nombre/código/empresas/condición (`TechnicalFormPreview.razor.css` en `HEAD`). Corrección aparte pendiente.
+
 ## Listado visible de Asignaciones — diseño aprobado y publicado
 
 -07/12 usuario aprobó funcionalidad y pidió compactar distribución. Ajuste ejecutado con Impeccable: título2rem, enlace secundario, navegación discreta, buscador ancho con lupa/filtros al lado, indicadores iguales y tarjetas de tablet con pie alineado. Barra global intacta.24combinaciones habituales/extremas/Chromium/WebKit26/seistamaños,400tarjetas,12controles expandidos,2regresiones Inventario y2recorridos de custodia. Primer activo390WebKit651→386pxaprox. Build0/0. Nuevas capturas `assignment-density-*` y evidencia en `ASSIGNMENT_ASSET_LIST.md`. Sin nuevas migraciones/servicios remotos. 07/12 el usuario revisó las capturas finales y **aprobó el diseño** y autorizó commit/push a `main` (Build Release0/0, revisión de secretos, sin `design_referencias/` ni capturas). Sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.

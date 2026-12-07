@@ -9,6 +9,7 @@
 .asset-context__facts dt { font-size:.8125rem; color:var(--cpr-muted); }
 .asset-context__facts dd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.25rem .5rem; margin:0; min-width:0; }
 .asset-context__facts dd > span { min-width:0; overflow-wrap:anywhere; }
+.asset-context__source { display:block; font-size:.8125rem; color:var(--cpr-muted); }
 .asset-context__edit { display:inline-flex; align-items:center; justify-content:center; min-height:2.75rem; min-width:2.75rem; padding:.35rem .5rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--cpr-violet-dark); font:inherit; font-size:.875rem; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
 .asset-context__edit:disabled { color:var(--cpr-muted); cursor:not-allowed; text-decoration:none; }
 .asset-context__edit:hover:not(:disabled) { background:var(--cpr-violet-soft); }

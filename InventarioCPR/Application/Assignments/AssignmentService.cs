@@ -65,6 +65,9 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM companies WHERE \"Id\"={id.Value} FOR SHARE", ct);
         Require(await db.Companies.AnyAsync(x => x.Id == id && x.IsActive, ct), "Seleccione una empresa activa; los datos históricos no se borran.","company");
     }
+    private const string AssignedAreaMessage = "Un activo asignado toma el área de su responsable. Para cambiarla, edite el área de la persona o transfiera el activo.";
+    private static async Task RequireFreeForAreaChange(InventoryDbContext db, Guid equipmentId, CancellationToken ct) =>
+        Require(!await db.Custodies.AnyAsync(x => x.EquipmentId == equipmentId && x.EndedAtUtc == null, ct), AssignedAreaMessage, "area");
     private static async Task<Area> AreaActive(InventoryDbContext db, Guid id, CancellationToken ct)
     {
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM areas WHERE \"Id\"={id} FOR SHARE", ct);
@@ -88,6 +91,7 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         Require(equipment.OperationsRevision == command.ExpectedRevision, "El equipo cambió. Actualice antes de guardar su clasificación.");
         Require(command.OwnerCompanyId != equipment.OwnerCompanyId || command.UsingCompanyId != equipment.UsingCompanyId || command.OwnerAreaId != equipment.OwnerAreaId,
             "No cambió ninguna relación del activo.");
+        if (command.OwnerAreaId != equipment.OwnerAreaId) await RequireFreeForAreaChange(db, equipment.Id, ct);
         var changedCompanies = new List<Guid?>();
         if(command.OwnerCompanyId != equipment.OwnerCompanyId) changedCompanies.Add(command.OwnerCompanyId);
         if(command.UsingCompanyId != equipment.UsingCompanyId) changedCompanies.Add(command.UsingCompanyId);
@@ -142,11 +146,11 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         if(classificationCommand is{} chosen){
             Require(chosen.Note?.Length is not >4000,"La observación supera 4000 caracteres.");
             foreach(var company in new[]{chosen.OwnerCompanyId!=equipment.OwnerCompanyId?chosen.OwnerCompanyId:null,chosen.UsingCompanyId!=equipment.UsingCompanyId?chosen.UsingCompanyId:null}.Where(x=>x.HasValue).Distinct().OrderBy(x=>x))await CompanyActive(db,company,ct);
-            if(chosen.OwnerAreaId is{} area&&chosen.OwnerAreaId!=equipment.OwnerAreaId)await AreaActive(db,area,ct);
-            equipment.OwnerCompanyId=chosen.OwnerCompanyId;equipment.UsingCompanyId=chosen.UsingCompanyId;equipment.OwnerAreaId=chosen.OwnerAreaId;
+            // Assigning or transferring derives the area from the custodian; the asset's own area is never chosen here.
+            Require(chosen.OwnerAreaId==equipment.OwnerAreaId,AssignedAreaMessage,"area");
+            equipment.OwnerCompanyId=chosen.OwnerCompanyId;equipment.UsingCompanyId=chosen.UsingCompanyId;
             equipment.OwnerCompany=chosen.OwnerCompanyId is{} owner?await db.Companies.SingleAsync(c=>c.Id==owner,ct):null;
             equipment.UsingCompany=chosen.UsingCompanyId is{} userCompany?await db.Companies.SingleAsync(c=>c.Id==userCompany,ct):null;
-            equipment.OwnerArea=chosen.OwnerAreaId is{} ownerArea?await db.Areas.SingleAsync(a=>a.Id==ownerArea,ct):null;
         }
         var opens = command.Action is CustodyAction.Assign or CustodyAction.Transfer or CustodyAction.ReconcileAssigned;
         var closes = command.Action is CustodyAction.Return or CustodyAction.Transfer;
@@ -207,6 +211,8 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         if (closes)
         {
             current!.EndedAtUtc = command.EffectiveAtUtc;current.Closure = command.Action == CustodyAction.Return ? CustodyClosure.Return : CustodyClosure.Transfer;
+            // A returned asset is left without area (user decision 07/12); the previous value stays in the audit and custody snapshots.
+            if (command.Action == CustodyAction.Return) { equipment.OwnerAreaId = null;equipment.OwnerArea = null; }
             await db.SaveChangesAsync(ct); // Release the partial unique index, still within the same transaction.
         }
         if (next is not null) { db.Custodies.Add(next);await db.SaveChangesAsync(ct); }

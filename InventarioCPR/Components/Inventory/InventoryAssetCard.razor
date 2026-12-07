@@ -12,7 +12,7 @@
     </span>
     <span class="inventory-workbench__card-facts">
         <span><b>Propietaria:</b> @(Row.OwnerCompany ?? "Sin registrar")</span>
-        @if (ShowArea) { <span><b>Área del activo:</b> @(Row.OwnerArea ?? "Sin registrar")</span> }
+        @if (ShowArea) { <span><b>Área:</b> @(Row.Area ?? "Sin área")</span> }
         <span><b>Responsable:</b> @(Row.Responsible ?? "Sin asignar")</span>
     </span>
     <span class="inventory-workbench__card-footer">

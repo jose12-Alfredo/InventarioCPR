@@ -163,7 +163,7 @@ public sealed class AssignmentTests
     }
 
     [AssignmentLocalFact]
-    public async Task IndependentCompaniesAreasAndHistoricalLabelsSurviveRenamesAndInactivity()
+    public async Task IndependentCompaniesSingleEffectiveAreaAndHistoricalLabelsSurviveRenamesAndInactivity()
     {
         await using var f=await Fixture.Create();
         var owner=await f.Company("Propietaria ficticia");var user=await f.Company("Usuaria ficticia");
@@ -172,7 +172,8 @@ public sealed class AssignmentTests
         var s=(await f.Service.SummaryAsync(f.Equipment))!;
         await f.Service.ExecuteAsync(f.Command(CustodyAction.Assign,f.B,s));
         s=(await f.Service.SummaryAsync(f.Equipment))!;
-        Assert.Equal("Área ficticia A",s.OwnerArea);Assert.Equal("Área ficticia B",s.WorkerArea);
+        Assert.Equal(f.AreaB,s.AreaId);Assert.Equal("Área ficticia B",s.Area); // The custodian's area replaces the asset's own area.
+        var occupiedChange=await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Service.ClassifyAsync(new(Guid.NewGuid(),f.Equipment,s.Revision,owner,user,f.AreaB,null)));Assert.Equal("area",occupiedChange.Field);
         await f.Service.ClassifyAsync(new(Guid.NewGuid(),f.Equipment,s.Revision,owner,null,f.AreaA,"Cambiar solo usuaria"));
         var changed=(await f.Service.SummaryAsync(f.Equipment))!;
         Assert.Equal(owner,changed.OwnerCompanyId);Assert.Null(changed.UsingCompanyId);Assert.Equal(s.CustodyId,changed.CustodyId);
@@ -184,11 +185,38 @@ public sealed class AssignmentTests
         Assert.Equal("Propietaria ficticia",history.History.Single().OwnerCompany);
         Assert.Equal("Usuaria ficticia",history.History.Single().UsingCompany);
         Assert.Equal("Trabajador ficticio B",history.History.Single().Worker);
-        Assert.Equal("Área ficticia B",history.History.Single().WorkerArea);
+        Assert.Equal("Área ficticia B",history.History.Single().WorkerArea);Assert.Equal("Área ficticia A",history.Area); // Current area follows the person; history keeps the delivery area.
         Assert.Equal("Propietaria renombrada",history.OwnerCompany);
         await f.Service.ExecuteAsync(f.Command(CustodyAction.Return,null,history)); // Inactive workers retain history and can return.
+        var returned=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Null(returned.OwnerAreaId);Assert.Null(returned.Area);Assert.Contains("\"OwnerAreaId\":null",returned.Operations.First().AfterJson);
         Assert.Single(await f.Service.CatalogHistoryAsync(DirectoryKind.Worker,f.B));
         Assert.DoesNotContain(await f.Service.OptionsAsync(DirectoryKind.Worker),x=>x.Id==f.B);
+    }
+
+    [AssignmentLocalFact]
+    public async Task EffectiveAreaFollowsCustodianTransfersPersonChangesAndReturnLeavesNoArea()
+    {
+        await using var f=await Fixture.Create();
+        await f.Service.ClassifyAsync(new(Guid.NewGuid(),f.Equipment,0,null,null,f.AreaB,"Área mientras está libre"));
+        var free=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal("Área ficticia B",free.Area);
+        Assert.Equal("Área ficticia B",(await f.Inventory.ListAsync(scope:new(AreaId:f.AreaB))).Rows.Single(r=>r.Id==f.Equipment).Area);
+        await f.Service.ExecuteAsync(f.Command(CustodyAction.Assign,f.A,free));
+        var assigned=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(f.AreaA,assigned.AreaId);
+        Assert.Equal("Área ficticia A",(await f.Inventory.ListAsync(scope:new(AreaId:f.AreaA))).Rows.Single(r=>r.Id==f.Equipment).Area);
+        Assert.DoesNotContain((await f.Inventory.ListAsync(scope:new(AreaId:f.AreaB))).Rows,r=>r.Id==f.Equipment);
+        await f.Service.TransferToAnotherWorkerAsync(f.Command(CustodyAction.Transfer,f.B,assigned) with{ReturnPhysicalCondition="Bueno",ReturnOperationalCondition="Funcional"});
+        var transferred=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(f.AreaB,transferred.AreaId);
+        var worker=(await f.Service.GetDirectoryEntryAsync(DirectoryKind.Worker,f.B))!;Assert.Equal(1,worker.AssignedAssets);
+        await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),f.B,DirectoryKind.Worker,worker.Name,true,worker.Revision,f.AreaA,CanReceiveEquipment:true));
+        var moved=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(f.AreaA,moved.AreaId);Assert.Equal(transferred.Revision,moved.Revision); // No write to the asset itself.
+        Assert.Contains((await f.Inventory.ListAsync(scope:new(AreaId:f.AreaA))).Rows,r=>r.Id==f.Equipment);
+        Assert.Equal(new[]{"Área ficticia B","Área ficticia A"},moved.History.Select(h=>h.WorkerArea).ToArray()); // Delivery snapshots are never rewritten.
+        await f.Service.ExecuteAsync(f.Command(CustodyAction.Return,null,moved) with{ReturnPhysicalCondition="Bueno",ReturnOperationalCondition="Funcional"});
+        var returned=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Null(returned.CustodyId);Assert.Null(returned.OwnerAreaId);Assert.Null(returned.Area);
+        Assert.Null((await f.Inventory.ListAsync(scope:new(Availability:EquipmentAvailability.Free))).Rows.Single(r=>r.Id==f.Equipment).Area);
+        Assert.Equal(0,(await f.Service.GetDirectoryEntryAsync(DirectoryKind.Worker,f.B))!.AssignedAssets);
+        await f.Service.ClassifyAsync(new(Guid.NewGuid(),f.Equipment,returned.Revision,null,null,f.AreaB,"Área registrada después de devolver"));
+        Assert.Equal("Área ficticia B",(await f.Service.SummaryAsync(f.Equipment))!.Area);
     }
 
     [AssignmentLocalFact]
@@ -266,13 +294,15 @@ public sealed class AssignmentTests
             db.Inspections.Add(new(){Id=Guid.NewGuid(),EquipmentId=f.Equipment,InspectorId=f.A,InspectedAtUtc=DateTimeOffset.UtcNow,OperationalCondition="Funcional"});
             db.Inspections.Add(new(){Id=Guid.NewGuid(),EquipmentId=f.Other,InspectorId=f.A,InspectedAtUtc=DateTimeOffset.UtcNow,OperationalCondition="Averiado"});await db.SaveChangesAsync();
         }
-        var scope=new InventoryScope(OwnerCompanyId:company,OwnerAreaId:f.AreaA);
+        var scope=new InventoryScope(OwnerCompanyId:company,AreaId:f.AreaA);
         var list=await f.Inventory.ListAsync("ACTIVO",scope:scope);Assert.Equal(1,list.Total);Assert.Equal(1,list.Statistics!.Free);
         Assert.Single((await f.Inventory.ListAsync(scope:new(FreeFunctional:true))).Rows);
         var summary=(await f.Service.SummaryAsync(f.Equipment))!;await f.Service.ExecuteAsync(f.Command(CustodyAction.Assign,f.B,summary));
-        list=await f.Inventory.ListAsync(scope:scope with{Availability=EquipmentAvailability.Free});Assert.Empty(list.Rows);Assert.Equal(1,list.Statistics!.Occupied);
+        Assert.Equal(0,(await f.Inventory.ListAsync(scope:scope)).Total); // Assigned to B: the asset now belongs to B's area.
+        var byB=scope with{AreaId=f.AreaB};
+        list=await f.Inventory.ListAsync(scope:byB with{Availability=EquipmentAvailability.Free});Assert.Empty(list.Rows);Assert.Equal(1,list.Statistics!.Occupied);
         Assert.Empty((await f.Inventory.ListAsync(scope:new(FreeFunctional:true))).Rows);
-        Assert.Equal(1,(await f.Inventory.ListAsync(scope:scope with{WorkerId=f.B})).Total);
+        Assert.Equal(1,(await f.Inventory.ListAsync(scope:byB with{WorkerId=f.B})).Total);
         Assert.Equal(1,(await f.Inventory.ListAsync(scope:new(WithoutOwnerCompany:true))).Total);
         Assert.Equal(1,(await f.Inventory.ListAsync(draftsOnly:true)).Total);
     }

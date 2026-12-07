@@ -1,5 +1,10 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Área efectiva única — validada y publicada
+
+- Usuario aprobó 07/12 una sola **Área**: ocupado = área actual del responsable; libre = área propia opcional del activo; al devolver queda **sin área** (opción B). Cambiar el área de una persona actualiza sus activos sin escribir en ellos. Empresas, sede y ubicación siguen independientes. Sin migración: se reutilizan `staff_members.AreaId` y `equipment.OwnerAreaId`.
+- No volver a pedir un área al asignar/transferir ni permitir cambiarla con el activo ocupado. No reescribir áreas de custodias anteriores. Detalle y verificación en `EFFECTIVE_AREA.md` (suite 127/0/10, 12 combinaciones de navegador, recorridos en ambos motores). Publicación a `main` autorizada por el usuario el 07/12, sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales; fases nuevas requieren su propia autorización.
+
 ## Listado de Asignaciones — diseño aprobado y publicado
 
 - Ajuste visual07/12: funcionalidad aprobada; distribución compacta implementada y **aprobada por el usuario el 07/12 tras revisar las capturas**. Título2rem, enlace secundario de regreso, navegación de dos vistas, buscador con lupa y filtros contiguos, indicadores uniformes y pies de tarjetas alineados. No tocar la barra global. Evidencia nueva:24 combinaciones habituales/extremas en ambos motores y seis tamaños,400tarjetas más12comprobaciones de filtros/teclado/tacto y dos regresiones Inventario. Ver `ASSIGNMENT_ASSET_LIST.md`. Publicación de esta fase autorizada 07/12; fases nuevas requieren su propia autorización.
@@ -167,7 +172,7 @@
 
 - La disponibilidad tiene **solo Libre y Ocupado**, derivada de la ausencia/existencia de custodia principal activa. No crear selector manual ni tercer estado; conciliación y condición técnica son dimensiones separadas.
 - Indicadores Total/Libres/Ocupados cuentan solo definitivos, respetan ámbito de empresa/filtros y deben mantener Libres+Ocupados=Total, antes de paginar. La disponibilidad filtra filas después del desglose.
-- Empresa propietaria, empresa usuaria, área administrativa del activo, área del trabajador, ubicación y responsable son independientes. No inferir ni cambiar una dimensión a partir de otra. Catálogos dinámicos; no precargar CPRSA/DMA/MAA sin denominaciones confirmadas.
+- Empresa propietaria, empresa usuaria, ubicación y responsable son independientes. El área ya no es independiente: es la del responsable mientras el activo está ocupado (ver «Área efectiva única»). No inferir ni cambiar las demás dimensiones a partir de otra. Catálogos dinámicos; no precargar CPRSA/DMA/MAA sin denominaciones confirmadas.
 - Reutilizar StaffMember/Area/Department/Site/Location. Un trabajador no es una cuenta Identity; inspectores anteriores no se convierten en custodios automáticamente. Conservar IDs y snapshots históricos en los movimientos.
 - Asignar/transferir/devolver requiere actor Identity autorizado, transacción, revisión/custodia esperada y recibo idempotente. Una transferencia cierra/abre atómicamente; no borrar auditoría ni modificar periodos cerrados.
 - Conservar registro rápido/completo, fotografía obligatoria y expediente en ventana amplia; no introducir panel lateral permanente. Asignaciones se gestiona en flujo separado `/asignaciones`.

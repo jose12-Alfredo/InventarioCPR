@@ -79,7 +79,10 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         if (scope.WithoutOwnerCompany) equipment = equipment.Where(x => x.OwnerCompanyId == null);
         if (scope.UsingCompanyId is { } userCompany) equipment = equipment.Where(x => x.UsingCompanyId == userCompany);
         if (scope.WithoutUsingCompany) equipment = equipment.Where(x => x.UsingCompanyId == null);
-        if (scope.OwnerAreaId is { } ownerArea) equipment = equipment.Where(x => x.OwnerAreaId == ownerArea);
+        // Effective area: the active custodian's area when occupied, otherwise the asset's own optional area.
+        if (scope.AreaId is { } area) equipment = equipment.Where(x =>
+            db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null && c.Worker.AreaId == area) ||
+            (x.OwnerAreaId == area && !db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null)));
         if (scope.WorkerId is { } worker) equipment = equipment.Where(x => db.Custodies.Any(c => c.EquipmentId == x.Id && c.WorkerId == worker && c.EndedAtUtc == null));
         if (scope.FreeFunctional) equipment = equipment.Where(x =>
             x.Inspections.OrderByDescending(i => i.InspectedAtUtc).ThenByDescending(i => i.Id).Select(i => i.OperationalCondition == null ? "" : i.OperationalCondition.Trim().ToLower()).FirstOrDefault() == "funcional" ||
@@ -121,6 +124,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 x.Code,
                 x.Name,
                 OwnerArea = x.OwnerArea != null ? x.OwnerArea.Name : null,
+                WorkerArea = db.Custodies.Where(c => c.EquipmentId == x.Id && c.EndedAtUtc == null).Select(c => c.Worker.Area != null ? c.Worker.Area.Name : null).FirstOrDefault(),
                 OwnerCompany = x.OwnerCompany != null ? x.OwnerCompany.Name : null,
                 UsingCompany = x.UsingCompany != null ? x.UsingCompany.Name : null,
                 Responsible = db.Custodies.Where(c => c.EquipmentId == x.Id && c.EndedAtUtc == null).Select(c => c.Worker.Name).FirstOrDefault(),
@@ -137,7 +141,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var rows = rowData.Select(x => new EquipmentRow(x.Id,
             draftsOnly && x.Code == $"~BORRADOR-{x.Id:N}" ? "Código pendiente" : x.Code, x.Name, x.Category, x.Brand, x.Model,
             x.PhysicalCondition, x.OperationalCondition, x.PhotoId is Guid photo ? PhotoRules.ContentUrl(x.Id, photo, true) : null,
-            x.OwnerArea, x.Responsible, x.Occupied, x.OwnerCompany, x.UsingCompany)).ToList();
+            x.Occupied ? x.WorkerArea : x.OwnerArea, x.Responsible, x.Occupied, x.OwnerCompany, x.UsingCompany)).ToList();
         await snapshot.CommitAsync(cancellationToken);
         return new EquipmentPage(rows, total, new InventoryStatistics(statsTotal, statsTotal - statsOccupied, statsOccupied, reconcile));
     }

@@ -1,5 +1,9 @@
 # Reglas de negocio - InventarioCPR
 
+## Decisión vigente — área efectiva única, 07/12/2026
+
+El usuario aprobó manejar **una sola área por activo**: la del responsable mientras está ocupado y la propia del activo (opcional) mientras está libre. Al devolver, el activo queda sin área. Sustituye la RN-119 anterior. Detalle e impacto en `EFFECTIVE_AREA.md`. Implementación local, sin commit/push.
+
 ## Decisión vigente — asignación práctica con organización opcional
 
 El usuario aprobó cambiar las reglas anteriores: **trabajador sin área/departamento puede recibir activos; área sin departamento válida; inspección formal opcional**. Se implementa localmente creación/edición contextual y confirmación atómica de empresa/área/custodia. Migración20261201210110_ContextualAssignments preparada, no aplicada a Neon. No autorización de production/configuración/credenciales/DP/limpieza/commit/push/despliegue. Uso/evidencia en `CONTEXTUAL_ASSIGNMENTS.md`.
@@ -126,7 +130,7 @@ Este documento no define todavía entidades, tablas, migraciones ni detalles de 
 #### Reglas obligatorias confirmadas
 
 - Código único para cada equipo y expediente digital permanente.
-- Empresas propietaria/usuaria y área administrativa independientes de área del trabajador, sede, ubicación y custodia.
+- Empresas propietaria/usuaria independientes de área, sede, ubicación y custodia. El área es una sola: la del responsable si está ocupado, la propia del activo si está libre (RN-119 vigente).
 - Disponibilidad exclusivamente Libre/Ocupado calculada desde custodias registradas, sin terceros estados ni selector manual.
 - Alta definitiva nueva con código, categoría, nombre y fotografía principal real confirmada; se conservan códigos heredados como `EQ_1` y equipos anteriores sin foto.
 - Los demás datos pueden estar no registrados, no aplicar o estar pendientes de verificar, sin inventar valores.
@@ -490,7 +494,16 @@ Para otras categorías se proponen `DefiniciónAtributoCategoría` (clave establ
 - **Validación de servidor:** Catálogo existente, actividad cuando se elige una relación nueva, revisión operativa y auditoría atómica. Conservar una referencia inactiva anterior permite modificar otra dimensión independiente.
 - **Pruebas:** Propietario A y usuario B; cambiar solo usuario con el mismo custodio; renombrar/inactivar sin alterar snapshots anteriores.
 
-### RN-119 - Área administrativa y área del trabajador
+### RN-119 - Área efectiva única
+
+- **Estado:** Confirmada por decisión del usuario el 07/12/2026; sustituye la versión anterior, conservada abajo como histórica.
+- **Descripción:** Un activo ocupado pertenece al área actual de su responsable principal; uno libre, al área registrada en el propio activo, que es opcional.
+- **Condiciones:** Persona sin área puede recibir activos y el activo figura «Sin área». Asignar y transferir no piden área. Al devolver, el activo queda sin área.
+- **Operaciones prohibidas:** Cambiar el área de un activo ocupado de forma independiente de su responsable; reescribir el área de custodias anteriores; copiar el área en cada activo como dato duplicado.
+- **Consecuencias históricas:** Cada custodia conserva el área de la entrega. Cambiar el área de una persona actualiza el área actual de sus activos sin escribir en ellos.
+- **Validación de servidor:** `ClassifyAsync` y la asignación conjunta rechazan cambios de área con custodia activa (campo `area`); la devolución anula el área del activo en la misma transacción auditada.
+
+### RN-119 (histórica, sustituida el 07/12/2026) - Área administrativa y área del trabajador
 
 - **Estado:** Confirmada por decisión de esta fase.
 - **Descripción:** El activo puede pertenecer administrativamente a un área y estar libre o bajo custodia de un trabajador de otra área.

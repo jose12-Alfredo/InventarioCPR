@@ -22,11 +22,13 @@ public sealed class ContextualAssignmentTests
         await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),person,DirectoryKind.Worker,"Persona sin organización",true,0,CanReceiveEquipment:true));
         await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),area,DirectoryKind.Area,"Área sin departamento",true,0));
         Assert.Contains(await f.Service.OptionsAsync(DirectoryKind.Worker),p=>p.Id==person);Assert.Contains(await f.Service.OptionsAsync(DirectoryKind.Area),p=>p.Id==area);
-        var company=await f.Company("Empresa de entrega");var command=Ordinary(f,CustodyAction.Assign,person);
-        await f.Service.ExecuteWithClassificationAsync(command,Classification(command,company,company,area));
+        var company=await f.Company("Empresa de entrega");var rejected=Ordinary(f,CustodyAction.Assign,person);
+        var areaError=await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Service.ExecuteWithClassificationAsync(rejected,Classification(rejected,company,company,area)));Assert.Equal("area",areaError.Field);
+        var command=Ordinary(f,CustodyAction.Assign,person);
+        await f.Service.ExecuteWithClassificationAsync(command,Classification(command,company,company));
         var summary=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(company,summary.OwnerCompanyId);Assert.Equal(company,summary.UsingCompanyId);Assert.Equal(person,summary.WorkerId);Assert.Equal(1,summary.Revision);
         using var db=f.Db();var stored=await db.Custodies.SingleAsync();Assert.Null(stored.WorkerAreaId);Assert.Null(stored.WorkerAreaName);Assert.Null(stored.WorkerDepartmentName);Assert.Empty(await db.Inspections.ToListAsync());Assert.Single(await db.Operations.Where(o=>o.EquipmentId==f.Equipment).ToListAsync());
-        Assert.Equal("Área sin departamento",stored.OwnerAreaName);
+        Assert.Null(stored.OwnerAreaName);Assert.Null(summary.Area); // A person without area holds the asset as «Sin área».
     }
 
     [AssignmentLocalFact]
@@ -37,7 +39,7 @@ public sealed class ContextualAssignmentTests
         await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),area,DirectoryKind.Area,"Área posterior",true,0));await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),department,DirectoryKind.Department,"Departamento posterior",true,0));
         var worker=(await f.Service.GetDirectoryEntryAsync(DirectoryKind.Worker,person))!;await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),person,DirectoryKind.Worker,"Nombre actualizado",true,worker.Revision,area,CanReceiveEquipment:true));
         var areaEntry=(await f.Service.GetDirectoryEntryAsync(DirectoryKind.Area,area))!;await f.Service.SaveDirectoryAsync(new(Guid.NewGuid(),area,DirectoryKind.Area,areaEntry.Name,true,areaEntry.Revision,department));
-        var after=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(before.CustodyId,after.CustodyId);Assert.Equal(before.Revision,after.Revision);Assert.Equal("Área posterior",after.WorkerArea);Assert.Equal("Nombre original",after.History.Single().Worker);Assert.Null(after.History.Single().WorkerArea);Assert.Null(after.History.Single().Department);
+        var after=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(before.CustodyId,after.CustodyId);Assert.Equal(before.Revision,after.Revision);Assert.Equal("Área posterior",after.WorkerArea);Assert.Equal("Área posterior",after.Area);Assert.Equal("Nombre original",after.History.Single().Worker);Assert.Null(after.History.Single().WorkerArea);Assert.Null(after.History.Single().Department);
     }
 
     [AssignmentLocalFact]
@@ -45,10 +47,10 @@ public sealed class ContextualAssignmentTests
     {
         await using var f=await AssignmentTests.Fixture.Create();var company=await f.Company("Empresa explícitamente creada");
         using(var db=f.Db())await db.Database.ExecuteSqlRawAsync("CREATE FUNCTION fail_contextual_test_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Controlled local audit failure'; END $$; CREATE TRIGGER fail_contextual_test_audit BEFORE INSERT ON equipment_operations FOR EACH ROW EXECUTE FUNCTION fail_contextual_test_audit();");
-        var cmd=Ordinary(f,CustodyAction.Assign,f.A);await Assert.ThrowsAsync<DbUpdateException>(()=>f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company,f.AreaA)));
+        var cmd=Ordinary(f,CustodyAction.Assign,f.A);await Assert.ThrowsAsync<DbUpdateException>(()=>f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company)));
         using(var db=f.Db()){var e=await db.Equipment.SingleAsync(e=>e.Id==f.Equipment);Assert.Null(e.OwnerCompanyId);Assert.Null(e.UsingCompanyId);Assert.Null(e.OwnerAreaId);Assert.Equal(0,e.OperationsRevision);Assert.Empty(await db.Custodies.ToListAsync());Assert.Empty(await db.Inspections.ToListAsync());Assert.Single(await db.Companies.ToListAsync());}
         using(var db=f.Db())await db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_contextual_test_audit ON equipment_operations; DROP FUNCTION fail_contextual_test_audit();");
-        var result=await f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company,f.AreaA));var retry=await f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company,f.AreaA));Assert.Equal(result.OperationId,retry.OperationId);Assert.Equal(1,(await f.Service.SummaryAsync(f.Equipment))!.Revision);
+        var result=await f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company));var retry=await f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,company,company));Assert.Equal(result.OperationId,retry.OperationId);Assert.Equal(1,(await f.Service.SummaryAsync(f.Equipment))!.Revision);
     }
 
     [AssignmentLocalFact]
@@ -63,10 +65,10 @@ public sealed class ContextualAssignmentTests
     public async Task DifferentCompaniesAndFailedTransferPreserveOriginalClassificationAndCustody()
     {
         await using var f=await AssignmentTests.Fixture.Create();var owner=await f.Company("Propietaria");var user=await f.Company("Usuaria");var other=await f.Company("Otra empresa");var cmd=Ordinary(f,CustodyAction.Assign,f.A);await f.Service.ExecuteWithClassificationAsync(cmd,Classification(cmd,owner,user));var before=(await f.Service.SummaryAsync(f.Equipment))!;
-        var invalid=Ordinary(f,CustodyAction.Transfer,Guid.NewGuid(),before);await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Service.ExecuteWithClassificationAsync(invalid,Classification(invalid,other,other,f.AreaB)));var after=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(before.CustodyId,after.CustodyId);Assert.Equal(owner,after.OwnerCompanyId);Assert.Equal(user,after.UsingCompanyId);Assert.Equal(before.Revision,after.Revision);
-        var transfer=Ordinary(f,CustodyAction.Transfer,f.B,after);await f.Service.ExecuteWithClassificationAsync(transfer,Classification(transfer,owner,user,f.AreaB));var moved=(await f.Service.SummaryAsync(f.Equipment))!;using(var check=f.Db()){Assert.Equal(await check.Areas.Where(a=>a.Id==f.AreaB).Select(a=>a.Name).SingleAsync(),(await check.Custodies.SingleAsync(c=>c.EndedAtUtc==null)).OwnerAreaName);}
-        var clearArea=Ordinary(f,CustodyAction.Transfer,f.A,moved);await f.Service.ExecuteWithClassificationAsync(clearArea,Classification(clearArea,owner,user));moved=(await f.Service.SummaryAsync(f.Equipment))!;using(var check=f.Db()){Assert.Null((await check.Custodies.SingleAsync(c=>c.EndedAtUtc==null)).OwnerAreaName);}
-        await f.Service.ExecuteAsync(Ordinary(f,CustodyAction.Return,null,moved));var returned=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Null(returned.CustodyId);Assert.Equal(owner,returned.OwnerCompanyId);Assert.Equal(user,returned.UsingCompanyId);Assert.Equal(3,returned.History.Count);using var db=f.Db();Assert.Empty(await db.Inspections.ToListAsync());
+        var invalid=Ordinary(f,CustodyAction.Transfer,Guid.NewGuid(),before);await Assert.ThrowsAsync<InventoryValidationException>(()=>f.Service.ExecuteWithClassificationAsync(invalid,Classification(invalid,other,other)));var after=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(before.CustodyId,after.CustodyId);Assert.Equal(owner,after.OwnerCompanyId);Assert.Equal(user,after.UsingCompanyId);Assert.Equal(before.Revision,after.Revision);
+        var transfer=Ordinary(f,CustodyAction.Transfer,f.B,after);await f.Service.ExecuteWithClassificationAsync(transfer,Classification(transfer,owner,user));var moved=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal(f.AreaB,moved.AreaId);Assert.Equal("Área ficticia B",moved.Area);
+        var clearArea=Ordinary(f,CustodyAction.Transfer,f.A,moved);await f.Service.ExecuteWithClassificationAsync(clearArea,Classification(clearArea,owner,user));moved=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Equal("Área ficticia A",moved.Area);using(var check=f.Db()){Assert.Null((await check.Custodies.SingleAsync(c=>c.EndedAtUtc==null)).OwnerAreaName);}
+        await f.Service.ExecuteAsync(Ordinary(f,CustodyAction.Return,null,moved));var returned=(await f.Service.SummaryAsync(f.Equipment))!;Assert.Null(returned.CustodyId);Assert.Null(returned.Area);Assert.Equal(owner,returned.OwnerCompanyId);Assert.Equal(user,returned.UsingCompanyId);Assert.Equal(3,returned.History.Count);using var db=f.Db();Assert.Empty(await db.Inspections.ToListAsync());
     }
 
     [AssignmentLocalFact]

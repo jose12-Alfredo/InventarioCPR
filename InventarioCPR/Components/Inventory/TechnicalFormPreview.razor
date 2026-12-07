@@ -69,7 +69,7 @@
                 </div>
                 <details class="inventory-extra-filters"><summary>Empresa usuaria, área, responsable y disponibilidad</summary><div class="inventory-extra-filters__grid">
                     <div class="field"><label for="inventory-using-company">Empresa usuaria</label><select id="inventory-using-company" @bind="usingCompanyFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas</option><option value="none">Sin registrar</option>@foreach (var company in companyOptions) { <option value="@company.Id">@company.Name</option> }</select></div>
-                    <div class="field"><label for="inventory-owner-area">Área administrativa del activo</label><select id="inventory-owner-area" @bind="ownerAreaFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas</option>@foreach (var area in areaOptions) { <option value="@area.Id">@area.Name · @area.Context</option> }</select></div>
+                    <div class="field"><label for="inventory-area">Área</label><select id="inventory-area" @bind="areaFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas</option>@foreach (var area in areaOptions) { <option value="@area.Id">@area.Name · @area.Context</option> }</select></div>
                     <div class="field"><label for="inventory-worker">Responsable actual</label><select id="inventory-worker" disabled="@showDrafts" @bind="workerFilter" @bind:after="ApplyFiltersAsync"><option value="">Todos</option>@foreach (var worker in workerOptions) { <option value="@worker.Id">@worker.Name · @worker.Context</option> }</select></div>
                     <div class="field"><label for="inventory-availability">Disponibilidad</label><select id="inventory-availability" disabled="@showDrafts" @bind="availabilityFilter" @bind:after="AvailabilityChangedAsync"><option value="">Todos</option><option value="Free">Libres</option><option value="Occupied">Ocupados</option></select></div>
                 </div></details>
@@ -106,7 +106,7 @@
                                     <td><strong class="inventory-workbench__code" title="@row.Code">@row.Code</strong></td>
                                     <td><span class="inventory-workbench__equipment"><strong title="@row.Name">@row.Name</strong><small title="@ModelLine(row)">@ModelLine(row)</small><small>Prop.: @(row.OwnerCompany ?? "Sin empresa") · Uso: @(row.UsingCompany ?? "Sin registrar")</small></span></td>
                                     <td><span class="inventory-workbench__category" title="@row.Category">@row.Category</span></td>
-                                    <td><span class="inventory-workbench__category">@(row.OwnerArea ?? "Sin área")</span></td>
+                                    <td><span class="inventory-workbench__category">@(row.Area ?? "Sin área")</span></td>
                                     <td><span class="inventory-workbench__category">@(row.Responsible ?? "Sin asignar")</span></td>
                                     <td>@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)</td>
                                     <td>@if (!showDrafts) { <span class="inventory-availability @(row.IsOccupied ? "is-occupied" : "is-free")">@(row.IsOccupied ? "Ocupado" : "Libre")</span> } else { <span aria-label="Disponibilidad no aplicable al borrador">—</span> }</td>
@@ -399,7 +399,7 @@
     private int total;
     private InventoryStatistics? statistics;
     private string ownerCompanyFilter = "", usingCompanyFilter = "";
-    private Guid? ownerAreaFilter, workerFilter;
+    private Guid? areaFilter, workerFilter;
     private EquipmentAvailability? availabilityFilter;
     private bool freeFunctional;
     private IReadOnlyList<DirectoryOption> companyOptions = [], areaOptions = [], workerOptions = [];
@@ -511,7 +511,7 @@
         loading = true;
         try
         {
-            var scope = new InventoryScope(Guid.TryParse(ownerCompanyFilter,out var owner) ? owner : null,ownerCompanyFilter=="none",Guid.TryParse(usingCompanyFilter,out var user) ? user : null,usingCompanyFilter=="none",ownerAreaFilter,workerFilter,availabilityFilter,freeFunctional);
+            var scope = new InventoryScope(Guid.TryParse(ownerCompanyFilter,out var owner) ? owner : null,ownerCompanyFilter=="none",Guid.TryParse(usingCompanyFilter,out var user) ? user : null,usingCompanyFilter=="none",areaFilter,workerFilter,availabilityFilter,freeFunctional);
             var result = await Inventory.ListAsync(search, categoryFilter, conditionFilter, currentPage, token, showDrafts, scope);
             if (sequence != listSequence) return;
             rows = result.Rows;
@@ -558,7 +558,7 @@
     private async Task ClearFiltersAsync()
     {
         search = categoryFilter = conditionFilter = "";
-        ownerCompanyFilter = usingCompanyFilter = "";ownerAreaFilter = workerFilter = null;availabilityFilter = null;freeFunctional = false;
+        ownerCompanyFilter = usingCompanyFilter = "";areaFilter = workerFilter = null;availabilityFilter = null;freeFunctional = false;
         currentPage = 0;
         await RefreshAsync();
     }
