@@ -5,7 +5,12 @@
 - 07/12 el usuario aprobó una sola Área (ocupado = área del responsable; libre = área propia opcional; devolución deja sin área, opción B). Sin migración. Servicios, consultas, interfaz y siete pruebas actualizados; detalle en `EFFECTIVE_AREA.md`.
 - Build Release 0/0, detector Impeccable `[]`, suite completa con PostgreSQL local 127/0/10. Navegador: 12 combinaciones Chromium/WebKit 26 × seis tamaños, 0 defectos por elemento/Axe/overflow; recorridos asignar/devolver/clasificar/editor de persona en ambos motores; la devolución audita `"OwnerAreaId":null`. Corregido `landmark-unique` previo en «Asignación actual». 07/12 el usuario autorizó commit/push a `main` («Si, subi los cambios»); sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales, el push puede activar el Auto-Deploy existente. Fases nuevas requieren su propia autorización.
 - PostgreSQL 17.4 local nuevo en `%USERPROFILE%\InventarioCPR-dev` (`pgdata`, 127.0.0.1:55443). El de Temp (`opencode/pgsql`, `dynamic-categories/pgdata`) quedó dañado por la limpieza de Windows y no se usa.
-- Hallazgo previo sin corregir: la tabla de escritorio de Inventario recorta con elipsis nombre/código/empresas/condición (`TechnicalFormPreview.razor.css` en `HEAD`). Corrección aparte pendiente.
+- El recorte con elipsis de la tabla de Inventario se corrigió después (ver sección siguiente).
+
+## Tabla de Inventario sin recortes — publicada
+
+- 07/12 el usuario pidió mostrar todo completo. Solo CSS: código/nombre/Prop.·Uso y etiqueta de condición envuelven (sin elipsis/nowrap/overflow oculto); Categoría/Área/Responsable con interlineado propio. La anulación de tarjetas para la condición perdía por orden de carga: también se cortaba en móvil; corregido en la regla base. Nueve columnas, anchos, tarjetas e identidad conservados.
+- Chromium/WebKit 26 × seis tamaños, datos normales y extremos: tabla 242/231→0 defectos por celda, tarjetas 27–29→0, expediente 0, Axe 0, sin scroll de tabla ni página. Build 0/0, detector `[]`. Detalle `INVENTORY_TABLE_CONTAINMENT.md`, capturas `table-*`. Publicación a `main` autorizada por el usuario el 07/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.
 
 ## Listado visible de Asignaciones — diseño aprobado y publicado
 

@@ -1,5 +1,9 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Tabla de Inventario sin recortes — publicada
+
+- Usuario pidió 07/12 mostrar todo completo en la tabla de Inventario. Solo CSS: sin elipsis/nowrap/overflow oculto en código, nombre, empresas y condición; la condición envuelve también en tarjetas y expediente. Conservar nueve columnas, anchos, tarjetas e identidad. Evidencia en `INVENTORY_TABLE_CONTAINMENT.md`. Publicación a `main` autorizada por el usuario el 07/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.
+
 ## Área efectiva única — validada y publicada
 
 - Usuario aprobó 07/12 una sola **Área**: ocupado = área actual del responsable; libre = área propia opcional del activo; al devolver queda **sin área** (opción B). Cambiar el área de una persona actualiza sus activos sin escribir en ellos. Empresas, sede y ubicación siguen independientes. Sin migración: se reutilizan `staff_members.AreaId` y `equipment.OwnerAreaId`.

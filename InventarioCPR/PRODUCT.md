@@ -24,7 +24,8 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 
 ## Capabilities and Constraints
 
-- **Área efectiva única (local 07/12):** una sola Área por activo, la del responsable si está ocupado y la propia si está libre; al devolver queda sin área. Sin migración ni cambios remotos; ver `EFFECTIVE_AREA.md`. Sin commit/push.
+- **Área efectiva única (publicada 07/12):** una sola Área por activo, la del responsable si está ocupado y la propia si está libre; al devolver queda sin área. Sin migración ni cambios remotos; ver `EFFECTIVE_AREA.md`.
+- **Tabla de Inventario sin recortes (publicada 07/12):** la tabla de escritorio y la etiqueta de condición muestran todos los textos completos, sin elipsis; las filas crecen según el contenido. Ver `INVENTORY_TABLE_CONTAINMENT.md`.
 
 - **Listado de Asignaciones:** activos definitivos visibles al entrar, búsqueda dinámica por identidad y relaciones, filtros y paginación de PostgreSQL. El listado se actualiza al regresar de la gestión sin perder los filtros. Evidencia local en `ASSIGNMENT_ASSET_LIST.md`.
   - Funcionalidad aprobada; refinamiento visual07/12 implementado localmente: controles compactos y prioridad al primer activo, datos habituales/extremos comprobados en seis tamaños y dos motores. Barra global conservada. Diseño aprobado y publicación autorizada por el usuario el 07/12.

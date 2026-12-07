@@ -12,6 +12,5 @@
 .inventory-workbench__card-facts { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; font-size:.875rem; line-height:1.4; }
 .inventory-workbench__card-facts b { font-weight:600; }
 .inventory-workbench__card-footer,.inventory-workbench__card-badges { align-items:center; }
-.inventory-workbench__card-badges ::deep .inventory-workbench__condition { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
 .inventory-workbench__card-action { display:inline-flex; align-items:center; gap:.35rem; min-width:0; max-width:100%; margin-inline-start:auto; color:var(--cpr-violet-dark); font-size:.875rem; font-weight:650; line-height:1.35; }
 .inventory-workbench__card-action ::deep .app-icon { flex:none; width:1rem; height:1rem; }
