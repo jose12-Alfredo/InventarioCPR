@@ -1,0 +1,302 @@
+@using InventarioCPR.Application.Assignments
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Components.Inventory
+@implements IAsyncDisposable
+@inject InventoryService Inventory
+@inject AssignmentService Assignments
+@inject CategoryService Categories
+@inject IJSRuntime JS
+
+<section class="assignment-assets" hidden="@(!Active)" @ref="root" aria-label="Activos definitivos">
+    <div class="assignment-assets__filters" role="search" aria-label="Buscar y filtrar activos">
+        <div class="field assignment-assets__search">
+            <label for="assignment-search" class="sr-only">Buscar activo</label>
+            <span class="assignment-assets__search-control"><AppIcon Name="search" />
+            <input id="assignment-search" type="search" value="@search" @oninput="SearchAsync" maxlength="200" placeholder="Buscar activo…" aria-describedby="assignment-search-help" /></span>
+            <small id="assignment-search-help" class="sr-only">Código, nombre, categoría, empresa o responsable.</small>
+        </div>
+        <details class="assignment-assets__filter-panel"><summary>Filtros @if (category.Length > 0 || company.Length > 0 || availability.HasValue) { <span>· aplicados</span> }</summary>
+        <div class="assignment-assets__options">
+        <div class="field"><label for="assignment-category">Categoría</label>
+            <select id="assignment-category" @bind="category" @bind:after="FiltersChangedAsync">
+                <option value="">Todas</option>
+                @foreach (var option in categories) { <option value="@option.Id">@option.Name</option> }
+            </select>
+        </div>
+        <div class="field"><label for="assignment-company">Empresa propietaria</label>
+            <select id="assignment-company" @bind="company" @bind:after="FiltersChangedAsync">
+                <option value="">Todas</option><option value="none">Sin propietaria</option>
+                @foreach (var option in companies) { <option value="@option.Id">@option.Name</option> }
+            </select>
+        </div>
+        <div class="field"><label for="assignment-availability">Disponibilidad</label>
+            <select id="assignment-availability" @bind="availability" @bind:after="FiltersChangedAsync">
+                <option value="">Todas</option><option value="Free">Libres</option><option value="Occupied">Ocupados</option>
+            </select>
+        </div>
+        @if (search.Length > 0 || category.Length > 0 || company.Length > 0 || availability.HasValue)
+        { <button type="button" class="btn btn-secondary assignment-assets__clear" @onclick="ClearAsync">Limpiar filtros</button> }
+        </div></details>
+    </div>
+
+    <div class="assignment-assets__counts" role="group" aria-label="Disponibilidad de activos que coinciden con la búsqueda, categoría y empresa">
+        @Indicator("Total", statistics?.Total, null)
+        @Indicator("Libres", statistics?.Free, EquipmentAvailability.Free)
+        @Indicator("Ocupados", statistics?.Occupied, EquipmentAvailability.Occupied)
+    </div>
+    @if (optionsError)
+    {
+        <p role="alert">No se pudieron consultar las opciones de categoría y empresa.</p>
+        <button type="button" class="btn btn-secondary" @onclick="LoadOptionsAsync">Reintentar filtros</button>
+    }
+    @if (error is not null)
+    {
+        <p role="alert" class="assignment-assets__error">@error</p>
+        <button type="button" class="btn btn-secondary" @onclick="RetryAsync">Reintentar listado</button>
+    }
+    <p class="assignment-assets__status" role="status">@(loading ? "Consultando activos…" : error is not null ? "" : $"{total} {(total == 1 ? "activo encontrado" : "activos encontrados")}")</p>
+    <div class="assignment-assets__results" aria-busy="@loading.ToString().ToLowerInvariant()">
+        @if (rows.Count > 0)
+        {
+            <table class="assignment-assets__table">
+                <caption class="sr-only">Activos definitivos · página @(page + 1)</caption>
+                <colgroup><col class="assignment-assets__photo-col" /><col class="assignment-assets__code-col" /><col class="assignment-assets__name-col" /><col class="assignment-assets__category-col" /><col /><col /><col class="assignment-assets__state-col" /><col class="assignment-assets__action-col" /></colgroup>
+                <thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Categoría</th><th scope="col">Propietaria</th><th scope="col">Responsable</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+                <tbody>
+                    @foreach (var row in desktopRows)
+                    {
+                        <tr @key="row.Id">
+                            <td><AssetThumbnail Row="row" /></td>
+                            <td class="assignment-assets__code">@row.Code</td><th scope="row">@row.Name</th><td>@row.Category</td>
+                            <td>@(row.OwnerCompany ?? "Sin registrar")</td><td>@(row.Responsible ?? "Sin asignar")</td>
+                            <td><AssetAvailabilityBadge Occupied="row.IsOccupied" /></td>
+                            <td><button type="button" class="assignment-assets__action" data-equipment-id="@row.Id" disabled="@(!Ready || loading || error is not null)" @onclick="() => SelectAsync(row.Id)">@Action(row)<span class="sr-only"> · @row.Code</span></button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ul class="assignment-assets__cards">
+                @foreach (var row in rows)
+                {
+                    <li @key="row.Id"><InventoryAssetCard Row="row" Action="@Action(row)" Selected="SelectAsync" Disabled="@(!Ready || error is not null)" /></li>
+                }
+            </ul>
+            @if (total > InventoryService.PageSize)
+            {
+                <nav class="assignment-assets__pages" aria-label="Páginas de activos">
+                    <button type="button" class="btn btn-secondary" disabled="@(loading || error is not null || page == 0)" @onclick="() => LoadPageAsync(page - 1)">Anterior</button>
+                    <span>Página @(page + 1) de @PageCount</span>
+                    <button type="button" class="btn btn-secondary" disabled="@(loading || error is not null || page + 1 >= PageCount)" @onclick="() => LoadPageAsync(page + 1)">Siguiente</button>
+                </nav>
+            }
+            <div class="assignment-assets__more">
+                <span>@(firstPage == 0 ? $"{rows.Count} de {total} activos" : $"Desde el activo {firstPage * InventoryService.PageSize + 1} · {total} resultados")</span>
+                @if (firstPage > 0) { <button type="button" class="btn btn-secondary" disabled="@loading" @onclick="() => LoadPageAsync(0)">Volver al inicio del listado</button> }
+                @if (page + 1 < PageCount)
+                { <button type="button" class="btn btn-secondary" data-load-more disabled="@(loading || error is not null)" @onclick="LoadMoreManuallyAsync">Cargar más activos</button> }
+            </div>
+        }
+        else if (!loading && error is null)
+        {
+            <p class="assignment-assets__empty">No hay activos definitivos que coincidan. Prueba otra búsqueda o cambia los filtros.</p>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public bool Active { get; set; }
+    [Parameter] public bool Ready { get; set; }
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback<Guid> Selected { get; set; }
+
+    private string search = "", category = "", company = "";
+    private EquipmentAvailability? availability;
+    private IReadOnlyList<CategoryItem> categories = [];
+    private IReadOnlyList<DirectoryOption> companies = [];
+    private IReadOnlyList<EquipmentRow> rows = [], desktopRows = [];
+    private InventoryStatistics? statistics;
+    private int firstPage, page, total;
+    private int PageCount => (total + InventoryService.PageSize - 1) / InventoryService.PageSize;
+    private CancellationTokenSource? query;
+    private bool loading = true, optionsError, wasActive, requested, restorePending, disposed;
+    private string? error;
+    private Guid? focusAppended;
+    private (int Start, int End, bool Append)? failedRequest;
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<AssignmentAssetList>? self;
+
+    private RenderFragment Indicator(string label, int? count, EquipmentAvailability? value) => @<button type="button"
+        aria-pressed="@(availability == value ? "true" : "false")" @onclick="() => SetAvailabilityAsync(value)"><span>@label</span><strong>@(count?.ToString() ?? "—")</strong></button>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Active)
+        {
+            wasActive = false;
+            query?.Cancel();
+            return;
+        }
+        if (wasActive) return;
+        wasActive = true;
+        await RefreshAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/assignment-list.js"]);
+                self = DotNetObjectReference.Create(this);
+                await module.InvokeVoidAsync("connect", root, self);
+            }
+            catch (JSException) { /* Manual pagination/load more remains available. */ }
+            catch (JSDisconnectedException) { }
+        }
+        if (restorePending && Active && !loading && module is not null)
+        {
+            restorePending = false;
+            try { await module.InvokeVoidAsync("restore", root); }
+            catch (JSDisconnectedException) { }
+        }
+        if (focusAppended is { } id && Active && !loading && module is not null)
+        {
+            focusAppended = null;
+            try { await module.InvokeVoidAsync("focusResult", root, id.ToString()); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    private async Task LoadOptionsAsync()
+    {
+        try
+        {
+            categories = await Categories.ListAsync();
+            companies = await Assignments.OptionsAsync(DirectoryKind.Company, true);
+            optionsError = false;
+        }
+        catch { optionsError = true; }
+    }
+
+    private async Task RefreshAsync()
+    {
+        var returning = requested;
+        requested = true;
+        await LoadAsync(firstPage, page);
+        if (Active && !disposed)
+        {
+            await LoadOptionsAsync();
+            restorePending = returning;
+        }
+    }
+
+    private Task SearchAsync(ChangeEventArgs args)
+    {
+        search = args.Value?.ToString() ?? "";
+        return LoadAsync(0, 0, debounce: true);
+    }
+
+    private Task ClearAsync() { search = category = company = ""; availability = null; return FiltersChangedAsync(); }
+    private Task SetAvailabilityAsync(EquipmentAvailability? value) { availability = value; return FiltersChangedAsync(); }
+    private Task FiltersChangedAsync() => LoadAsync(0, 0);
+    private Task RetryAsync() => failedRequest is { } failed ? LoadAsync(failed.Start, failed.End, append: failed.Append) : RefreshAsync();
+    private async Task LoadPageAsync(int index)
+    {
+        await LoadAsync(index, index);
+        if (error is null && Active && !disposed && module is not null)
+        {
+            StateHasChanged();
+            try { await module.InvokeVoidAsync("focusFirstResult", root); }
+            catch (JSDisconnectedException) { }
+        }
+    }
+
+    [JSInvokable]
+    public Task LoadMoreAsync() => AppendPageAsync(false);
+    private Task LoadMoreManuallyAsync() => AppendPageAsync(true);
+
+    private async Task AppendPageAsync(bool moveFocus)
+    {
+        if (!Active || loading || error is not null || page + 1 >= PageCount) return;
+        var previous = rows;
+        await LoadAsync(page + 1, page + 1, append: true);
+        if (moveFocus && error is null && Active && !loading && rows.Count > previous.Count &&
+            rows.Take(previous.Count).Select(x => x.Id).SequenceEqual(previous.Select(x => x.Id)))
+            focusAppended = rows[previous.Count].Id;
+        if (!disposed) await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync(int start, int end, bool debounce = false, bool append = false)
+    {
+        query?.Cancel();
+        using var request = new CancellationTokenSource();
+        query = request;
+        var ct = request.Token;
+        var term = search;
+        var filter = category;
+        var scope = new InventoryScope(OwnerCompanyId: Guid.TryParse(company, out var id) ? id : null,
+            WithoutOwnerCompany: company == "none", Availability: availability);
+        loading = true;
+        error = null;
+        failedRequest = null;
+        try
+        {
+            if (debounce) await Task.Delay(300, ct);
+            Task<EquipmentPage> Read(int index) => Inventory.ListAsync(term, filter, page: index,
+                cancellationToken: ct, scope: scope, searchAssignmentRelations: true);
+            var result = await Read(start);
+            if (start > 0 && result.Rows.Count == 0)
+            {
+                start = end = Math.Max(0, (result.Total - 1) / InventoryService.PageSize);
+                append = false;
+                result = await Read(start);
+            }
+            var combined = append ? rows.ToList() : new List<EquipmentRow>();
+            var index = start;
+            combined.AddRange(result.Rows);
+            while (index < end && (index + 1) * InventoryService.PageSize < result.Total)
+            {
+                result = await Read(++index);
+                combined.AddRange(result.Rows);
+            }
+            ct.ThrowIfCancellationRequested();
+            rows = combined.DistinctBy(x => x.Id).ToArray();
+            desktopRows = result.Rows;
+            statistics = result.Statistics;
+            total = result.Total;
+            if (!append) firstPage = start;
+            page = index;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch when (ct.IsCancellationRequested) { }
+        catch { error = "No se pudo actualizar el listado de activos."; failedRequest = (start, end, append); }
+        finally
+        {
+            if (query == request) { query = null; loading = false; }
+        }
+    }
+
+    private string Action(EquipmentRow row) => !CanWrite ? "Consultar activo" : row.IsOccupied ? "Gestionar asignación" : "Asignar activo";
+
+    private async Task SelectAsync(Guid id)
+    {
+        if (!Active || !Ready || loading) return;
+        if (module is not null) await module.InvokeVoidAsync("remember", root, id.ToString());
+        await Selected.InvokeAsync(id);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        query?.Cancel();
+        if (module is not null)
+        {
+            try { await module.InvokeVoidAsync("disconnect", root); await module.DisposeAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+        self?.Dispose();
+    }
+}

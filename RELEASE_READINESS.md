@@ -1,5 +1,9 @@
 # InventarioCPR — preparación final de publicación
 
+## Estado actual07/12 — distribución de Asignaciones aprobada, publicación no autorizada
+
+Funcionalidad del listado aprobada; ajustes visuales implementados tras aprobación del usuario. Barra global conservada. Impeccable aplicado,24combinaciones habituales/extremas×Chromium/WebKit26×seistamaños,400tarjetas sin incidencias internas/Axe,12comprobaciones de filtros/teclado/tacto,2regresiones Inventario y2recorridos de custodia completos. BuildRelease0errores/0advertencias. Capturas `assignment-density-*` y límites en `InventarioCPR/ASSIGNMENT_ASSET_LIST.md`. Diseño aprobado por el usuario el 07/12 tras revisar las capturas. **Sin staging/commit/push hasta autorización explícita de publicación.** Sin migraciones nuevas ni cambios remotos/DP/credenciales. Las cifras de suite/Publish siguientes pertenecen a fases anteriores.
+
 ## Worktree local — edición contextual pendiente de revisión visual
 
 Edición desde «Asignación actual», catálogo compartido advertido, sede/ubicación auditadas y transferencias independientes. Suite local 125/0/10, 72 verificaciones Chromium/WebKit, Build y Publish Release correctos; no hay cambios de modelo. Ver `InventarioCPR/ASSET_CONTEXT_EDITING.md`. Sin commit ni push; las tarjetas responsive previas también siguen pendientes de revisión.

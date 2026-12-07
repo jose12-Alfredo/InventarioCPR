@@ -1,0 +1,36 @@
+@using InventarioCPR.Application.Inventory
+
+<button type="button" tabindex="0" data-equipment-id="@Row.Id" class="inventory-workbench__card" disabled="@Disabled" @onclick="() => Selected.InvokeAsync(Row.Id)">
+    <span class="sr-only">@Action de </span>
+    <span class="inventory-workbench__card-header">
+        <AssetThumbnail Row="Row" Icon="@PhotoIcon" />
+        <span class="inventory-workbench__card-identity">
+            <strong class="inventory-workbench__card-code">@Row.Code</strong>
+            <b class="inventory-workbench__card-name">@Row.Name</b>
+            <span class="inventory-workbench__card-category">@Row.Category</span>
+        </span>
+    </span>
+    <span class="inventory-workbench__card-facts">
+        <span><b>Propietaria:</b> @(Row.OwnerCompany ?? "Sin registrar")</span>
+        @if (ShowArea) { <span><b>Área del activo:</b> @(Row.OwnerArea ?? "Sin registrar")</span> }
+        <span><b>Responsable:</b> @(Row.Responsible ?? "Sin asignar")</span>
+    </span>
+    <span class="inventory-workbench__card-footer">
+        <span class="inventory-workbench__card-badges">
+            @Condition
+            @if (!Draft) { <AssetAvailabilityBadge Occupied="Row.IsOccupied" /> }
+        </span>
+        <span class="inventory-workbench__card-action" aria-hidden="true"><span>@Action</span><AppIcon Name="arrow" /></span>
+    </span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public EquipmentRow Row { get; set; } = null!;
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter] public string PhotoIcon { get; set; } = "inventory";
+    [Parameter] public bool Draft { get; set; }
+    [Parameter] public bool ShowArea { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public RenderFragment? Condition { get; set; }
+    [Parameter] public EventCallback<Guid> Selected { get; set; }
+}

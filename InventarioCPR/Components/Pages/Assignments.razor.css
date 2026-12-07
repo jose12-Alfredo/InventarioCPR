@@ -1,7 +1,14 @@
-.assignments-page { padding: 1.5rem; border: 1px solid var(--cpr-border); border-radius: var(--radius-md); background: var(--cpr-surface); }
+.assignments-heading { flex-direction:row; flex-wrap:wrap; align-items:center; gap:.25rem .75rem; margin-bottom:.75rem; }
+.assignments-heading h1 { margin:0; font-size:2rem; }
+.assignments-heading__return { display:inline-flex; align-items:center; min-height:2.75rem; color:var(--cpr-violet-dark); font-size:.875rem; text-underline-offset:.2em; }
+.assignments-heading__return:focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+.assignments-page { padding: 1rem; border: 1px solid var(--cpr-border); border-radius: var(--radius-md); background: var(--cpr-surface); }
 .assignments-page__tabs, .assignments-page__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: 1.25rem; }
-.assignments-page__tabs .btn[aria-pressed="true"] { color: var(--cpr-violet-dark); border-color: var(--cpr-violet); background: var(--cpr-violet-soft); }
-.assignments-page__finder { display: grid; grid-template-columns: minmax(10rem,1fr) auto minmax(12rem,2fr); align-items: end; gap: .75rem; margin-bottom: 1.5rem; }
+.assignments-page__tabs { gap:.25rem; margin-bottom:.75rem; border-bottom:1px solid var(--cpr-border); }
+.assignments-page__tabs > button { min-height:2.75rem; min-width:0; padding:.5rem .75rem; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--cpr-muted); font:inherit; font-size:.875rem; font-weight:600; overflow-wrap:anywhere; cursor:pointer; }
+.assignments-page__tabs > button[aria-pressed="true"] { color:var(--cpr-violet-dark); border-bottom-color:var(--cpr-violet); }
+.assignments-page__tabs > button:disabled { cursor:default; }
+.assignments-page__back { margin-bottom:1rem; }
 .assignments-page :is(input:not([type="checkbox"]),select,textarea) { width: 100%; min-height: 2.75rem; padding: .65rem; border: 1px solid var(--cpr-border); border-radius: var(--radius-sm); background: var(--cpr-surface); color: var(--cpr-text); font: inherit; }
 .assignments-page :is(input,select,textarea,button,summary):focus-visible { outline: 2px solid var(--cpr-violet); outline-offset: 2px; }
 .assignments-page__current-title { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
@@ -44,6 +51,13 @@
 .availability-badge { display: inline-flex; padding: .35rem .6rem; border: 1px solid var(--cpr-border); border-radius: 999px; font-size: .875rem; font-weight: 650; white-space: nowrap; }
 .availability-badge--free { color: var(--cpr-positive); background: var(--cpr-positive-soft); }
 .availability-badge--occupied { color: var(--cpr-violet-dark); background: var(--cpr-violet-soft); }
-@media(max-width:64rem) { .assignments-page__finder { grid-template-columns: minmax(0,1fr) auto; }.assignments-page__finder .field:last-child { grid-column:1/-1; }.assignments-page__current dl,.assignments-page__fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:40rem) { .assignments-page { padding:1rem; }.assignments-page__current dl,.assignments-page__fields { grid-template-columns:minmax(0,1fr); }.assignments-page__tabs { display:grid; grid-template-columns:minmax(0,1fr); }.assignments-page__tabs .btn { width:100%; }.assignments-page__actions .btn { flex:1; }.assignments-page__current-title h2 { flex-basis:100%; } }
+@media(max-width:64rem) { .assignments-page__current dl,.assignments-page__fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:40rem) { .assignments-page__current dl,.assignments-page__fields { grid-template-columns:minmax(0,1fr); }.assignments-page__actions .btn { flex:1; }.assignments-page__current-title h2 { flex-basis:100%; } }
 @media(max-width:40rem){.assignments-page__command { padding:0; background:var(--cpr-surface); }.assignments-page__confirm { padding-bottom:calc(.75rem + env(safe-area-inset-bottom)); }.assignments-page__inline .btn { flex:1; }.assignments-page__inspection { padding:.75rem; }}
+@media(max-width:40rem) {
+    .assignments-heading { flex-wrap:wrap; margin-bottom:.5rem; }
+    .assignments-heading h1 { font-size:2rem; }
+    .assignments-page { padding:.75rem; }
+    .assignments-page__tabs { flex-wrap:nowrap; gap:0; margin-bottom:.5rem; }
+    .assignments-page__tabs > button { padding:.5rem; font-size:.8125rem; }
+}

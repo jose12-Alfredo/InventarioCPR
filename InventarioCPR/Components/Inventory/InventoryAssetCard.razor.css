@@ -1,0 +1,17 @@
+.inventory-workbench__card { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:.65rem; width:100%; min-width:0; padding:.85rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-surface); color:var(--cpr-text); font:inherit; text-align:left; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.inventory-workbench__card:disabled { cursor:default; }
+.inventory-workbench__card:hover:not(:disabled) { border-color:var(--cpr-violet); }
+.inventory-workbench__card:focus-visible { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+.inventory-workbench__card-header,.inventory-workbench__card-footer,.inventory-workbench__card-badges { display:flex; flex-wrap:wrap; gap:.5rem; min-width:0; }
+.inventory-workbench__card-header { align-items:flex-start; gap:.75rem; }
+.inventory-workbench__card-identity { display:grid; flex:1 1 12rem; grid-template-columns:minmax(0,1fr); min-width:0; gap:.15rem; }
+.inventory-workbench__card-code,.inventory-workbench__card-category { font-size:.8125rem; line-height:1.35; }
+.inventory-workbench__card-code { color:var(--cpr-violet-dark); font-variant-numeric:tabular-nums; }
+.inventory-workbench__card-name { font-size:1rem; font-weight:680; line-height:1.35; }
+.inventory-workbench__card-category,.inventory-workbench__card-facts b { color:var(--cpr-muted); }
+.inventory-workbench__card-facts { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; font-size:.875rem; line-height:1.4; }
+.inventory-workbench__card-facts b { font-weight:600; }
+.inventory-workbench__card-footer,.inventory-workbench__card-badges { align-items:center; }
+.inventory-workbench__card-badges ::deep .inventory-workbench__condition { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
+.inventory-workbench__card-action { display:inline-flex; align-items:center; gap:.35rem; min-width:0; max-width:100%; margin-inline-start:auto; color:var(--cpr-violet-dark); font-size:.875rem; font-weight:650; line-height:1.35; }
+.inventory-workbench__card-action ::deep .app-icon { flex:none; width:1rem; height:1rem; }

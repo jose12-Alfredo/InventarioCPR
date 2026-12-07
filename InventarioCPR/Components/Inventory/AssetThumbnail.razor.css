@@ -1,0 +1,2 @@
+.asset-thumbnail { display:grid; place-items:center; width:min(3rem,48px); height:min(3rem,48px); flex:none; object-fit:cover; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-violet-soft); color:var(--cpr-violet-dark); }
+.asset-thumbnail ::deep .app-icon { width:1.35rem; height:1.35rem; }

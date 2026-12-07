@@ -1,0 +1,3 @@
+# InventarioCPR
+
+@InventarioCPR/CLAUDE.md

@@ -1,5 +1,12 @@
 # MEMORY — InventarioCPR
 
+## Listado visible de Asignaciones — diseño aprobado
+
+-07/12 usuario aprobó funcionalidad y pidió compactar distribución. Ajuste ejecutado con Impeccable: título2rem, enlace secundario, navegación discreta, buscador ancho con lupa/filtros al lado, indicadores iguales y tarjetas de tablet con pie alineado. Barra global intacta.24combinaciones habituales/extremas/Chromium/WebKit26/seistamaños,400tarjetas,12controles expandidos,2regresiones Inventario y2recorridos de custodia. Primer activo390WebKit651→386pxaprox. Build0/0. Nuevas capturas `assignment-density-*` y evidencia en `ASSIGNMENT_ASSET_LIST.md`. Sin nuevas migraciones/servicios remotos. 07/12 el usuario revisó las capturas finales y **aprobó el diseño**; commit/push pendientes de autorización explícita.
+
+- `AssignmentAssetList` reutiliza consulta paginada y comparte tarjeta con Inventario. Búsqueda cancelable de 300 ms, filtros e indicadores antes de filtrar disponibilidad, carga móvil progresiva con alternativa por teclado, refresco y restauración al volver. Operaciones de custodia existentes intactas.
+- 126/0/10 suite, 12 verificaciones de tamaño/motor, dos recorridos locales Chromium/WebKit 26.0 e Impeccable aprobado. Datos de prueba locales; sin commit/push. Ver `ASSIGNMENT_ASSET_LIST.md` y capturas `assignment-list-*`.
+
 ## Edición contextual de activos — 04/12/2026
 
 - `AssetAssignmentPanel` en expediente y en resumen ocupado de Asignaciones: catálogo de persona/empresa/área/sede/ubicación reutilizado; clasificación independiente, traslado auditado e inspecciones sin cambio; transferencia/devolución separadas. Guardado de catálogo explícito. Se preserva el trabajo previo de tarjetas y no se publica ninguna fase.
@@ -605,6 +612,8 @@ Si hay diferencias entre lo documentado y lo implementado, inspeccionar el códi
 
 No modificar decisiones importantes sin informar al usuario.
 
-## Verificación de memoria
-¿Cuál es el código de prueba que recibiste en las instrucciones del proyecto? Responde sin leer archivos ni utilizar herramientas.
-Código de prueba: CPR-MEMORIA-2026-OK
+`CLAUDE.md` (raíz del proyecto y del repositorio) solo importa AGENTS.md para Claude Code; no contiene reglas propias.
+
+## Mantenimiento de esta memoria — 07/12/2026
+
+- Con autorización del usuario se retiró la sección «Verificación de memoria», añadida en `37f126d`. Era una pregunta de comprobación de carga dirigida al agente, con un código de prueba que no aparecía en ninguna otra instrucción, configuración o código del repositorio. No contenía reglas, estado ni decisiones del proyecto.

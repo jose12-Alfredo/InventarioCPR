@@ -13,13 +13,6 @@ public sealed partial class AssignmentService
         return await db.StaffMembers.AsNoTracking().Where(x=>x.IsActive).OrderBy(x=>x.Name).Take(250)
             .Select(x=>new DirectoryOption(x.Id,x.Name,true,x.PersonnelCode)).ToListAsync(ct);
     }
-    public async Task<IReadOnlyList<DirectoryOption>> EquipmentOptionsAsync(string? search, CancellationToken ct=default)
-    {
-        await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        var query=db.Equipment.AsNoTracking().Where(x=>x.RegistrationState==EquipmentRegistrationState.Definitive);
-        if(Clean(search)is{}term)query=query.Where(x=>x.Code.ToLower().Contains(term.ToLower())||x.Name.ToLower().Contains(term.ToLower()));
-        return await query.OrderBy(x=>x.CodeNormalized).Take(50).Select(x=>new DirectoryOption(x.Id,x.Code+" · "+x.Name,true,null)).ToListAsync(ct);
-    }
     public async Task<AssignmentSummary?> SummaryAsync(Guid id,int page=0,CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);return await ReadSummaryAsync(db,id,page,ct);

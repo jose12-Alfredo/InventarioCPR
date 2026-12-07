@@ -24,6 +24,9 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 
 ## Capabilities and Constraints
 
+- **Listado de Asignaciones:** activos definitivos visibles al entrar, búsqueda dinámica por identidad y relaciones, filtros y paginación de PostgreSQL. El listado se actualiza al regresar de la gestión sin perder los filtros. Evidencia local en `ASSIGNMENT_ASSET_LIST.md`.
+  - Funcionalidad aprobada; refinamiento visual07/12 implementado localmente: controles compactos y prioridad al primer activo, datos habituales/extremos comprobados en seis tamaños y dos motores. Barra global conservada. Diseño aprobado por el usuario el 07/12; publicación pendiente de autorización.
+
 - **Edición contextual de activos:** desde el expediente se corrige la ficha de la persona o se cambian vínculos del activo y ubicación con auditoría. Transferencia y devolución conservan su significado; se mantiene el expediente amplio. Implementación local sin publicar, ver `ASSET_CONTEXT_EDITING.md`.
 
 - **Tarjetas de inventario, corrección local04/12:** identidad con foto solo en cabecera, datos largos a ancho completo, etiquetas compactas y acción de expediente sin superposiciones/controles anidados. Conserva tabla escritorio e información/custodias/fotos; Chromium/WebKit26 seis tamaños y medición por elemento.48inspeccionesde matriz+38suplementarias sin incidencias de tarjetas,24aperturasexactas,PNGtabla1440idénticos. Reporte/límites en `INVENTORY_CARDS_RESPONSIVE_REVIEW.md`; sin cambios remotos, migraciones, staging/commit/push hasta revisar capturas.

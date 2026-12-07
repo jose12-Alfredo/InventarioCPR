@@ -51,7 +51,8 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
     public async Task<EquipmentPage> ListAsync(
         string? search = null, string? category = null, string? condition = null,
         int page = 0,
-        CancellationToken cancellationToken = default, bool draftsOnly = false, InventoryScope? scope = null)
+        CancellationToken cancellationToken = default, bool draftsOnly = false, InventoryScope? scope = null,
+        bool searchAssignmentRelations = false)
     {
         await access.EnsureReadAsync();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
@@ -61,11 +62,15 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var equipment = db.Equipment.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLower();
+            var term = search.Trim().ToLowerInvariant();
             equipment = equipment.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term) ||
                 x.Category.Name.ToLower().Contains(term) ||
                 (x.Brand != null && x.Brand.Name.ToLower().Contains(term)) ||
-                (x.CommercialModel != null && x.CommercialModel.Name.ToLower().Contains(term)));
+                (x.CommercialModel != null && x.CommercialModel.Name.ToLower().Contains(term)) ||
+                (searchAssignmentRelations && (
+                    (x.OwnerCompany != null && x.OwnerCompany.Name.ToLower().Contains(term)) ||
+                    (x.UsingCompany != null && x.UsingCompany.Name.ToLower().Contains(term)) ||
+                    db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null && c.Worker.Name.ToLower().Contains(term)))));
         }
         if(Guid.TryParse(category,out var categoryId))equipment=equipment.Where(x=>x.CategoryId==categoryId);
         else if (!string.IsNullOrWhiteSpace(category) && Categories.TryGetValue(category, out var categoryName))

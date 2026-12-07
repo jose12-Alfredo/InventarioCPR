@@ -1,0 +1,16 @@
+@using InventarioCPR.Application.Inventory
+
+@if (Row.PhotoUrl is { Length: > 0 } url && failedUrl != url)
+{
+    <img class="asset-thumbnail" src="@url" alt="" width="48" height="48" loading="lazy" decoding="async" @onerror="() => failedUrl = url" />
+}
+else
+{
+    <span class="asset-thumbnail" aria-hidden="true"><AppIcon Name="@Icon" /></span>
+}
+
+@code {
+    [Parameter, EditorRequired] public EquipmentRow Row { get; set; } = null!;
+    [Parameter] public string Icon { get; set; } = "inventory";
+    private string? failedUrl;
+}

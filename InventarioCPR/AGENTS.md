@@ -1,5 +1,12 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Listado de Asignaciones — local, diseño aprobado
+
+- Ajuste visual07/12: funcionalidad aprobada; distribución compacta implementada y **aprobada por el usuario el 07/12 tras revisar las capturas**. Título2rem, enlace secundario de regreso, navegación de dos vistas, buscador con lupa y filtros contiguos, indicadores uniformes y pies de tarjetas alineados. No tocar la barra global. Evidencia nueva:24 combinaciones habituales/extremas en ambos motores y seis tamaños,400tarjetas más12comprobaciones de filtros/teclado/tacto y dos regresiones Inventario. Ver `ASSIGNMENT_ASSET_LIST.md`. **No commit/push sin autorización explícita.**
+
+- La entrada muestra los definitivos sin exigir búsqueda. Consultar PostgreSQL por páginas, distinguir conteos previos a filtrar disponibilidad de las filas resultantes y conservar búsqueda, filtros, página y foco al regresar. La carga móvil al desplazarse tiene alternativa de botón y no roba el foco; la carga manual da acceso por teclado a las tarjetas añadidas.
+- Reutilizar la tarjeta responsive de Inventario y el flujo de custodia. Ver `ASSIGNMENT_ASSET_LIST.md` para evidencia y capturas. Revisión visual aprobada; commit/push siguen requiriendo autorización explícita del usuario.
+
 ## Edición contextual desde el expediente — local, sin publicar
 
 - Mantener las ediciones de catálogo, los vínculos del activo, la ubicación física y los movimientos de custodia como operaciones diferenciadas. Advertir el alcance compartido del catálogo. No editar la sede de catálogo de una ubicación existente desde el editor contextual del activo; registrar traslado desde el selector de destino.

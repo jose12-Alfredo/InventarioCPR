@@ -1,0 +1,3 @@
+.asset-availability { display:inline-flex; padding:.3rem .5rem; border-radius:999px; font-size:.75rem; font-weight:650; line-height:1.35; width:fit-content; max-width:100%; }
+.asset-availability.is-free { background:var(--cpr-positive-soft); color:var(--cpr-positive); }
+.asset-availability.is-occupied { background:var(--cpr-violet-soft); color:var(--cpr-violet-dark); }

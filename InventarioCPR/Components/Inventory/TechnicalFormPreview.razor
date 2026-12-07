@@ -119,25 +119,10 @@
                 <ul class="inventory-workbench__cards">
                     @foreach (var row in rows)
                     {
-                        var categoryKey = CategoryKey(row.Category);
-                        <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
-                            <button type="button" data-equipment-id="@row.Id" class="inventory-workbench__card" disabled="@(!interactiveReady)" @onclick="() => OpenAsync(row.Id)">
-                                <span class="sr-only">@(showDrafts ? "Retomar borrador de " : "Ver expediente de ")</span>
-                                <span class="inventory-workbench__card-header">
-                                    @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
-                                    else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" aria-hidden="true"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
-                                    <span class="inventory-workbench__card-identity"><strong class="inventory-workbench__card-code" title="@row.Code">@row.Code</strong><b class="inventory-workbench__card-name" title="@row.Name">@row.Name</b><span class="inventory-workbench__card-category" title="@row.Category">@row.Category</span></span>
-                                </span>
-                                <span class="inventory-workbench__card-facts">
-                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Propietaria:</span> <span>@(row.OwnerCompany ?? "Sin registrar")</span></span>
-                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Área del activo:</span> <span>@(row.OwnerArea ?? "Sin registrar")</span></span>
-                                    <span class="inventory-workbench__card-fact"><span class="inventory-workbench__card-label">Responsable:</span> <span>@(row.Responsible ?? "Sin asignar")</span></span>
-                                </span>
-                                <span class="inventory-workbench__card-footer">
-                                    <span class="inventory-workbench__card-badges">@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)@if (!showDrafts) { <span class="inventory-availability @(row.IsOccupied ? "is-occupied" : "is-free")">@(row.IsOccupied ? "Ocupado" : "Libre")</span> }</span>
-                                    <span class="inventory-workbench__card-action"><span>@(showDrafts ? "Retomar borrador" : "Ver expediente")</span><AppIcon Name="arrow" /></span>
-                                </span>
-                            </button>
+                         <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
+                             <InventoryAssetCard Row="row" Action="@(showDrafts ? "Retomar borrador" : "Ver expediente")"
+                                 PhotoIcon="@CategoryIconFor(row.Category)" ShowArea="true" Draft="showDrafts"
+                                 Disabled="@(!interactiveReady)" Selected="OpenAsync" Condition="@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)" />
                         </li>
                     }
                 </ul>

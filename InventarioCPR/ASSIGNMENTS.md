@@ -1,5 +1,9 @@
 # Empresas, responsables y disponibilidad
 
+Asignaciones abre directamente los definitivos paginados, con búsqueda mientras se escribe, filtros combinables y acceso al flujo de custodia existente. Ver [uso, verificación y capturas](ASSIGNMENT_ASSET_LIST.md).
+
+Refinamiento visual07/12: navegación compacta, regreso secundario, buscador con lupa/filtros contiguos e indicadores uniformes; primer activo visible antes en móvil. Funcionalidad y capturas aprobadas por el usuario el 07/12. Barra global sin cambios; sin migraciones/servicios remotos/commit/push.
+
 **Reglas vigentes — asignaciones contextuales, 03/12/2026:** personas sin área/departamento y áreas sin departamento; inspección formal opcional; creación/edición junto a los selectores; confirmación conjunta atómica de clasificación y custodia. `20261201210110_ContextualAssignments` **ya aplicada solo a test-migracion-inicial/br-flat-smoke-b4kdmosq**. Suite real **122/0/0**, **102 checks de navegador** (60+36+6) en seis tamaños, conservación de 44 tablas y revisión Impeccable/delta ship. Publicación main autorizada tras comprobaciones, sin cambios de Render/credenciales/DP ni limpieza. Evidencia y límites en `CONTEXTUAL_ASSIGNMENTS.md`; cifras locales/históricas siguientes no son el estado actual.
 
 **Extensión validada con Neon real 2026-11-27:** categorías dinámicas reutilizan Equipment.Id sin cambiar estas reglas. Asignación/reclasificación/transferencia compartida/devolución de un activo general pasaron desde UI; comparación de DB conservó el ID exacto de custodia activa, trabajador, código, foto, empresas/área/ubicación durante reclasificación. Migración dinámica aplicada solo a la rama autorizada, sin publicar código. Evidencia `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. Registro general configurable, no formularios especializados por tipo ni almacén de cantidades.

@@ -1,0 +1,2 @@
+<span class="asset-availability @(Occupied ? "is-occupied" : "is-free")">@(Occupied ? "Ocupado" : "Libre")</span>
+@code { [Parameter] public bool Occupied { get; set; } }

@@ -223,6 +223,40 @@ public sealed class AssignmentTests
     }
 
     [AssignmentLocalFact]
+    public async Task AssignmentListingSearchesCurrentRelationsAndPaginatesOnlyDefinitives()
+    {
+        await using var f = await Fixture.Create();
+        var company = await f.Company("Consorcio audiovisual ficticio");
+        var user = await f.Company("Editorial del Sur ficticia");
+        await f.Service.ClassifyAsync(new(Guid.NewGuid(), f.Equipment, 0, company, user, null, null));
+        await f.Service.ExecuteAsync(f.Command(CustodyAction.Assign, f.A, await f.Service.SummaryAsync(f.Equipment)));
+        await f.Service.ExecuteAsync(f.Command(CustodyAction.Transfer, f.B, await f.Service.SummaryAsync(f.Equipment)));
+        using (var db = f.Db())
+        {
+            var categoryId = await db.Equipment.Where(e => e.Id == f.Other).Select(e => e.CategoryId).SingleAsync();
+            for (var i = 0; i < InventoryService.PageSize; i++) db.Equipment.Add(new Equipment
+            {
+                Id = Guid.NewGuid(), Code = $"MONITOR-{i:D3}", Name = "Monitor de ensayo", CategoryId = categoryId,
+                RegistrationState = EquipmentRegistrationState.Definitive, RequiresRegistrationPhoto = false
+            });
+            await db.SaveChangesAsync();
+        }
+        foreach (var term in new[] { "activo_a", "monitor ficticio a", "consorcio", "editorial", "trabajador ficticio b" })
+            Assert.Equal(f.Equipment, Assert.Single((await f.Inventory.ListAsync(term, searchAssignmentRelations: true)).Rows).Id);
+        Assert.Empty((await f.Inventory.ListAsync("trabajador ficticio a", searchAssignmentRelations: true)).Rows);
+        var pageOne = await f.Inventory.ListAsync("monitor", searchAssignmentRelations: true);
+        var pageTwo = await f.Inventory.ListAsync("monitor", page: 1, searchAssignmentRelations: true);
+        Assert.Equal(InventoryService.PageSize, pageOne.Rows.Count);
+        Assert.Equal(2, pageTwo.Rows.Count);
+        Assert.Empty(pageTwo.Rows.Select(x => x.Id).Intersect(pageOne.Rows.Select(x => x.Id)));
+        var filtered = await f.Inventory.ListAsync("consorcio", scope: new(OwnerCompanyId: company, Availability: EquipmentAvailability.Free), searchAssignmentRelations: true);
+        Assert.Empty(filtered.Rows);
+        Assert.Equal(1, filtered.Statistics!.Total);
+        Assert.Equal(1, filtered.Statistics.Occupied);
+        Assert.Empty((await f.Inventory.ListAsync("DRAFT_TEST", searchAssignmentRelations: true)).Rows);
+    }
+
+    [AssignmentLocalFact]
     public async Task CompanyScopedCountsCombinedFiltersAndFunctionalOnlyUseDefinitives()
     {
         await using var f=await Fixture.Create();var company=await f.Company("Empresa ficticia filtro");
