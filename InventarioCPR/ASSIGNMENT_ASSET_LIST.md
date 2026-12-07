@@ -2,7 +2,7 @@
 
 ## Ajuste visual aprobado — 07/12/2026
 
-Funcionalidad y distribución visual aprobadas por el usuario el 07/12/2026 tras revisar las capturas finales WebKit 1440×900, 768×1024 y 390×844. **Commit y push requieren su autorización explícita propia**; la aprobación del diseño no la incluye.
+Funcionalidad y distribución visual aprobadas por el usuario el 07/12/2026 tras revisar las capturas finales WebKit 1440×900, 768×1024 y 390×844. Después autorizó expresamente la publicación autorizada por el usuario el 07/12 (commit/push a `main`); sin deploy manual ni cambios en Render, Neon, Cloudinary, Data Protection o credenciales.
 
 - Título de 2rem, igual que Inventario. Se elimina la descripción introductoria para dar prioridad al listado. «Volver al inventario» es un enlace secundario en la cabecera, con área táctil de 44px; ajusta de fila cuando necesita espacio.
 - Dos controles de navegación discretos, con subrayado de selección y `aria-pressed`, en lugar de tres botones de igual peso. Se conservan los nombres completos y todos los accesos.

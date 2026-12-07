@@ -1,8 +1,8 @@
 # InventarioCPR — preparación final de publicación
 
-## Estado actual07/12 — distribución de Asignaciones aprobada, publicación no autorizada
+## Estado actual07/12 — distribución de Asignaciones aprobada y publicada
 
-Funcionalidad del listado aprobada; ajustes visuales implementados tras aprobación del usuario. Barra global conservada. Impeccable aplicado,24combinaciones habituales/extremas×Chromium/WebKit26×seistamaños,400tarjetas sin incidencias internas/Axe,12comprobaciones de filtros/teclado/tacto,2regresiones Inventario y2recorridos de custodia completos. BuildRelease0errores/0advertencias. Capturas `assignment-density-*` y límites en `InventarioCPR/ASSIGNMENT_ASSET_LIST.md`. Diseño aprobado por el usuario el 07/12 tras revisar las capturas. **Sin staging/commit/push hasta autorización explícita de publicación.** Sin migraciones nuevas ni cambios remotos/DP/credenciales. Las cifras de suite/Publish siguientes pertenecen a fases anteriores.
+Funcionalidad del listado aprobada; ajustes visuales implementados tras aprobación del usuario. Barra global conservada. Impeccable aplicado,24combinaciones habituales/extremas×Chromium/WebKit26×seistamaños,400tarjetas sin incidencias internas/Axe,12comprobaciones de filtros/teclado/tacto,2regresiones Inventario y2recorridos de custodia completos. BuildRelease0errores/0advertencias. Capturas `assignment-density-*` y límites en `InventarioCPR/ASSIGNMENT_ASSET_LIST.md`. Diseño aprobado por el usuario el 07/12 tras revisar las capturas. Después autorizó la publicación autorizada por el usuario el 07/12 (commit/push a `main`); sin deploy manual ni cambios en Render, Neon, Cloudinary, Data Protection o credenciales. El push puede activar el Auto-Deploy existente; no certifica el SHA Live. Sin migraciones nuevas ni cambios remotos/DP/credenciales. Las cifras de suite/Publish siguientes pertenecen a fases anteriores.
 
 ## Worktree local — edición contextual pendiente de revisión visual
 

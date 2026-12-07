@@ -1,11 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
-## Listado de Asignaciones — local, diseño aprobado
+## Listado de Asignaciones — diseño aprobado y publicado
 
-- Ajuste visual07/12: funcionalidad aprobada; distribución compacta implementada y **aprobada por el usuario el 07/12 tras revisar las capturas**. Título2rem, enlace secundario de regreso, navegación de dos vistas, buscador con lupa y filtros contiguos, indicadores uniformes y pies de tarjetas alineados. No tocar la barra global. Evidencia nueva:24 combinaciones habituales/extremas en ambos motores y seis tamaños,400tarjetas más12comprobaciones de filtros/teclado/tacto y dos regresiones Inventario. Ver `ASSIGNMENT_ASSET_LIST.md`. **No commit/push sin autorización explícita.**
+- Ajuste visual07/12: funcionalidad aprobada; distribución compacta implementada y **aprobada por el usuario el 07/12 tras revisar las capturas**. Título2rem, enlace secundario de regreso, navegación de dos vistas, buscador con lupa y filtros contiguos, indicadores uniformes y pies de tarjetas alineados. No tocar la barra global. Evidencia nueva:24 combinaciones habituales/extremas en ambos motores y seis tamaños,400tarjetas más12comprobaciones de filtros/teclado/tacto y dos regresiones Inventario. Ver `ASSIGNMENT_ASSET_LIST.md`. Publicación de esta fase autorizada 07/12; fases nuevas requieren su propia autorización.
 
 - La entrada muestra los definitivos sin exigir búsqueda. Consultar PostgreSQL por páginas, distinguir conteos previos a filtrar disponibilidad de las filas resultantes y conservar búsqueda, filtros, página y foco al regresar. La carga móvil al desplazarse tiene alternativa de botón y no roba el foco; la carga manual da acceso por teclado a las tarjetas añadidas.
-- Reutilizar la tarjeta responsive de Inventario y el flujo de custodia. Ver `ASSIGNMENT_ASSET_LIST.md` para evidencia y capturas. Revisión visual aprobada; commit/push siguen requiriendo autorización explícita del usuario.
+- Reutilizar la tarjeta responsive de Inventario y el flujo de custodia. Ver `ASSIGNMENT_ASSET_LIST.md` para evidencia y capturas. Revisión visual aprobada y publicación autorizada por el usuario el 07/12 (commit/push a `main`); sin deploy manual ni cambios en Render, Neon, Cloudinary, Data Protection o credenciales.
 
 ## Edición contextual desde el expediente — local, sin publicar
 
