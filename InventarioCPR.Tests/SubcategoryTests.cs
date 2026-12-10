@@ -36,7 +36,7 @@ public sealed class SubcategoryTests
         var after = (await f.Inventory.GetAsync(asset))!;
         Assert.Equal(before.Input.Code, after.Input.Code); Assert.Equal(laptops, after.Input.CategoryId);
         Assert.Equal("Gris", after.Input.Characteristics.Single().Value); Assert.Equal(before.PhotoUrl, after.PhotoUrl);
-        Assert.Equal("Equipo de computación › Laptops", (await f.Service.HistoryAsync(asset)).Single().Category);
+        Assert.Equal("Laptops", (await f.Service.HistoryAsync(asset)).Single().Category); // As it was when recorded.
         // The whole group, the subcategory, a sibling, and a search by the main category's name.
         Assert.Equal(1, (await f.Inventory.ListAsync(category: main.ToString())).Total);
         Assert.Equal(1, (await f.Inventory.ListAsync(category: laptops.ToString())).Total);
@@ -154,7 +154,7 @@ public sealed class SubcategoryTests
         var root = AppContext.BaseDirectory; while (!File.Exists(Path.Combine(root, "InventarioCPR.csproj")) && !Directory.Exists(Path.Combine(root, "InventarioCPR", "Infrastructure"))) root = Directory.GetParent(root)!.FullName;
         var script = await File.ReadAllTextAsync(Path.Combine(root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "CategoryParents.review.sql"));
         await db.Database.ExecuteSqlRawAsync(script); await db.Database.ExecuteSqlRawAsync(script);
-        Assert.Empty(await db.Database.GetPendingMigrationsAsync()); Assert.False(db.Database.HasPendingModelChanges());
+        Assert.EndsWith("_OperationalReadiness", Assert.Single(await db.Database.GetPendingMigrationsAsync())); await migrator.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges());
         var row = await db.Categories.SingleAsync(); Assert.Equal((id, "Laptop", "ANTERIOR", 4, (Guid?)null), (row.Id, row.Name, row.Code, row.Revision, row.ParentId));
         var main = await Create(f, "Equipos"); await Edit(f, id, c => c with { ParentId = main });
         await Assert.ThrowsAnyAsync<Exception>(() => migrator.MigrateAsync("20261201210110_ContextualAssignments"));

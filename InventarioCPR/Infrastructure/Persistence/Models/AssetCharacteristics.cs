@@ -19,6 +19,10 @@ public sealed class AssetCharacteristicRevision
     public Equipment Equipment { get; set; } = null!;
     public Guid CategoryId { get; set; }
     public EquipmentCategory Category { get; set; } = null!;
+    // Names at the moment of the record, written only by PostgreSQL (trigger characteristic_category_snapshot).
+    // CategoryName is null only in records older than that trigger; never fill those in.
+    public string? CategoryName { get; private set; }
+    public string? MainCategoryName { get; private set; }
     public int Revision { get; set; }
     public DateTimeOffset RecordedAtUtc { get; set; }
     public Guid ActorId { get; set; }

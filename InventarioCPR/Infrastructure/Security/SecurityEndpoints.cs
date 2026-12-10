@@ -1,7 +1,7 @@
-using System.Text;
-using System.Text.Encodings.Web;
+using System.Security.Claims;
 using InventarioCPR.Application.Security;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -21,27 +21,8 @@ public static class SecurityEndpoints
         }).AllowAnonymous();
 
         app.MapGet("/acceso", (HttpContext context, IAntiforgery antiforgery) =>
-        {
-            var token = HtmlEncoder.Default.Encode(antiforgery.GetAndStoreTokens(context).RequestToken ?? "");
-            var returnUrl = HtmlEncoder.Default.Encode(NormalizeReturnUrl(context.Request.Query["ReturnUrl"]));
-            var failed = context.Request.Query.ContainsKey("error") ? "<p role=\"alert\">No se pudo iniciar sesión. Compruebe los datos o espere si la cuenta está bloqueada.</p>" : "";
-            return Results.Content($$"""
-                <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-                <title>Acceso | InventarioCPR</title><style>
-                body{font:1rem/1.5 system-ui,sans-serif;background:#f6f7fb;color:#24262b;min-height:100dvh;display:grid;place-items:center;margin:0;padding:1rem}
-                main{width:min(100%,27rem);background:white;border:1px solid #dee1e8;border-radius:.75rem;padding:2rem}
-                h1{font-size:1.6rem;margin:0 0 .5rem}p{color:#626773}label{display:block;margin:1rem 0 .35rem;font-weight:650}
-                input{box-sizing:border-box;width:100%;min-height:2.75rem;border:1px solid #dee1e8;border-radius:.5rem;padding:.65rem}
-                button{width:100%;min-height:2.875rem;margin-top:1.5rem;background:#6d0dff;color:white;border:0;border-radius:.5rem;font-weight:700;cursor:pointer}
-                :focus-visible{outline:2px solid #6d0dff;outline-offset:3px}
-                </style></head><body><main><h1>InventarioCPR</h1><p>Acceso para cuentas autorizadas.</p>{{failed}}
-                <form method="post" action="/acceso"><input type="hidden" name="__RequestVerificationToken" value="{{token}}">
-                <input type="hidden" name="returnUrl" value="{{returnUrl}}">
-                <label for="usuario">Usuario o correo electrónico</label><input id="usuario" name="usuario" autocomplete="username" required maxlength="256">
-                <label for="clave">Contraseña</label><input id="clave" name="clave" type="password" autocomplete="current-password" required>
-                <button type="submit">Iniciar sesión</button></form></main></body></html>
-                """, "text/html; charset=utf-8");
-        }).AllowAnonymous();
+            Html(context, AccountPages.Login(Token(context, antiforgery), NormalizeReturnUrl(context.Request.Query["ReturnUrl"]), context.Request.Query.ContainsKey("error"))))
+            .AllowAnonymous();
 
         app.MapPost("/acceso", async (HttpContext context, IAntiforgery antiforgery,
             UserManager<AccessUser> users, SignInManager<AccessUser> signIn) =>
@@ -72,40 +53,48 @@ public static class SecurityEndpoints
             return Results.Redirect("/acceso");
         }).RequireAuthorization();
 
-        app.MapGet("/acceso-denegado", () => Results.Content(
-            "No tiene permiso para acceder al inventario. Consulte al administrador.", "text/plain; charset=utf-8"))
+        app.MapGet("/acceso-denegado", (HttpContext context) => Html(context, AccountPages.Denied(), StatusCodes.Status403Forbidden))
             .RequireAuthorization();
 
-        app.MapGet("/admin/usuarios", async (HttpContext context, IAntiforgery antiforgery,
-            UserManager<AccessUser> users) =>
+        app.MapGet("/cuenta/contrasena", (HttpContext context, IAntiforgery antiforgery) => Html(context, context.Request.Query.ContainsKey("lista") && !MustChange(context.User)
+            ? AccountPages.PasswordChanged()
+            : AccountPages.Password(Token(context, antiforgery), context.User.Identity?.Name ?? "", MustChange(context.User), [])))
+            .RequireAuthorization();
+
+        app.MapPost("/cuenta/contrasena", async (HttpContext context, IAntiforgery antiforgery, AccessDbContext db,
+            UserManager<AccessUser> users, SignInManager<AccessUser> signIn, ILoggerFactory logs) =>
         {
-            var token = HtmlEncoder.Default.Encode(antiforgery.GetAndStoreTokens(context).RequestToken ?? "");
-            var accounts = await users.Users.AsNoTracking().OrderBy(x => x.UserName).Take(100).ToListAsync();
-            var html = new StringBuilder("<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Usuarios | InventarioCPR</title></head><body><main><h1>Administrar cuentas</h1><p>Las cuentas de acceso no representan empleados ni custodias de equipos.</p>");
-            html.Append("<form method='post' action='/admin/usuarios'><input type='hidden' name='__RequestVerificationToken' value='").Append(token).Append("'>")
-                .Append("<label>Usuario <input name='usuario' required maxlength='256'></label><label>Correo <input name='correo' type='email' required maxlength='256'></label>")
-                .Append("<label>Contraseña temporal <input name='clave' type='password' required autocomplete='new-password'></label>")
-                .Append("<label>Perfil <select name='perfil'><option>").Append(InventoryPolicies.Viewer)
-                .Append("</option><option>").Append(InventoryPolicies.Operator)
-                .Append("</option><option>").Append(InventoryPolicies.Administrator)
-                .Append("</option></select></label>")
-                .Append("<button type='submit'>Crear cuenta</button></form><h2>Cuentas</h2><ul>");
-            foreach (var account in accounts)
-            {
-                html.Append("<li>").Append(HtmlEncoder.Default.Encode(account.UserName ?? ""))
-                    .Append(account.IsActive ? " · Activa " : " · Desactivada ");
-                if (account.IsActive && account.Id.ToString() != users.GetUserId(context.User))
-                    html.Append("<form method='post' action='/admin/usuarios/").Append(account.Id).Append("/desactivar'>")
-                        .Append("<input type='hidden' name='__RequestVerificationToken' value='").Append(token)
-                        .Append("'><button type='submit'>Desactivar</button></form>");
-                html.Append("</li>");
-            }
-            html.Append("</ul><a href='/inventario'>Volver al inventario</a></main></body></html>");
-            return Results.Content(html.ToString(), "text/html; charset=utf-8");
-        }).RequireAuthorization(InventoryPolicies.ManageUsers);
+            if (!await ValidateAsync(context, antiforgery)) return Results.BadRequest();
+            var form = await context.Request.ReadFormAsync();
+            string current = form["actual"].ToString(), next = form["nueva"].ToString(), repeated = form["repetida"].ToString();
+            IResult Again(bool wrongCurrent, params string[] errors) => Html(context, AccountPages.Password(Token(context, antiforgery),
+                context.User.Identity?.Name ?? "", MustChange(context.User), errors, wrongCurrent), StatusCodes.Status400BadRequest);
+            if (current.Length is < 1 or > 1024 || next.Length is < 1 or > 1024) return Again(false, "Escriba la contraseña actual y la nueva.");
+            if (next != repeated) return Again(false, "Las dos contraseñas nuevas no coinciden. Escríbalas de nuevo.");
+            var account = await signIn.ValidateSecurityStampAsync(context.User);
+            if (account?.IsActive != true) { await signIn.SignOutAsync(); return Results.Redirect("/acceso"); }
+            // The same failed-attempt counter and lockout as the login page.
+            var check = await signIn.CheckPasswordSignInAsync(account, current, lockoutOnFailure: true);
+            if (check.IsLockedOut) { await signIn.SignOutAsync(); return Results.Redirect("/acceso?error=1"); }
+            if (!check.Succeeded) return Again(true, "La contraseña actual no es correcta.");
+            if (next == current) return Again(false, "La contraseña nueva debe ser distinta de la actual.");
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var changed = await users.ChangePasswordAsync(account, current, next);
+            if (changed.Succeeded && (await users.GetClaimsAsync(account)).Where(x => x.Type == MustChangePassword).ToArray() is { Length: > 0 } pending)
+                changed = await users.RemoveClaimsAsync(account, pending);
+            if (!changed.Succeeded) return Again(false, Explain(changed));
+            await tx.CommitAsync();
+            await signIn.RefreshSignInAsync(account); // Identity already replaced the security stamp: every other session ends.
+            Log(logs).LogInformation("La cuenta {Account} cambió su contraseña.", account.Id);
+            return Results.Redirect("/cuenta/contrasena?lista=1");
+        }).RequireAuthorization().RequireRateLimiting("password");
+
+        app.MapGet("/admin/usuarios", async (HttpContext context, IAntiforgery antiforgery, UserManager<AccessUser> users, AccessDbContext db) =>
+            await AccountsAsync(context, antiforgery, users, db)).RequireAuthorization(InventoryPolicies.ManageUsers);
 
         app.MapPost("/admin/usuarios", async (HttpContext context, IAntiforgery antiforgery,
-            UserManager<AccessUser> users, RoleManager<IdentityRole<Guid>> roles, AccessDbContext db) =>
+            UserManager<AccessUser> users, RoleManager<IdentityRole<Guid>> roles, AccessDbContext db, ILoggerFactory logs) =>
         {
             if (!await ValidateAsync(context, antiforgery)) return Results.BadRequest();
             var form = await context.Request.ReadFormAsync();
@@ -117,30 +106,172 @@ public static class SecurityEndpoints
                 role is not (InventoryPolicies.Administrator or InventoryPolicies.Operator or InventoryPolicies.Viewer) ||
                 !await roles.RoleExistsAsync(role)) return Results.BadRequest();
 
-            await using var tx = await db.Database.BeginTransactionAsync();
+            IdentityResult result;
             var account = new AccessUser { UserName = name, Email = email };
-            var created = await users.CreateAsync(account, password);
-            if (!created.Succeeded) return Results.BadRequest("No se pudo crear la cuenta. Compruebe nombre, correo y política de contraseña.");
-            var assigned = await users.AddToRoleAsync(account, role);
-            if (!assigned.Succeeded) return Results.BadRequest("No se pudo asignar el perfil.");
-            await tx.CommitAsync();
-            return Results.Redirect("/admin/usuarios");
+            await using (var tx = await db.Database.BeginTransactionAsync())
+            {
+                result = await users.CreateAsync(account, password);
+                if (result.Succeeded) result = await users.AddToRoleAsync(account, role);
+                if (result.Succeeded) result = await users.AddClaimAsync(account, new(MustChangePassword, "true"));
+                if (result.Succeeded) await tx.CommitAsync();
+            }
+            if (!result.Succeeded) return await AccountsAsync(context, antiforgery, users, db, Explain(result), new(name, email, role));
+            Log(logs).LogInformation("La cuenta {Actor} creó la cuenta {Account} con el perfil {Role}.", users.GetUserId(context.User), account.Id, role);
+            return Results.Redirect("/admin/usuarios?hecho=creada");
         }).RequireAuthorization(InventoryPolicies.ManageUsers);
 
-        app.MapPost("/admin/usuarios/{id:guid}/desactivar", async (Guid id, HttpContext context,
-            IAntiforgery antiforgery, UserManager<AccessUser> users) =>
+        app.MapPost("/admin/usuarios/{id:guid}/contrasena", async (Guid id, HttpContext context, IAntiforgery antiforgery,
+            UserManager<AccessUser> users, AccessDbContext db, ILoggerFactory logs) =>
         {
             if (!await ValidateAsync(context, antiforgery)) return Results.BadRequest();
-            if (users.GetUserId(context.User) == id.ToString()) return Results.BadRequest("No puede desactivar su propia cuenta.");
+            if (users.GetUserId(context.User) == id.ToString()) return Results.BadRequest("Use «Cambiar mi contraseña» para su propia cuenta.");
+            var password = (await context.Request.ReadFormAsync())["clave"].ToString();
             var account = await users.FindByIdAsync(id.ToString());
             if (account is null) return Results.NotFound();
-            account.IsActive = false;
-            var updated = await users.UpdateAsync(account);
-            if (!updated.Succeeded) return Results.BadRequest();
-            await users.UpdateSecurityStampAsync(account);
-            return Results.Redirect("/admin/usuarios");
-        }).RequireAuthorization(InventoryPolicies.ManageUsers);
+            if (!account.IsActive || password.Length > 1024) return Results.BadRequest();
+            IdentityResult result;
+            await using (var tx = await db.Database.BeginTransactionAsync())
+            {
+                result = await SetTemporaryPasswordAsync(users, account, password);
+                if (result.Succeeded) await tx.CommitAsync();
+            }
+            if (!result.Succeeded) return await AccountsAsync(context, antiforgery, users, db, Explain(result), failed: id);
+            Log(logs).LogInformation("La cuenta {Actor} restableció la contraseña de la cuenta {Account}.", users.GetUserId(context.User), id);
+            return Results.Redirect("/admin/usuarios?hecho=restablecida");
+        }).RequireAuthorization(InventoryPolicies.ManageUsers).RequireRateLimiting("password");
+
+        foreach (var active in new[] { false, true })
+            app.MapPost("/admin/usuarios/{id:guid}/" + (active ? "reactivar" : "desactivar"), async (Guid id, HttpContext context,
+                IAntiforgery antiforgery, UserManager<AccessUser> users, ILoggerFactory logs) =>
+            {
+                if (!await ValidateAsync(context, antiforgery)) return Results.BadRequest();
+                if (users.GetUserId(context.User) == id.ToString()) return Results.BadRequest("No puede desactivar su propia cuenta.");
+                var account = await users.FindByIdAsync(id.ToString());
+                if (account is null) return Results.NotFound();
+                account.IsActive = active;
+                var updated = await users.UpdateAsync(account);
+                if (!updated.Succeeded) return Results.BadRequest();
+                await users.UpdateSecurityStampAsync(account);
+                Log(logs).LogInformation("La cuenta {Actor} cambió el estado de la cuenta {Account}; activa: {Active}.", users.GetUserId(context.User), id, active);
+                return Results.Redirect("/admin/usuarios?hecho=" + (active ? "reactivada" : "desactivada"));
+            }).RequireAuthorization(InventoryPolicies.ManageUsers);
     }
+
+    /// <summary>Ends sessions of deactivated accounts and keeps accounts with a temporary password on the page where they replace it.</summary>
+    public static IApplicationBuilder UseAccountState(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    {
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var users = context.RequestServices.GetRequiredService<UserManager<AccessUser>>();
+            if ((await users.GetUserAsync(context.User))?.IsActive != true)
+            {
+                await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                if (context.Request.Path.Equals("/_session"))
+                {
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                }
+                else if (WantsPage(context.Request)) context.Response.Redirect("/acceso");
+                else context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            if (MustChange(context.User) && !Allowed.Any(x => context.Request.Path.Equals(x, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (WantsPage(context.Request)) context.Response.Redirect("/cuenta/contrasena");
+                else context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+        }
+        await next(context);
+    });
+
+    /// <summary>An exceeded limit would otherwise leave the person on an empty page.</summary>
+    internal static async ValueTask TooManyAttempts(OnRejectedContext rejected, CancellationToken ct)
+    {
+        var http = rejected.HttpContext;
+        if (!http.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)) return;
+        http.Response.ContentType = "text/html; charset=utf-8";
+        await http.Response.WriteAsync(AccountPages.TooMany(), ct);
+    }
+
+    private static bool WantsPage(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method) && request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Resets a password through Identity and requires the owner to replace it. Also used by the operations tool.</summary>
+    public static async Task<IdentityResult> SetTemporaryPasswordAsync(UserManager<AccessUser> users, AccessUser account, string password)
+    {
+        var result = await users.ResetPasswordAsync(account, await users.GeneratePasswordResetTokenAsync(account), password); // Also ends its sessions.
+        if (result.Succeeded && !(await users.GetClaimsAsync(account)).Any(x => x.Type == MustChangePassword))
+            result = await users.AddClaimAsync(account, new(MustChangePassword, "true"));
+        if (result.Succeeded) result = await users.SetLockoutEndDateAsync(account, null);
+        if (result.Succeeded) result = await users.ResetAccessFailedCountAsync(account);
+        return result;
+    }
+
+    /// <summary>Password and lockout rules, in one place for the application and the operations tool.</summary>
+    public static void Configure(IdentityOptions options)
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 14;
+        options.Password.RequireDigit = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
+    }
+
+    public const string MustChangePassword = "inventariocpr:cambiar-contrasena";
+    private static readonly string[] Allowed = ["/cuenta/contrasena", "/salir", "/healthz"];
+    private static bool MustChange(ClaimsPrincipal user) => user.HasClaim(x => x.Type == MustChangePassword);
+    private static ILogger Log(ILoggerFactory logs) => logs.CreateLogger("InventarioCPR.Cuentas");
+    private static string Token(HttpContext context, IAntiforgery antiforgery) => antiforgery.GetAndStoreTokens(context).RequestToken ?? "";
+
+    private static IResult Html(HttpContext context, string html, int status = StatusCodes.Status200OK)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Content(html, "text/html; charset=utf-8", statusCode: status);
+    }
+
+    private static async Task<IResult> AccountsAsync(HttpContext context, IAntiforgery antiforgery, UserManager<AccessUser> users, AccessDbContext db,
+        IReadOnlyCollection<string>? errors = null, AccountPages.NewAccount? input = null, Guid? failed = null)
+    {
+        var own = users.GetUserId(context.User);
+        var now = DateTimeOffset.UtcNow;
+        var rows = await db.Users.AsNoTracking().OrderByDescending(x => x.IsActive).ThenBy(x => x.UserName).Take(200).Select(x => new
+        {
+            x.Id, x.UserName, x.Email, x.IsActive, x.LockoutEnd,
+            Roles = (from link in db.UserRoles join role in db.Roles on link.RoleId equals role.Id where link.UserId == x.Id orderby role.Name select role.Name).ToList(),
+            MustChange = db.UserClaims.Any(c => c.UserId == x.Id && c.ClaimType == MustChangePassword)
+        }).ToListAsync();
+        var done = errors is not null ? null : context.Request.Query["hecho"].ToString() switch
+        {
+            "creada" => "Cuenta creada. Entregue la contraseña temporal en persona.",
+            "restablecida" => "Contraseña restablecida. Entregue la temporal en persona; deberá cambiarla al entrar.",
+            "desactivada" => "Cuenta desactivada. Sus sesiones se cerraron y su historial se conserva.",
+            "reactivada" => "Cuenta reactivada. Conserva su contraseña y su perfil.",
+            _ => null
+        };
+        return Html(context, AccountPages.Accounts(Token(context, antiforgery),
+            rows.Select(x => new AccountPages.Account(x.Id, x.UserName ?? "", x.Email ?? "", x.Roles.Count == 0 ? "Sin perfil" : string.Join(", ", x.Roles),
+                x.IsActive, x.MustChange, x.LockoutEnd > now, x.Id.ToString() == own)).ToList(),
+            input ?? new(), errors ?? [], failed, done), errors is null ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
+    }
+
+    private static string[] Explain(IdentityResult result) => result.Errors.Select(x => x.Code switch
+    {
+        nameof(IdentityErrorDescriber.PasswordTooShort) => "La contraseña necesita al menos 14 caracteres.",
+        nameof(IdentityErrorDescriber.PasswordRequiresDigit) => "Agregue al menos un número a la contraseña.",
+        nameof(IdentityErrorDescriber.PasswordRequiresNonAlphanumeric) => "Agregue al menos un símbolo a la contraseña, por ejemplo un punto o un guion.",
+        nameof(IdentityErrorDescriber.PasswordRequiresUpper) => "Agregue al menos una letra mayúscula a la contraseña.",
+        nameof(IdentityErrorDescriber.PasswordRequiresLower) => "Agregue al menos una letra minúscula a la contraseña.",
+        nameof(IdentityErrorDescriber.DuplicateUserName) => "Ya existe una cuenta con ese usuario.",
+        nameof(IdentityErrorDescriber.DuplicateEmail) => "Ya existe una cuenta con ese correo.",
+        nameof(IdentityErrorDescriber.InvalidUserName) => "El usuario solo admite letras sin acento, números, punto, guion y arroba.",
+        nameof(IdentityErrorDescriber.InvalidEmail) => "El correo no tiene un formato válido.",
+        _ => "No se pudo guardar. Actualice la página e inténtelo de nuevo."
+    }).Distinct().ToArray();
 
     private static async Task<bool> ValidateAsync(HttpContext context, IAntiforgery antiforgery)
     {

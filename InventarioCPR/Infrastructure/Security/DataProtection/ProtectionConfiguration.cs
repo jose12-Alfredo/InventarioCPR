@@ -18,10 +18,7 @@ public static class ProtectionConfiguration
             throw new InvalidOperationException("Render requiere DataProtection:UseDatabase=true y certificado de protección.");
         if (!enabled) return services; // Existing local developer key ring remains usable.
 
-        var raw = configuration.GetConnectionString("DataProtection");
-        var connection = string.IsNullOrWhiteSpace(raw)
-            ? NeonConnection.Runtime(configuration, isDevelopment)
-            : SecureConnection(raw);
+        var connection = Connection(configuration, isDevelopment);
         var certificates = new ProtectionCertificates(configuration);
         services.AddSingleton(_ => certificates);
         // Eager validation; the container owns disposal after it resolves the holder at startup.
@@ -33,6 +30,14 @@ public static class ProtectionConfiguration
             .ProtectKeysWithCertificate(certificates.Active)
             .UnprotectKeysWithAnyCertificate(certificates.All);
         return services;
+    }
+
+    internal static string Connection(IConfiguration configuration, bool isDevelopment)
+    {
+        var raw = configuration.GetConnectionString("DataProtection");
+        return string.IsNullOrWhiteSpace(raw)
+            ? NeonConnection.Runtime(configuration, isDevelopment)
+            : DatabaseEnvironment.Read(configuration, isDevelopment).Allow(SecureConnection(raw));
     }
 
     private static string SecureConnection(string raw)

@@ -1,4 +1,5 @@
 using InventarioCPR.Application.Inventory;
+using InventarioCPR.Infrastructure.Persistence;
 using InventarioCPR.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,11 @@ public sealed partial class CategoryService
         var compatible=e.RegistrationState==EquipmentRegistrationState.Definitive&&children==0&&c.IsActive&&c.Parent?.IsActive!=false&&e.CategoryId!=target;
         return new(e.Id,e.Code,e.CategoryId,CategoryPath.Of(e.Category.Parent?.Name,e.Category.Name),new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0,null,c.ParentId,c.Parent?.Name,c.Parent?.IsActive??true,children),old?.Revision??0,e.OperationsRevision,e.RegistrationRevision,compatible,
             compatible?"Se conservarán código, fotografías, clasificación empresarial, custodia y valores de origen en el historial. Complete los requisitos del destino; no se copian valores por nombre.":children>0?"Esa categoría tiene subcategorías; elija una de ellas.":"Cambio no compatible: revise el perfil, categoría activa, estado definitivo o atributos técnicos históricos que requieren correspondencia explícita.",old?.Values.Select(Fact).ToList()??[]);
+    }
+    private static async Task<string> PathAsync(InventoryDbContext db,Guid id,CancellationToken ct)
+    {
+        var names=await db.Categories.Where(x=>x.Id==id).Select(x=>new{x.Name,Main=x.Parent!=null?x.Parent.Name:null}).SingleAsync(ct);
+        return CategoryPath.Of(names.Main,names.Name);
     }
     public async Task ReclassifyAsync(Guid request,ReclassificationPreview preview,List<CharacteristicInput> values,string reason,CancellationToken ct=default,List<CharacteristicGroupInput>? groups=null)
     {
@@ -37,7 +43,7 @@ public sealed partial class CategoryService
             db.CharacteristicRevisions.Add(new(){Id=Guid.NewGuid(),EquipmentId=e.Id,CategoryId=e.CategoryId,Revision=1,RecordedAtUtc=DateTimeOffset.UtcNow,ActorId=actor.Id,ActorName=actor.Name,Reason="Categoría anterior a reclasificación"});
             await db.SaveChangesAsync(ct);
         }
-        var source=e.CategoryId;e.Category=target;e.CategoryId=target.Id;
+        var source=e.CategoryId;var from=await PathAsync(db,source,ct);var to=await PathAsync(db,target.Id,ct);e.Category=target;e.CategoryId=target.Id;
         if(e.CommercialModel is{} model)
         {
             var replacement=await db.CommercialModels.FirstOrDefaultAsync(m=>m.CategoryId==target.Id&&m.BrandId==model.BrandId&&m.Name==model.Name,ct);
@@ -50,7 +56,7 @@ public sealed partial class CategoryService
         if(!db.ChangeTracker.Entries<AssetCharacteristicRevision>().Any(x=>x.State==EntityState.Added&&x.Entity.CategoryId==target.Id))
             db.CharacteristicRevisions.Add(new(){Id=Guid.NewGuid(),EquipmentId=e.Id,CategoryId=target.Id,Revision=(old?.Revision??1)+1,RecordedAtUtc=DateTimeOffset.UtcNow,ActorId=actor.Id,ActorName=actor.Name,Reason=reason});
         e.OperationsRevision++;e.RegistrationRevision++;
-        Audit(db,request,command,actor,"Equipment",e.Id,"CategoryChange",new{CategoryId=source,e.Code},new{CategoryId=target.Id,e.Code,Reason=reason},e.Id);
+        Audit(db,request,command,actor,"Equipment",e.Id,"CategoryChange",new{CategoryId=source,Category=from,e.Code},new{CategoryId=target.Id,Category=to,e.Code,Reason=reason},e.Id);
         await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
     }
 }

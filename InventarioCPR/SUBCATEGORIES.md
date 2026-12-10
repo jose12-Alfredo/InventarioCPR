@@ -35,6 +35,25 @@ Pedido del usuario del 10/12/2026 («el sistema tiene que tener categorías y su
 - Corregido de paso: en WebKit los selectores del registro cortaban la parte inferior del texto, y los nombres muy largos sin espacios desbordaban Categorías y el expediente.
 - Capturas locales ignoradas por Git: `.impeccable/review/subcat-*`. No se probó en un iPhone físico, ni con Neon, Cloudinary o Render.
 
+## Expandir y contraer, 10/12/2026
+
+- Las principales empiezan contraídas. Un botón aparte, con flecha, abre o cierra sus subcategorías; tocar el nombre sigue abriendo la ficha.
+- La búsqueda abre sola los grupos que coinciden. Si coincide la principal se ven todas sus subcategorías; si coincide una subcategoría, solo esa. Al borrar la búsqueda cada grupo vuelve a como estaba.
+- El grupo de la categoría seleccionada permanece abierto y su botón lo indica. Crear o mover dentro de un grupo lo deja abierto.
+- El conteo de una principal suma activos y borradores de sus subcategorías. Comprobado contra la base y contra el total de Inventario con «Todo en Equipo de computación» (53). El filtro agrupado y las fichas configurables no cambiaron.
+- Accesible por teclado (Tab, Enter, espacio) con `aria-expanded` y objetivo de 44 px.
+- Verificación con datos ficticios locales: ocho pasos en Chromium y en WebKit 26, y 96 comprobaciones (cuatro vistas × seis tamaños × dos motores × datos normales y extremos) con 0 defectos por elemento, Axe 0, sin desplazamiento horizontal ni errores de página. La medición descarta el texto que la propia lista desplazable oculta, que antes daba falsas alertas. Capturas `.impeccable/review/expand-*`. Sin iPhone físico.
+
+## Candado en la base e historial, 10/12/2026
+
+Migración aditiva `20261210172516_OperationalReadiness`, SQL en `Infrastructure/Persistence/Migrations/OperationalReadiness.review.sql`. **Aplicada el 10/12/2026 en Neon `test-migracion-inicial`** con autorización («Sí, actualizar pruebas»): 44 tablas y 1656 filas conservadas. Las 14 revisiones anteriores quedaron sin clasificación inventada. No repetirla.
+
+- PostgreSQL rechaza ciclos, terceros niveles, activos en una categoría que agrupa y subcategorías en una con activos. Los cambios de jerarquía se hacen de a uno, así dos movimientos simultáneos no pueden formar un ciclo.
+- Si al migrar hubiera un conflicto previo, la migración se detiene sin cambiar nada. No renumera, agrupa ni corrige por su cuenta.
+- `asset_characteristic_revisions` guarda `MainCategoryName` y `CategoryName`. Las completa la base al insertar y no se pueden modificar. Las revisiones anteriores quedan vacías: la pantalla las reconstruye solo desde movimientos auditados; si no alcanzan, dice «Clasificación anterior no registrada».
+- El retroceso se niega si la base es de producción o si ya hay clasificaciones guardadas.
+- Pruebas: `CategoryIntegrityTests` y `SubcategoryTests`, con escrituras directas, concurrencia y actualización desde la versión anterior.
+
 ## Migración en Neon, 10/12/2026
 
 - Destino comprobado antes de escribir: rama `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, base `neondb`, TLS VerifyFull; única pendiente, esta migración.

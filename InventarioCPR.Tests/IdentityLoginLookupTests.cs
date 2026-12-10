@@ -13,8 +13,7 @@ public sealed class IdentityLoginLookupTests
     [DatabaseFact]
     public async Task ExistingAdministratorCanBeFoundByEmailWithoutTreatingEmailAsUserName()
     {
-        var configuration = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
-        var connection = NeonConnection.DevelopmentApp(configuration);
+        var connection = await TestDatabase.RemoteAsync(TestDatabase.Settings());
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContext<AccessDbContext>(options => options.UseNpgsql(connection));

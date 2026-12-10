@@ -1,5 +1,15 @@
 # Preparación final y actualización del servicio Render existente
 
+## Vigente desde el 10/12/2026 — leer primero
+
+- **Puesta en marcha con datos reales, variables de Render y rutina de cada actualización:** `InventarioCPR/PRODUCTION_SETUP.md`. Prevalece sobre todo lo que sigue, que se conserva como antecedente.
+- **La versión con candado, historial, entornos y cuentas requiere publicación manual en Render.** Su migración `20261210172516_OperationalReadiness` **ya está aplicada en la base de pruebas** (10/12/2026). Cualquier otra base la necesita antes de publicar, o **la aplicación no arranca**.
+- Auto-Deploy apagado por el usuario el 10/12/2026. Mantenerlo así: un push a `main` no debe publicar solo.
+- Orden para publicarla contra la base de pruebas: Auto-Deploy en Off → commit y push → publicación manual con *Clear build cache & deploy* → comprobación. Render no necesita variables nuevas mientras use la base de pruebas.
+- El contenedor contiene solo la aplicación web. La consola de operaciones nunca se publica.
+
+## Antecedentes
+
 **Estado vigente — asignaciones contextuales, 03/12/2026:** `20261201210110_ContextualAssignments` **ya aplicada exclusivamente en test-migracion-inicial/br-flat-smoke-b4kdmosq**, endpoint ep-raspy-dream-b476uukh/neondb/VerifyFull. Ahora8Inventory+1Identity+1DP, cero pendientes. **No ejecutar migraciones para publicar en esta rama**. Suite real122/0/0, UI102checks en seis tamaños, conservación44tablas e Impeccable/delta ship. Commit/push main autorizado tras cierre Release/secretos/diff; conservar configuración/Auto-Deploy/credenciales/DP, sin deploy manual. El push puede activar Auto-Deploy existente; no cambiarlo. Ver `InventarioCPR/CONTEXTUAL_ASSIGNMENTS.md`.
 
 **Excepción permanente del entorno ficticio:** usuario confirmó que todos los datos actuales son ficticios; no exigir backup completo/ensayo de restauración antes de cada migración ordinaria mientras siga siendo exclusivamente pruebas. Mantener destino autorizado, revisión SQL y conservación/postflight. Fingerprints no son respaldo restaurable. No extender esta excepción a datos reales, production o limpieza destructiva. El runbook inferior es histórico: sus pasos de apagar Auto-Deploy/deploy manual/cambios de variables no forman parte de esta autorización ni deben ejecutarse por rutina.
@@ -174,6 +184,8 @@ La cadena `ConnectionStrings__Database` se valida con TLS `VerifyFull`. Guardarl
 - Configurar el health check de Render en `/healthz`. Devuelve solo estado HTTP y no consulta Neon ni Cloudinary.
 
 ## Un eventual destino production — fuera del alcance de este plan
+
+> **Desde el 10/12/2026** la estrategia vigente para datos reales es `InventarioCPR/PRODUCTION_SETUP.md`: proyecto Neon nuevo en lugar de la rama `production`, certificado nuevo, carpeta y clave propias en Cloudinary y publicación manual. Lo que sigue es el antecedente. La excepción de respaldo del entorno ficticio no se aplica a la base real.
 
 El contenedor no aplica migraciones al iniciar. Esta preparación no conecta ni modifica esa rama. Una futura activación empresarial en otro destino necesitará autorización separada para:
 

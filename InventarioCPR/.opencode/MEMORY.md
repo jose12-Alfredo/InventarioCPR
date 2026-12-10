@@ -1,5 +1,19 @@
 # MEMORY — InventarioCPR
 
+## Trabajo vigente — preparación para la operación real (en GitHub)
+
+- Commit y push a `main` autorizados por el usuario el 10/12 («Sí, ya lo apagué»), con Auto-Deploy apagado en Render según confirmó. La publicación en Render la hace el usuario a mano.
+- 10/12 el usuario autorizó preparar en local todo el código previo a inventariar CPRSA, DMA y MAA. Guía completa y pasos exactos: `PRODUCTION_SETUP.md`.
+- **Decidido e implementado:** candado de dos niveles en PostgreSQL, clasificación histórica guardada en cada revisión, ficha de entorno por base, guardia única de pruebas, cambio y restablecimiento de contraseña con Identity, y consola `InventarioCPR.Operations` (preparar, respaldar, restaurar, actualizar).
+- Migración `20261210172516_OperationalReadiness`: **aplicada el 10/12 en Neon `test-migracion-inicial`** con autorización («Sí, actualizar pruebas») y marcada `Pruebas`. Antes se copió la base cifrada y se ensayó en local. 44 tablas y 1656 filas idénticas; 225 reglas, funciones y migraciones iguales al ensayo; 28 triggers habilitados. La versión nueva arranca en local contra esa base. La publicada siguió respondiendo `/healthz` y `/acceso`; sus pantallas internas no se recorrieron.
+- Estrategia: proyecto Neon nuevo, mismo Render con publicación manual, misma cuenta Cloudinary con carpeta y clave propias (su política prohíbe varias cuentas), certificado nuevo, dos cuentas de base limitadas.
+- Ensayo local completo con producción simulada (PostgreSQL con TLS, aplicación publicada, cuenta limitada), respaldo y recuperación idénticos. Cloudinary real, Neon real y iPhone físico: sin probar.
+- Identity 10.0.16 desde el 10/12 (CVE-2026-136581), con EF Core 10.0.16 como dependencia. Suite 172/0/10 y aplicación publicada comprobada en local. El SQL revisado de migraciones aplicadas conserva su anotación 10.0.9: no regenerarlo; `ReviewedScript` ignora solo esa versión.
+- Límite de acceso de 5 intentos por minuto global, conservado.
+- Expandir/contraer en Categorías: terminado. Detalle en `SUBCATEGORIES.md`.
+- PostgreSQL local en `%USERPROFILE%\InventarioCPR-dev`, puerto 55443; se apaga al terminar cada tarea.
+- Consulta de solo lectura a la rama de pruebas: PostgreSQL 18.7, 12 MB, 23 categorías, 81 definitivos, 13 borradores, 1 cuenta.
+
 ## Categorías y subcategorías — migrada y publicada
 
 - 10/12 usuario pidió categorías/subcategorías y aprobó el diseño («Sí, implementar»). `EquipmentCategory.ParentId` opcional, dos niveles, ficha/activos/historial intactos en la subcategoría. Migración aditiva `20261210151642_CategoryParents` y `CategoryParents.review.sql`; **aplicada 10/12 en Neon `test-migracion-inicial`** con autorización («Sí, aplicar en Neon»): 9 Inventory, 0 pendientes, huellas de 44 tablas idénticas salvo el historial de migraciones. Reglas, pantallas y límites en `SUBCATEGORIES.md`.

@@ -17,11 +17,12 @@ public sealed class IdentityAccessConcurrencyTests
     [DatabaseFact]
     public async Task OverlappingCircuitPermissionChecksSafelyUseTheScopedIdentityContext()
     {
-        var configuration = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
+        var configuration = TestDatabase.Settings();
+        var connection = await TestDatabase.RemoteAsync(configuration);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAuthorization(InventoryPolicies.Configure);
-        services.AddDbContext<AccessDbContext>(options => options.UseNpgsql(NeonConnection.DevelopmentApp(configuration)));
+        services.AddDbContext<AccessDbContext>(options => options.UseNpgsql(connection));
         services.AddIdentity<AccessUser, IdentityRole<Guid>>().AddEntityFrameworkStores<AccessDbContext>();
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();

@@ -42,6 +42,6 @@ public sealed class MigrationTestDbContextFactory : IDesignTimeDbContextFactory<
         }
 
         return new InventoryDbContext(new DbContextOptionsBuilder<InventoryDbContext>()
-            .UseNpgsql(test.ConnectionString).Options);
+            .UseNpgsql(DatabaseEnvironment.RequireTesting(test.ConnectionString)).Options);
     }
 }

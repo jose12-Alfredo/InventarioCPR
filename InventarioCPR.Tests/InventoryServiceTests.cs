@@ -43,22 +43,9 @@ public sealed class InventoryServiceTests
     [DatabaseFact(persistsData: true)]
     public async Task RegistrationSurvivesNewContextAndTechnicalEditKeepsHistory()
     {
-        var configuration = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
-        var raw = configuration.GetConnectionString("NeonDevelopmentApp")
-            ?? throw new InvalidOperationException("Configure NeonDevelopmentApp en User Secrets.");
-        var expected = configuration["NeonMigrationTest:ExpectedHost"];
-        var app = new NpgsqlConnectionStringBuilder(raw) { SslMode = SslMode.VerifyFull };
-        var host = (app.Host ?? "").Replace("-pooler.", ".", StringComparison.OrdinalIgnoreCase);
-        if (!string.Equals(expected?.Replace("-pooler.", ".", StringComparison.OrdinalIgnoreCase), host,
-                StringComparison.OrdinalIgnoreCase) || app.Database != "neondb")
-            throw new InvalidOperationException("El endpoint de development no es el aprobado.");
-        var main = configuration.GetConnectionString("NeonDirect");
-        if (!string.IsNullOrWhiteSpace(main) &&
-            (new NpgsqlConnectionStringBuilder(main).Host ?? "").Replace("-pooler.", ".") == host)
-            throw new InvalidOperationException("El endpoint de desarrollo coincide con production.");
-
-        var options = new DbContextOptionsBuilder<InventoryDbContext>().UseNpgsql(app.ConnectionString).Options;
-        await RemotePhotoFixture.AssertTargetAsync(app.ConnectionString);
+        var configuration = TestDatabase.Settings();
+        var connection = await TestDatabase.RemoteAsync(configuration);
+        var options = new DbContextOptionsBuilder<InventoryDbContext>().UseNpgsql(connection).Options;
         var firstFactory = new PooledDbContextFactory<InventoryDbContext>(options);
         var first = RemotePhotoFixture.CreateService(firstFactory, configuration, new StubInventoryAccess());
         var code = "PRUEBA_" + Guid.NewGuid().ToString("N")[..12];

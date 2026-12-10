@@ -23,7 +23,7 @@ internal static class RemotePhotoFixture
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Inventory:PhotosEnabled"] = "true", ["Security:EnableIdentity"] = "true",
-            ["Cloudinary:TestAssetFolder"] = Environment.GetEnvironmentVariable("INVENTARIOCPR_VALIDATION_PHOTO_FOLDER")
+            ["Cloudinary:AssetFolder"] = Environment.GetEnvironmentVariable("INVENTARIOCPR_VALIDATION_PHOTO_FOLDER")
                 ?? "inventariocpr-pruebas/asignaciones-20261117"
         }).Build();
 
@@ -33,24 +33,9 @@ internal static class RemotePhotoFixture
         return new InventoryService(factory, config, access, new CloudinaryPhotoStorage(config, new FixtureHttpClients()));
     }
 
-    internal static async Task AssertTargetAsync(string connection)
-    {
-        var target = new NpgsqlConnectionStringBuilder(connection);
-        if (target.Host != "ep-raspy-dream-b476uukh-pooler.c-6.us-east-2.aws.neon.tech" || target.Database != "neondb" || target.SslMode != SslMode.VerifyFull)
-            throw new InvalidOperationException("El destino no es la rama autorizada con TLS estricto.");
-        await using var pg = new NpgsqlConnection(connection);
-        await pg.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT current_setting('neon.branch_id',true),current_setting('neon.endpoint_id',true)", pg);
-        await using var reader = await command.ExecuteReaderAsync();
-        await reader.ReadAsync();
-        if (reader.GetString(0) != "br-flat-smoke-b4kdmosq" || reader.GetString(1) != "ep-raspy-dream-b476uukh")
-            throw new InvalidOperationException("La identidad remota no coincide con la autorización.");
-    }
-
     internal static async Task FinalizeAsync(IConfiguration original, Guid id)
     {
-        var connection = NeonConnection.DevelopmentApp(original);
-        await AssertTargetAsync(connection);
+        var connection = await TestDatabase.RemoteAsync(original);
         var config = PhotoConfiguration(original);
         var services = new ServiceCollection().AddLogging();
         services.AddHttpContextAccessor();

@@ -25,11 +25,7 @@ public sealed class DataProtectionPostgresTests
     [LocalProtectionPostgresFact]
     public async Task IsolatedPostgresMigrationAndEncryptedKeyRingSurviveProviderRestart()
     {
-        var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("INVENTARIOCPR_DP_LOCAL_POSTGRES"));
-        // Explicitly reject external hosts, multi-host strings, sockets and preselected application databases.
-        if (admin.Host is not ("localhost" or "127.0.0.1" or "::1") || admin.Database != "postgres" || admin.Port <= 0)
-            throw new InvalidOperationException("La prueba exige host loopback y base administrativa postgres.");
-        admin.Pooling = false;
+        var admin = TestDatabase.LocalAdmin("INVENTARIOCPR_DP_LOCAL_POSTGRES");
         admin.Timeout = 5;
         admin.IncludeErrorDetail = false;
         var database = "inventariocpr_dp_test_" + Guid.NewGuid().ToString("N");

@@ -9,27 +9,7 @@ public sealed class InitialInventoryMigrationTests
 {
     private static async Task<NpgsqlConnection> OpenTestBranchAsync()
     {
-        var configuration = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
-        var raw = configuration.GetConnectionString("NeonMigrationTest");
-        var expectedHost = configuration["NeonMigrationTest:ExpectedHost"];
-        if (string.IsNullOrWhiteSpace(raw) || string.IsNullOrWhiteSpace(expectedHost))
-            throw new InvalidOperationException("Configure NeonMigrationTest y ExpectedHost con el endpoint confirmado de test-migracion-inicial en User Secrets.");
-
-        var test = new NpgsqlConnectionStringBuilder(raw) { SslMode = SslMode.VerifyFull };
-        var normalHost = (test.Host ?? "").Replace("-pooler.", ".", StringComparison.OrdinalIgnoreCase);
-        var expected = expectedHost.Replace("-pooler.", ".", StringComparison.OrdinalIgnoreCase);
-        if (!string.Equals(normalHost, expected, StringComparison.OrdinalIgnoreCase) || test.Database != "neondb")
-            throw new InvalidOperationException("La conexión de prueba no coincide con el endpoint y base autorizados.");
-
-        var defaultRaw = configuration.GetConnectionString("NeonDirect");
-        if (!string.IsNullOrWhiteSpace(defaultRaw))
-        {
-            var mainHost = (new NpgsqlConnectionStringBuilder(defaultRaw).Host ?? "").Replace("-pooler.", ".", StringComparison.OrdinalIgnoreCase);
-            if (string.Equals(mainHost, normalHost, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("La conexión de prueba apunta al mismo endpoint que NeonDirect.");
-        }
-
-        var connection = new NpgsqlConnection(test.ConnectionString);
+        var connection = new NpgsqlConnection(await TestDatabase.RemoteAsync(TestDatabase.Settings(), direct: true));
         await connection.OpenAsync();
         return connection;
     }

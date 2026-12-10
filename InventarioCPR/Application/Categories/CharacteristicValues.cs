@@ -95,15 +95,17 @@ public sealed partial class CategoryService
         }
         string Signature(IEnumerable<AssetCharacteristicValue> data,IEnumerable<AssetCharacteristicGroupRow> rows)=>string.Join("|",data.Select(v=>string.Join(";",v.DefinitionId,v.TextValue,v.IntegerValue,v.DecimalValue,v.DateValue,v.BooleanValue,v.IsSelection,v.GroupRowId is{} id?rows.Single(r=>r.Id==id).OccurrenceId:null,string.Join(",",v.Selections.Select(s=>s.OptionId).Order()))).Order())+string.Join("|",rows.OrderBy(r=>r.SortOrder).Select(r=>$"{r.GroupKey}:{r.OccurrenceId}:{r.SortOrder}"));
         var changed=old is null?values.Count>0||groupRows.Count>0:old.CategoryId!=e.CategoryId||Signature(previousValues,previousRows)!=Signature(values,groupRows);
-        if(!changed)return;
+        // A completed registration always leaves its classification on record, even when its form has no fields.
+        if(!changed&&!(finalize&&old is null))return;
         var actor=await access.RequireWriteActorAsync();
         db.CharacteristicRevisions.Add(new(){Id=Guid.NewGuid(),EquipmentId=e.Id,CategoryId=e.CategoryId,Revision=(old?.Revision??0)+1,RecordedAtUtc=DateTimeOffset.UtcNow,ActorId=actor.Id,ActorName=actor.Name,Reason=finalize?"Finalización del activo":"Edición de características",Values=values,GroupRows=groupRows});
     }
     public async Task<IReadOnlyList<CharacteristicHistory>> HistoryAsync(Guid id,CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).ThenInclude(x=>x.Parent).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
+        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
             .Where(x=>x.EquipmentId==id).OrderByDescending(x=>x.Revision).Take(100).ToListAsync(ct);
-        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,CategoryPath.Of(x.Category.Parent?.Name,x.Category.Name),x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(v=>{var fact=Fact(v);var group=v.GroupRowId is{} rid?x.GroupRows.Single(r=>r.Id==rid):null;return group is null?fact:fact with{Label=$"{group.GroupKey} · fila {group.SortOrder+1} · {fact.Label}"};}).ToList())).ToList();
+        var past=await ClassificationHistory.LoadAsync(db,rows.Where(x=>x.CategoryName is null).Select(x=>x.Category),ct);
+        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,x.CategoryName is{} name?CategoryPath.Of(x.MainCategoryName,name):past.At(x.Category,x.RecordedAtUtc),x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(v=>{var fact=Fact(v);var group=v.GroupRowId is{} rid?x.GroupRows.Single(r=>r.Id==rid):null;return group is null?fact:fact with{Label=$"{group.GroupKey} · fila {group.SortOrder+1} · {fact.Label}"};}).ToList())).ToList();
     }
 }

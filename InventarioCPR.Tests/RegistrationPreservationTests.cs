@@ -23,13 +23,9 @@ public sealed class RegistrationPreservationTests
     [RegistrationDatabaseFact]
     public async Task HiddenMetadataPartialRamAndExcelSourceSurviveEditingAndNewTechnicalRevisions()
     {
-        var config = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
-        var raw = NeonConnection.DevelopmentApp(config);
-        if (config["NeonDevelopmentApp:BranchConfirmed"] != "test-migracion-inicial" ||
-            new NpgsqlConnectionStringBuilder(raw).Host?.Replace("-pooler.", ".") != "ep-raspy-dream-b476uukh.c-6.us-east-2.aws.neon.tech")
-            throw new InvalidOperationException("La conexión no es la rama de pruebas aprobada.");
+        var config = TestDatabase.Settings();
+        var raw = await TestDatabase.RemoteAsync(config);
         var options = new DbContextOptionsBuilder<InventoryDbContext>().UseNpgsql(raw).Options;
-        await RemotePhotoFixture.AssertTargetAsync(raw);
         var factory = new PooledDbContextFactory<InventoryDbContext>(options);
         var id = Guid.NewGuid();
         await using (var seed = await factory.CreateDbContextAsync())

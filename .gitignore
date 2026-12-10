@@ -71,3 +71,9 @@ test-results/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Backups never belong in the repository
+*.icpr
+*.dump
+*.backup
+respaldos/

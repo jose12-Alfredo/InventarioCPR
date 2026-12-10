@@ -157,6 +157,30 @@
     font-size: 0.72rem;
 }
 
+.user-copy a,
+.user-space > a {
+    display: flex;
+    align-items: center;
+    min-height: 1.5rem;
+    font-size: 0.8rem;
+}
+
+@media (pointer: coarse) {
+    .user-copy a,
+    .user-space > a {
+        min-height: 2.75rem;
+    }
+}
+
+.mobile-menu__account {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 0.65rem 0;
+    border-top: 1px solid var(--cpr-border);
+}
+
 .user-space {
     display: flex;
     align-items: center;

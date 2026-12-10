@@ -1,5 +1,7 @@
 @page "/inventario"
 @using InventarioCPR.Components.Inventory
+@using InventarioCPR.Infrastructure.Persistence
+@inject IConfiguration Configuration
 
 <PageTitle>Inventario | InventarioCPR</PageTitle>
 
@@ -8,7 +10,7 @@
         <h1>Inventario</h1>
         <p>Consulte expedientes y registre activos de cualquier categoría.</p>
     </div>
-    <StatusBadge Tone="progress">Datos ficticios · rama de pruebas</StatusBadge>
+    @if (!DatabaseEnvironment.Production(Configuration)) { <StatusBadge Tone="progress">Datos ficticios · entorno de pruebas</StatusBadge> }
 </div>
 
 <TechnicalFormPreview @rendermode="InteractiveServer" />

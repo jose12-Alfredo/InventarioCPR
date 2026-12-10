@@ -18,11 +18,7 @@ public sealed class PhotoPostgresTests
 {
     private static async Task<NpgsqlConnection> OpenAsync()
     {
-        var configuration = new ConfigurationBuilder().AddUserSecrets("InventarioCPR-local").Build();
-        var raw = NeonConnection.DevelopmentApp(configuration);
-        if (configuration["NeonDevelopmentApp:BranchConfirmed"] != "test-migracion-inicial" ||
-            new NpgsqlConnectionStringBuilder(raw).Host?.Replace("-pooler.", ".") != "ep-raspy-dream-b476uukh.c-6.us-east-2.aws.neon.tech")
-            throw new InvalidOperationException("El destino no coincide con el autorizado para las fotografías.");
+        var raw = await TestDatabase.RemoteAsync(TestDatabase.Settings());
         var connection = new NpgsqlConnection(raw);
         await connection.OpenAsync();
         return connection;

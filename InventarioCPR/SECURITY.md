@@ -1,5 +1,30 @@
 # Acceso y seguridad de InventarioCPR
 
+## Estado vigente — cuentas, entornos y respaldos, 10/12/2026
+
+**Cuentas, con ASP.NET Core Identity y sin migración**
+
+- «Cambiar contraseña» en el menú: pide la actual, valida la nueva y renueva la sesión. Las demás sesiones de esa persona se cierran.
+- Administración de usuarios: crear, restablecer contraseña, desactivar y reactivar. La contraseña que pone el administrador es temporal: mientras no se cambie, la cuenta no accede a ninguna otra pantalla (marca `inventariocpr:cambiar-contrasena`).
+- Sin cambios: 14 caracteres con mayúscula, minúscula, número y símbolo; bloqueo de 15 minutos tras 5 fallos; perfiles Administrador, Sistemas y Consulta; antifalsificación en cada formulario. No se puede desactivar la cuenta propia; así queda siempre al menos un administrador.
+- Una cuenta desactivada con una página abierta vuelve al acceso. Demasiados intentos muestran «Espere un minuto», no una página vacía.
+- El registro del servidor anota quién hizo cada cambio por identificador, sin contraseñas. Es el registro de Render, no un historial permanente en la base.
+- Si nadie puede entrar como administrador: tarea `administrador` de `InventarioCPR.Operations`, con la conexión propietaria. No hay recuperación por correo.
+
+**Entornos.** La aplicación compara la ficha permanente de la base con la configuración y no arranca si no coinciden. Las pruebas automatizadas rechazan toda base marcada como producción. Tabla de casos en `PRODUCTION_SETUP.md`, sección 3.
+
+**Cuenta de base limitada.** En producción la aplicación usa `inventariocpr_app`: no es propietaria de las tablas, no puede borrar activos ni historial, ni apagar protecciones. Los respaldos usan `inventariocpr_respaldo`, de solo lectura.
+
+**Respaldos.** AES-256-GCM con clave derivada de una contraseña (PBKDF2-SHA256, 600 000 vueltas) y una clave distinta por archivo. Incluyen huellas de contraseñas y el certificado: tratarlos como secretos. La contraseña del respaldo no se puede recuperar.
+
+**Riesgos conocidos**
+
+- [CVE-2026-136581](https://github.com/advisories/GHSA-47j5-f64q-w7xc), moderado, sobre passkeys, que no se usan: paquetes actualizados a 10.0.16 el 10/12/2026. Falta que Render construya con la imagen `aspnet:10.0` vigente.
+- El límite de acceso es de 5 intentos por minuto para toda la aplicación, no por persona.
+- Las dos claves de Cloudinary, real y de pruebas, llegan a la misma cuenta.
+
+Evidencia: `AccountSecurityTests`, `EnvironmentSeparationTests`, `OperationsTests` y recorridos reales en Chromium y WebKit 26 en seis tamaños.
+
 ## Preparación final30/11 — estado efectivo y límites
 
 Build/PublishRelease y revisión de archivos versionables aprobados; no certificados privados/secretos detectados en candidatos ni paquete. Tres contextos al día,42tablas/1145filas,1cuentaIdentity/2clavesDP conservadas. C+A/B privados disponibles localmente/vigentes y descifrado comprobado; no regenerar ni retirar históricos. CredencialNeonresuelta según confirmación del titular17/11: contrastar solo estado/consumidores, no repetir rotación/reset por rutina.

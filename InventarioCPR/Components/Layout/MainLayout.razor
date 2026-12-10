@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@using InventarioCPR.Infrastructure.Persistence
 @inject IConfiguration Configuration
 
 <a class="skip-link" href="#main-content">Saltar al contenido</a>
@@ -15,7 +16,8 @@
         <NavMenu />
         <div class="sidebar-foot">
             <span class="sidebar-foot__mark" aria-hidden="true"></span>
-            <span>Inventario local<br /><small>Solo datos de prueba</small></span>
+            @if (DatabaseEnvironment.Production(Configuration)) { <span>Inventario operativo<br /><small>Información real</small></span> }
+            else { <span>Entorno de pruebas<br /><small>Solo datos ficticios</small></span> }
         </div>
     </aside>
 
@@ -28,6 +30,7 @@
                 </summary>
                 <div class="mobile-menu__panel">
                     <NavMenu />
+                    @if (Configuration.GetValue("Security:EnableIdentity", true)) { <a class="mobile-menu__account" href="/cuenta/contrasena">Cambiar mi contraseña</a> }
                 </div>
             </details>
 
@@ -41,7 +44,7 @@
                 <AuthorizeView>
                     <Authorized Context="account">
                         <div class="user-space" aria-label="Espacio de usuario">
-                            <span class="user-copy"><strong>@account.User.Identity?.Name</strong></span>
+                            <span class="user-copy"><strong>@account.User.Identity?.Name</strong><a href="/cuenta/contrasena">Cambiar contraseña</a></span>
                             @if (account.User.IsInRole("Administrador")) { <a href="/admin/usuarios">Usuarios</a> }
                             <form action="/salir" method="post"><AntiforgeryToken /><button class="btn btn-secondary" type="submit">Cerrar sesión</button></form>
                         </div>

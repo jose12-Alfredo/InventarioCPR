@@ -97,6 +97,7 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         Audit(db,input.RequestId,input,actor,"Category",c.Id,"CategorySave",before,new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix,c.ParentId,c.Revision});
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
         catch(DbUpdateException e)when(e.InnerException is PostgresException{SqlState:PostgresErrorCodes.UniqueViolation}){throw new InventoryValidationException(input.ParentId is null?"Ya existe ese código o nombre de categoría.":"Esa categoría ya tiene una subcategoría con ese nombre.");}
+        catch(DbUpdateException e)when(e.InnerException is PostgresException{SqlState:PostgresErrorCodes.CheckViolation,ConstraintName:"category_two_levels"}){throw new InventoryValidationException("La agrupación cambió mientras guardaba. Actualice y revise la categoría principal.");}
         return c.Id;
     }
     /// <summary>Two levels only. Runs under the catalog advisory lock and locks the parent row, which also

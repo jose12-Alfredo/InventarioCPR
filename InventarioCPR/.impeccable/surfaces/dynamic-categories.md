@@ -33,4 +33,4 @@ Impeccable context/craft-floor/Operate consultados; detector sin hallazgos. Revi
 
 ## Extensión de subcategorías, 2026-12-10
 
-Aprobada por el usuario. Lista agrupada, «Pertenece a» y sección Subcategorías en la principal, sin nueva identidad ni tokens. Evidencia y límites en `SUBCATEGORIES.md`.
+Aprobada por el usuario. Lista agrupada, «Pertenece a» y sección Subcategorías en la principal, sin nueva identidad ni tokens. Los grupos se expanden con un botón propio, empiezan contraídos y se abren al buscar o seleccionar. Evidencia y límites en `SUBCATEGORIES.md`.

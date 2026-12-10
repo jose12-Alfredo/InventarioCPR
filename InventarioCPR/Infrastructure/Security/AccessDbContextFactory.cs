@@ -28,6 +28,6 @@ public sealed class AccessDbContextFactory : IDesignTimeDbContextFactory<AccessD
             throw new InvalidOperationException("El destino de Identity no es la rama de pruebas aprobada.");
 
         return new AccessDbContext(new DbContextOptionsBuilder<AccessDbContext>()
-            .UseNpgsql(test.ConnectionString, x => x.MigrationsHistoryTable("__AuthMigrationsHistory")).Options);
+            .UseNpgsql(InventarioCPR.Infrastructure.Persistence.DatabaseEnvironment.RequireTesting(test.ConnectionString), x => x.MigrationsHistoryTable("__AuthMigrationsHistory")).Options);
     }
 }

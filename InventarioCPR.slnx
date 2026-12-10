@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="InventarioCPR.Operations/InventarioCPR.Operations.csproj" />
   <Project Path="InventarioCPR.Tests/InventarioCPR.Tests.csproj" />
   <Project Path="InventarioCPR/InventarioCPR.csproj" />
 </Solution>

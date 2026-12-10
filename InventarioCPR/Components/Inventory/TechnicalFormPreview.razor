@@ -173,7 +173,7 @@
                     else if (detailTab == 1) {
                         @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {FormatCapacity(d.Capacity,d.Unit)}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
                         <h3>Características de la categoría</h3>
-                        @if(characteristicHistory.FirstOrDefault() is{} latest){<dl class="inventory-workbench__facts">@foreach(var fact in latest.Values){<div><dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd></div>}</dl>}else{<p>No hay valores adicionales registrados.</p>}
+                        @if(characteristicHistory.FirstOrDefault() is{Values.Count:>0} latest){<dl class="inventory-workbench__facts">@foreach(var fact in latest.Values){<div><dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd></div>}</dl>}else{<p>No hay valores adicionales registrados.</p>}
                         @if(characteristicHistory.Count>0){<details><summary>Historial de características</summary>@foreach(var snapshot in characteristicHistory){<h4>Revisión @snapshot.Revision · @snapshot.Category</h4><p>@snapshot.AtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @snapshot.Actor · @snapshot.Reason</p><dl>@foreach(var fact in snapshot.Values){<dt>@fact.Label @fact.Unit</dt><dd>@fact.Value</dd>}</dl>}</details>}
                         @if(specializedHistory.Count>0){<details><summary>Historial especializado conservado</summary><ul>@foreach(var line in specializedHistory){<li>@line</li>}</ul></details>}
                         @if(canWrite){<ReclassifyAsset EquipmentId="details.Id" Changed="ReclassifiedAsync" />}
@@ -200,7 +200,7 @@
         <div>
             <h2 id="technical-preview-title">@(editingId is null ? quick ? "Registro rápido" : "Nuevo activo" : editingIsDraft ? "Retomar borrador" : "Editar activo")</h2>
             <p id="form-summary"><span aria-hidden="true">*</span> Requerido para finalizar.@if(editingIsDraft){<span> Puede guardar un borrador incompleto.</span>}</p>
-            @if (!canWrite) { <p role="status">Solo lectura: su perfil o la rama de pruebas no permiten guardar.</p> }
+            @if (!canWrite) { <p role="status">Solo lectura: su perfil o la configuración del servidor no permiten guardar.</p> }
         </div>
         <button type="button" class="technical-preview__close" aria-label="Cerrar formulario" title="Cerrar formulario" disabled="@(saving || photoBusy)" @onclick="RequestCloseAsync"><AppIcon Name="close" /></button>
     </header>

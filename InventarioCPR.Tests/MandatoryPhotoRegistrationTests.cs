@@ -295,6 +295,7 @@ public sealed class MandatoryPhotoRegistrationTests
         public Task<bool> CanWriteAsync() => Task.FromResult(AllowWrite);
         public Task EnsureReadAsync() => Task.CompletedTask;
         public Task EnsureWriteAsync() => AllowWrite ? Task.CompletedTask : throw new UnauthorizedAccessException();
+        public Task<InventoryActor> RequireWriteActorAsync() => Task.FromResult(new InventoryActor(Guid.Parse("11111111-1111-1111-1111-111111111111"), "Actor local"));
     }
     sealed class PhotoAccess(Guid actor) : IPhotoAccess
     {
@@ -328,9 +329,8 @@ public sealed class MandatoryPhotoRegistrationTests
         public static async Task<Fixture> Create(bool migrate = true)
         {
             var f = new Fixture();
-            var admin = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("INVENTARIOCPR_REGISTRATION_LOCAL_POSTGRES"));
-            if (admin.Host is not ("127.0.0.1" or "localhost" or "::1") || admin.Database != "postgres") throw new InvalidOperationException("Solo PostgreSQL local desechable.");
-            admin.Pooling = false;f.admin = admin.ConnectionString; f.database = "inventariocpr_registration_test_" + Guid.NewGuid().ToString("N");
+            var admin = TestDatabase.LocalAdmin("INVENTARIOCPR_REGISTRATION_LOCAL_POSTGRES");
+            f.admin = admin.ConnectionString; f.database = "inventariocpr_registration_test_" + Guid.NewGuid().ToString("N");
             await using var c = new NpgsqlConnection(f.admin); await c.OpenAsync();
             await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{f.database}\"", c); await cmd.ExecuteNonQueryAsync();
             admin.Database = f.database; f.Connection = admin.ConnectionString;

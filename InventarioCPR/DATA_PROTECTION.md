@@ -1,5 +1,7 @@
 # Data Protection — implementación y preparación de publicación
 
+> Para la base de datos reales se usará un certificado nuevo, sin C, A ni B, que siguen perteneciendo a la base de pruebas. Ver `PRODUCTION_SETUP.md`. Sin ejecutar todavía. El respaldo de `InventarioCPR.Operations` incluye el llavero y la carpeta de certificados; en el ensayo local una sesión abierta siguió siendo válida en la base recuperada.
+
 Estado actualizado al **17 de noviembre de 2026**: validado contra Neon real exclusivamente en `test-migracion-inicial`, migración aplicada y dos claves cifradas conservadas. C definitivo ya está creado, RSA3072 hasta 2028-11-13; A/B históricos se conservan para lectura. La auditoría actual no tiene pendientes ni cambios de modelo y no escribió claves. La configuración efectiva de Render debe contrastarse antes de actualizar; no se modificó en esta preparación. Pasos/variables/reversión vigentes en `../DEPLOYMENT.md`, evidencia en `DATA_PROTECTION_NEON_VALIDATION.md` y `ASSIGNMENTS_NEON_VALIDATION.md`. Este documento sustituye el diseño antiguo `/var/data/keys`; no generar otro certificado ni repetir migraciones por rutina.
 
 ## Arquitectura

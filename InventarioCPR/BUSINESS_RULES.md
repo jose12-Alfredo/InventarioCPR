@@ -62,6 +62,26 @@ Vista previa, registro rápido/completo y edición usan las mismas definiciones 
 
 Reclasificación se evalúa por configuración y datos conservados, no por Computer/General. Conserva código/ID, fotos, empresas/área, custodia e historial; valida requisitos destino sin inventar datos. Las estructuras informáticas históricas siguen accesibles aunque no haya un control activo para editarlas.
 
+### RN-137 — Separación entre datos reales y pruebas (confirmada 10/12/2026; rige desde el primer activo real)
+
+Producción nunca será un entorno de pruebas. No se eliminarán datos empresariales para ejecutar pruebas. Las migraciones se validarán primero en desarrollo. Las modificaciones en producción requerirán autorización. Los respaldos y la recuperación deberán estar contemplados. Procedimiento en `PRODUCTION_SETUP.md`.
+
+### RN-138 — Integridad de la jerarquía de categorías (confirmada e implementada en local 10/12/2026)
+
+La base de datos impide, sin depender de la pantalla: referencias circulares, más de dos niveles, activos dentro de una categoría que agrupa y subcategorías dentro de una que ya tiene activos. También cuando dos personas guardan a la vez. Un conflicto se rechaza completo; nunca se corrige solo.
+
+### RN-139 — Clasificación histórica (confirmada e implementada en local 10/12/2026)
+
+Cada registro del historial de características guarda la categoría principal y la subcategoría que el activo tenía en ese momento. Mover o renombrar una categoría no cambia lo ya guardado. Los registros anteriores a esta regla solo se completan cuando un movimiento guardado lo demuestra; si no, se muestra «Clasificación anterior no registrada».
+
+### RN-140 — Contraseñas y cuentas (confirmada e implementada en local 10/12/2026)
+
+Cada persona cambia su propia contraseña escribiendo la actual. Al crear una cuenta o restablecerla, el administrador pone una contraseña temporal que debe cambiarse al entrar, antes de usar el sistema. Cambiar, restablecer o desactivar cierra las sesiones anteriores. Las cuentas se desactivan, no se borran, y pueden reactivarse. Nadie puede desactivar su propia cuenta, así que siempre queda quien administre.
+
+### RN-141 — Respaldo antes de actualizar (confirmada e implementada en local 10/12/2026)
+
+Toda actualización de estructura de la base real exige un respaldo completo y comprobado, con las fotografías originales. Después se comprueba que cada fila anterior siga igual. Una recuperación solo se escribe en una base vacía.
+
 ## Decisión vigente — categorías dinámicas (2026-11-27)
 
 **Validación real posterior aprobada:** usuario autorizó/aplicó exclusivamente DynamicAssetCategories en test-migracion-inicial tras identidad/SQL/respaldo recuperable. Cuatro categorías ficticias creadas desde UI, valores/fotos/custodias/historia comprobados;99tests Release y162checks responsive aprobados. Datos anteriores conservados; no categorías empresariales definitivas, cambios DP/production ni commit/push/despliegue. Evidencia `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`. Esta autorización puntual supera únicamente la restricción inicial de acceso/migración a esa rama de la fase local siguiente.

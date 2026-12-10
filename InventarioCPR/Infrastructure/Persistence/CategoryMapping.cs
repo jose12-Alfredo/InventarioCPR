@@ -5,6 +5,7 @@ namespace InventarioCPR.Infrastructure.Persistence;
 
 public sealed partial class InventoryDbContext
 {
+    public DbSet<DatabaseIdentity> DatabaseIdentities => Set<DatabaseIdentity>();
     public DbSet<CategoryAttributeOption> AttributeOptions => Set<CategoryAttributeOption>();
     public DbSet<AssetCharacteristicRevision> CharacteristicRevisions => Set<AssetCharacteristicRevision>();
     public DbSet<AssetCharacteristicValue> CharacteristicValues => Set<AssetCharacteristicValue>();
@@ -30,6 +31,15 @@ public sealed partial class InventoryDbContext
             e.Property(x => x.Icon).HasMaxLength(30).HasDefaultValue("inventory");
             e.Property(x => x.IsActive).HasDefaultValue(true);
         });
+        model.Entity<DatabaseIdentity>(e =>
+        {
+            e.ToTable("database_identity", t =>
+            {
+                t.HasCheckConstraint("CK_database_identity_single", "\"Slot\" = 1");
+                t.HasCheckConstraint("CK_database_identity_environment", "\"Environment\" IN ('Produccion','Pruebas')");
+            });
+            e.HasKey(x => x.Slot); e.Property(x => x.Slot).ValueGeneratedNever(); e.Property(x => x.Environment).HasMaxLength(20);
+        });
         model.Entity<CategoryAttributeDefinition>(e =>
         {
             e.Property(x => x.Help).HasMaxLength(1000);e.Property(x => x.IsActive).HasDefaultValue(true);
@@ -47,6 +57,7 @@ public sealed partial class InventoryDbContext
         {
             e.ToTable("asset_characteristic_revisions");e.HasKey(x=>x.Id);e.HasAlternateKey(x=>new{x.Id,x.CategoryId});
             e.HasIndex(x=>new{x.EquipmentId,x.Revision}).IsUnique();e.Property(x=>x.ActorName).HasMaxLength(256);e.Property(x=>x.Reason).HasMaxLength(1000);
+            e.Property(x=>x.CategoryName).HasMaxLength(100).ValueGeneratedOnAdd();e.Property(x=>x.MainCategoryName).HasMaxLength(100).ValueGeneratedOnAdd();
             e.HasOne(x=>x.Equipment).WithMany().HasForeignKey(x=>x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x=>x.Category).WithMany().HasForeignKey(x=>x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         });

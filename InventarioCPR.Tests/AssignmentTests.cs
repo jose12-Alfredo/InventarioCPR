@@ -363,9 +363,8 @@ public sealed class AssignmentTests
         public InventoryDbContext Db()=>new(new DbContextOptionsBuilder<InventoryDbContext>().UseNpgsql(Connection).Options);
         public static async Task<Fixture> Create(bool legacy=false)
         {
-            var f=new Fixture();var cs=new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("INVENTARIOCPR_ASSIGNMENTS_LOCAL_POSTGRES"));
-            if(cs.Host is not("127.0.0.1" or "localhost" or "::1")||cs.Database!="postgres")throw new InvalidOperationException("Solo base desechable local.");
-            cs.Pooling=false;f.admin=cs.ConnectionString;f.database="inventariocpr_custody_test_"+Guid.NewGuid().ToString("N");await using var c=new NpgsqlConnection(f.admin);await c.OpenAsync();await using(var cmd=new NpgsqlCommand($"CREATE DATABASE \"{f.database}\"",c))await cmd.ExecuteNonQueryAsync();cs.Database=f.database;f.Connection=cs.ConnectionString;
+            var f=new Fixture();var cs=TestDatabase.LocalAdmin("INVENTARIOCPR_ASSIGNMENTS_LOCAL_POSTGRES");
+            f.admin=cs.ConnectionString;f.database="inventariocpr_custody_test_"+Guid.NewGuid().ToString("N");await using var c=new NpgsqlConnection(f.admin);await c.OpenAsync();await using(var cmd=new NpgsqlCommand($"CREATE DATABASE \"{f.database}\"",c))await cmd.ExecuteNonQueryAsync();cs.Database=f.database;f.Connection=cs.ConnectionString;
             using(var db=f.Db())
             {
                 if(legacy)

@@ -24,8 +24,14 @@
         <div class="category-admin__selected"><strong>@(exists?Current?.Path??name:Parent is{} np?$"Nueva subcategoría de {np.Name}":asSubcategory?"Nueva subcategoría":"Nueva categoría")</strong><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-expanded="@(showCatalog?"true":"false")" @onclick="()=>showCatalog=!showCatalog">Cambiar categoría</button></div>
         <div class="category-admin__layout @(showCatalog?"is-choosing":"")">
         <section class="category-admin__catalog" aria-label="Catálogo de categorías">
-            <label for="category-search">Buscar categoría</label><input id="category-search" disabled="@(!ready)" @bind="search" @bind:event="oninput" />
-            <ul class="category-admin__list">@foreach(var c in FilteredCategories.Where(c=>c.ParentId is null)){var subs=FilteredCategories.Where(s=>s.ParentId==c.Id).ToList();<li @key="c.Id" class="@(c.IsGroup?"category-admin__group":null)">@CatalogButton(c)@if(subs.Count>0){<ul class="category-admin__sublist" aria-label="@($"Subcategorías de {c.Name}")">@foreach(var s in subs){<li @key="s.Id">@CatalogButton(s)</li>}</ul>}</li>}</ul>
+            <label for="category-search">Buscar categoría</label><input id="category-search" disabled="@(!ready)" @bind="search" @bind:event="oninput" @bind:after="closedInSearch.Clear" />
+            <ul class="category-admin__list">@foreach(var c in FilteredCategories.Where(c=>c.ParentId is null)){var subs=FilteredCategories.Where(s=>s.ParentId==c.Id).ToList();
+                <li @key="c.Id" class="@(c.IsGroup?"category-admin__group":null)">
+                    @if(!c.IsGroup){@CatalogButton(c)}
+                    else{var open=IsOpen(c.Id);var held=c.Id==SelectedGroup;
+                        <div class="category-admin__group-head">@CatalogButton(c)<button type="button" class="category-admin__toggle" disabled="@(!ready||held)" aria-expanded="@(open?"true":"false")" aria-controls="@($"subs-{c.Id:N}")" aria-label="@($"Subcategorías de {c.Name}")" title="@(held?"Abierta: contiene la categoría seleccionada":open?"Contraer":"Expandir")" @onclick="()=>Toggle(c.Id)"><AppIcon Name="chevron" /></button></div>
+                        <ul id="@($"subs-{c.Id:N}")" class="category-admin__sublist" hidden="@(!open)" aria-label="@($"Subcategorías de {c.Name}")">@foreach(var s in subs){<li @key="s.Id">@CatalogButton(s)</li>}</ul>}
+                </li>}</ul>
             @if(!FilteredCategories.Any()){<p role="status">No hay categorías con ese nombre. Cambie la búsqueda o cree una nueva.</p>}
         </section>
         <section class="category-admin__editor" aria-label="Ficha de categoría">
@@ -91,12 +97,17 @@
     private CategoryItem? Parent=>categories.FirstOrDefault(c=>c.Id.ToString()==parent);
     private IEnumerable<CategoryItem> FilteredCategories=>categories.Where(c=>Matches(c)||c.IsGroup&&categories.Any(s=>s.ParentId==c.Id&&Matches(s)));
     private bool Matches(CategoryItem c)=>c.Path.Contains(search,StringComparison.OrdinalIgnoreCase);
+    // Groups start closed. The selected category's group stays open, and a search opens every group it matches.
+    private readonly HashSet<Guid> opened=[],closedInSearch=[];
+    private Guid? SelectedGroup=>(Current is{} c?c.ParentId??c.Id:Parent?.Id);
+    private bool IsOpen(Guid group)=>group==SelectedGroup||(string.IsNullOrWhiteSpace(search)?opened.Contains(group):!closedInSearch.Contains(group));
+    private void Toggle(Guid group){var set=string.IsNullOrWhiteSpace(search)?opened:closedInSearch;if(!set.Remove(group))set.Add(group);}
     // Where a category may go: main categories that hold no assets themselves, plus its current parent.
     private IEnumerable<CategoryItem> ParentOptions(Guid? child)=>categories.Where(c=>c.ParentId is null&&c.Id!=child&&(c.IsActive&&c.Definitives+c.Drafts==0||c.Id.ToString()==parent&&child is not null));
     private IEnumerable<CategoryItem> Movable(Guid target)=>categories.Where(c=>c.ParentId is null&&!c.IsGroup&&c.Id!=target);
-    private static string Plural(int n,string one,string many)=>$"{n} {(n==1?one:many)}";
+    private static string Plural(int n,string one,string many)=>$"{n} {(n==1?one:many)}"; // No break between a number and its noun.
     private static string Counts(CategoryItem c)=>$"{Plural(c.Definitives,"activo","activos")} · {Plural(c.Drafts,"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";
-    private string GroupCounts(CategoryItem c){var subs=categories.Where(s=>s.ParentId==c.Id).ToList();return $"{Plural(subs.Count,"subcategoría","subcategorías")} · {Plural(subs.Sum(s=>s.Definitives),"activo","activos")}{(c.IsActive?"":" · Inactiva")}";}
+    private string GroupCounts(CategoryItem c){var subs=categories.Where(s=>s.ParentId==c.Id).ToList();return $"{Plural(subs.Count,"subcategoría","subcategorías")} · {Plural(subs.Sum(s=>s.Definitives),"activo","activos")} · {Plural(subs.Sum(s=>s.Drafts),"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";}
     private RenderFragment CatalogButton(CategoryItem c)=>@<button disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" @onclick="()=>SelectCategory(c.Id)"><strong>@c.Name</strong><span>@(c.IsGroup?GroupCounts(c):Counts(c))</span></button>;
     private IEnumerable<LibraryItem> FilteredLibrary=>library.Where(l=>(l.Name+" "+l.Specification.Help+" "+l.Specification.Unit+" "+string.Join(" ",l.UsedBy??[])).Contains(librarySearch,StringComparison.OrdinalIgnoreCase)&&(libraryFilter==""||l.Specification.Kind==libraryFilter));
     protected override async Task OnInitializedAsync()=>await LoadInitialData();
@@ -116,7 +127,7 @@
     private async Task NewSubcategory(){var main=Current is{} c?c.ParentId??c.Id:(Guid?)null;var options=ParentOptions(null).ToList();await NewCategory(options.Any(p=>p.Id==main)?main:options.Count==1?options[0].Id:null);if(!exists)asSubcategory=true;}
     private Task OpenSubcategory(Guid sub)=>Work(()=>Open(sub));
     private async Task SelectCategory(Guid selected){if(!await Leave())return;await Work(async()=>{await Open(selected);if(Current?.IsGroup==true)tab=0;showCatalog=false;});}
-    private async Task Open(Guid selected){var schema=await Service.SchemaAsync(selected);var c=schema.Category;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);}
+    private async Task Open(Guid selected){var schema=await Service.SchemaAsync(selected);var c=schema.Category;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);}
     private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch(Exception ex){LogInitializationFailure(ex,"operation");error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
     private Task SaveCategory()=>Work(async()=>{await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active,assetPrefix,Parent?.Id));var created=!exists;await Refresh();await Open(id);var main=created&&parent=="";tab=main||Current?.IsGroup==true?0:1;message=main?"Categoría guardada. Agregue subcategorías aquí o configure su ficha en Características.":Current?.IsGroup==true?"Categoría guardada.":parent==""?"Categoría guardada. Añada las características que necesite.":$"Guardada en «{Parent?.Name}». Añada las características que necesite.";});
     private async Task MoveHere(CategoryItem main){if(!await Leave())return;await Work(async()=>{var c=categories.Single(x=>x.Id.ToString()==moving);await Service.SaveCategoryAsync(new(Guid.NewGuid(),c.Id,c.Revision,c.Code,c.Name,c.Description,c.Icon,c.Profile,c.IsActive,c.AssetCodePrefix,main.Id));await Refresh();await Open(main.Id);message=$"«{c.Name}» ahora está en «{main.Name}». Sus activos y códigos no cambiaron.";});}

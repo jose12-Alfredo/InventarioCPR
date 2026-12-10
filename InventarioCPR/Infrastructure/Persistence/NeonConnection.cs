@@ -52,6 +52,7 @@ public static class NeonConnection
 
     public static string Runtime(IConfiguration configuration, bool isDevelopment)
     {
+        var environment = DatabaseEnvironment.Read(configuration, isDevelopment);
         if (isDevelopment) return DevelopmentApp(configuration);
 
         var raw = configuration.GetConnectionString("Database");
@@ -67,6 +68,6 @@ public static class NeonConnection
         if (string.IsNullOrWhiteSpace(connection.Host) || string.IsNullOrWhiteSpace(connection.Database))
             throw new InvalidOperationException("La conexión de producción requiere host y base de datos.");
 
-        return connection.ConnectionString;
+        return environment.Allow(connection.ConnectionString);
     }
 }

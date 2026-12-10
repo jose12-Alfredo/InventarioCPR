@@ -1,5 +1,34 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Regla permanente — producción y datos reales
+
+Aprobada por el usuario el 10/12/2026. Rige **desde el momento en que se registre el primer activo real** y no admite excepciones por conveniencia:
+
+- **Producción nunca será un entorno de pruebas.**
+- **No se eliminarán datos empresariales para ejecutar pruebas.**
+- **Las migraciones se validarán primero en desarrollo.**
+- **Las modificaciones en producción requerirán autorización.**
+- **Los respaldos y la recuperación deberán estar contemplados.**
+
+Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SETUP.md`. Los datos reales irán a un proyecto Neon nuevo y vacío; la base actual queda para desarrollo y pruebas, sin borrarla ni copiar sus activos. Las pruebas automatizadas nunca deben poder alcanzar la base real. No asumir que todos los datos remotos siguen siendo ficticios: confirmar el destino antes de cualquier escritura.
+
+## Trabajo vigente — preparación para la operación real, 10/12/2026 (en GitHub)
+
+- Usuario autorizó **preparar localmente** los cambios de código previos a la puesta en marcha. Siguen prohibidos: servicios remotos, crear el proyecto operativo en Neon, modificar Cloudinary, Render o credenciales reales, ejecutar migraciones remotas y eliminar información. Cada paso remoto de `PRODUCTION_SETUP.md` requiere su propia autorización.
+- Migración `20261210172516_OperationalReadiness` **ya aplicada** el 10/12 en Neon `test-migracion-inicial` («Sí, actualizar pruebas») y base marcada `Pruebas` de forma permanente; 44 tablas y 1656 filas conservadas, cero pendientes. No repetirla ni modificarla. Commit y push a `main` autorizados por el usuario el 10/12 («Sí, ya lo apagué»), con Auto-Deploy apagado en Render según confirmó. La publicación en Render la hace el usuario a mano.
+- También incluye expandir y contraer en Categorías (evidencia en `SUBCATEGORIES.md`).
+
+## Regla permanente — entornos, pruebas y actualizaciones
+
+- **Identidad de la base.** Cada base lleva una ficha permanente (`database_identity`: `Produccion` o `Pruebas`, más un identificador). La aplicación la compara con `Operation:Environment` y `Operation:DatabaseId` antes de iniciar. No debilitar esa comprobación ni deducir el entorno por el nombre de la base o del servidor.
+- **Pruebas.** Toda prueba obtiene su base desde `InventarioCPR.Tests/TestDatabase.cs`; no leer conexiones, User Secrets ni servidores en otro archivo. `EnvironmentSeparationTests` lo comprueba sobre el código fuente. Una base marcada `Produccion` se rechaza siempre.
+- **Categorías.** Los dos niveles los impone PostgreSQL. No evitar los triggers ni cambiar `ParentId` o `CategoryId` con `RepeatableRead`. La clasificación histórica la escribe la base al insertar la revisión; nunca rellenarla ni corregirla con la categoría actual.
+- **Cuentas.** Solo ASP.NET Core Identity. No crear contraseñas, sesiones ni permisos paralelos.
+- **Migraciones nuevas.** Solo agregan. Nunca eliminar ni reinicializar la base operativa como parte de una actualización. Una migración con tablas nuevas debe funcionar con la cuenta limitada `inventariocpr_app`, que no puede borrar ni cambiar estructura; si un módulo necesita borrar filas, declararlo en `Setup.PermitAsync` y justificarlo.
+- **Respaldos.** Usar `InventarioCPR.Operations`. Toda actualización de producción respalda antes, con fotografías originales incluidas. Nunca guardar respaldos, conexiones ni contraseñas dentro del repositorio.
+- **Rutina para cada módulo nuevo:** desarrollo local → datos ficticios → respaldo → validación de la migración → publicación autorizada → comprobación. Detalle en `PRODUCTION_SETUP.md`, sección 8.
+- Estas reglas valen igual para Claude y Codex: ambos leen este archivo.
+
 ## Categorías y subcategorías — migrada y publicada
 
 - Usuario aprobó 10/12 («Sí, implementar») dos niveles: categoría principal › subcategoría. La ficha, activos, códigos, fotos e historial siguen en la categoría del activo; una principal con subcategorías solo agrupa y nunca recibe activos. No agrupar automáticamente: decide el usuario. Reglas y evidencia en `SUBCATEGORIES.md` (suite 136/0/10, ambos motores, seis tamaños).
@@ -83,8 +112,9 @@
 - Suite real **122 aprobadas / 0 fallidas / 0 omitidas**. Navegador HTTPS7485 con Neon/Cloudinary reales: **102 comprobaciones estado/viewport** (60 recorridos + 36 suplementarias + 6 delta), seis tamaños, sin violaciones Axe detectadas, overflow ni errores de página. Impeccable fresco/delta: ship; foco al cancelar/reutilizar, error resuelto y nombres completos corregidos. Detalle y límites en `CONTEXTUAL_ASSIGNMENTS.md`.
 - Conservación final: 44 tablas anteriores, filas originales intactas y contadores solo crecientes; Identity/DP/historiales previos exactos. 83→92 activos, 38→47 fotos; nueve altas/nueve fotos ficticias (cinco UI, cuatro de dos ejecuciones de suite). La suite se repitió justificadamente tras corregir el snapshot del área elegida en una confirmación conjunta;122/0/0 final y regresiones de área asignada/cambiada/retirada verificadas. Manifiesto externo exacto, sin limpieza. No modificar production, configuración Render/Auto-Deploy, credenciales ni Data Protection; no deploy manual. El push puede activar el Auto-Deploy existente.
 
-### Regla permanente de respaldo para este entorno ficticio
+### Regla de respaldo para el entorno ficticio (solo la base de pruebas)
 
+- **Alcance desde el 10/12/2026:** vale únicamente para `test-migracion-inicial`. En la base real se respalda y se comprueba antes de toda migración; prevalece «Regla permanente — producción y datos reales».
 - El usuario confirmó que **todos los datos actuales son ficticios**. Mientras el entorno siga siendo exclusivamente de pruebas, no exigir un respaldo completo ni ensayo de restauración antes de cada migración ordinaria. Mantener verificación de rama/endpoint/base/TLS, revisión de SQL, autorización, conservación y comprobación posterior. Los hashes de filas no son un respaldo restaurable.
 - Esta excepción no se extiende a datos empresariales reales, production ni una futura operación destructiva de limpieza. Al comenzar a utilizar datos reales, revisar la política de respaldo/recuperación antes de cambios que los afecten. Conservar fixtures/fotos hasta autorización específica por IDs.
 

@@ -137,8 +137,18 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CategoryName")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("EquipmentId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("MainCategoryName")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(1000)
@@ -501,6 +511,32 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.ToTable("companies", null, t =>
                         {
                             t.HasCheckConstraint("CK_company_name", "length(btrim(\"Name\")) > 0 AND \"Revision\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.DatabaseIdentity", b =>
+                {
+                    b.Property<short>("Slot")
+                        .HasColumnType("smallint");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DatabaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Slot");
+
+                    b.ToTable("database_identity", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_database_identity_environment", "\"Environment\" IN ('Produccion','Pruebas')");
+
+                            t.HasCheckConstraint("CK_database_identity_single", "\"Slot\" = 1");
                         });
                 });
 

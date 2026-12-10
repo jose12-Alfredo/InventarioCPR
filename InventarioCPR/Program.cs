@@ -399,18 +399,7 @@ if (identityEnabled)
     builder.Services.AddDbContext<AccessDbContext>(options =>
         options.UseNpgsql(NeonConnection.Runtime(builder.Configuration, builder.Environment.IsDevelopment()),
             x => x.MigrationsHistoryTable("__AuthMigrationsHistory")));
-    builder.Services.AddIdentity<AccessUser, IdentityRole<Guid>>(options =>
-    {
-        options.User.RequireUniqueEmail = true;
-        options.Password.RequiredLength = 14;
-        options.Password.RequireDigit = true;
-        options.Password.RequireNonAlphanumeric = true;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireLowercase = true;
-        options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-        options.Lockout.AllowedForNewUsers = true;
-    }).AddEntityFrameworkStores<AccessDbContext>().AddDefaultTokenProviders();
+    builder.Services.AddIdentity<AccessUser, IdentityRole<Guid>>(SecurityEndpoints.Configure).AddEntityFrameworkStores<AccessDbContext>().AddDefaultTokenProviders();
     builder.Services.ConfigureApplicationCookie(options =>
     {
         options.Cookie.HttpOnly = true;
@@ -430,6 +419,10 @@ if (identityEnabled)
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     }));
+    // Per signed-in account; Identity also counts each wrong current password towards the lockout.
+    builder.Services.AddRateLimiter(options => options.AddPolicy("password", context =>
+        RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })));
     builder.Services.AddRateLimiter(options => options.AddPolicy("photo-writes", context =>
         System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
             context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous",
@@ -440,6 +433,7 @@ if (identityEnabled)
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = SecurityEndpoints.TooManyAttempts;
         options.AddConcurrencyLimiter("photo-downloads", limiter =>
         {
             limiter.PermitLimit = 4;
@@ -468,6 +462,15 @@ var app = builder.Build();
 
 if (renderDeployment) app.UseForwardedHeaders();
 
+// Before any other query: the database itself must confirm that it belongs to this environment.
+var databaseEnvironment = DatabaseEnvironment.Read(app.Configuration, app.Environment.IsDevelopment());
+await databaseEnvironment.VerifyAsync(NeonConnection.Runtime(app.Configuration, app.Environment.IsDevelopment()));
+if (app.Configuration.GetValue<bool>("DataProtection:UseDatabase") && !string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("DataProtection")))
+    await databaseEnvironment.VerifyAsync(ProtectionConfiguration.Connection(app.Configuration, app.Environment.IsDevelopment()));
+await using (var inventoryDb = await app.Services.GetRequiredService<IDbContextFactory<InventoryDbContext>>().CreateDbContextAsync())
+    if ((await inventoryDb.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("Hay migraciones de Inventario pendientes. Aplíquelas con autorización antes de publicar esta versión; no se aplican al iniciar.");
+
 if (identityEnabled)
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -494,25 +497,7 @@ if (identityEnabled)
     app.UseRouting();
     app.UseAuthentication();
     app.UseRateLimiter();
-    app.Use(async (context, next) =>
-    {
-        if (context.User.Identity?.IsAuthenticated == true)
-        {
-            var users = context.RequestServices.GetRequiredService<UserManager<AccessUser>>();
-            if ((await users.GetUserAsync(context.User))?.IsActive != true)
-            {
-                await context.SignOutAsync(IdentityConstants.ApplicationScheme);
-                if (context.Request.Path.Equals("/_session"))
-                {
-                    context.Response.Headers.CacheControl = "no-store";
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                }
-                else context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return;
-            }
-        }
-        await next(context);
-    });
+    app.UseAccountState();
     app.UseAuthorization();
 }
 
