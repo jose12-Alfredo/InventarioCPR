@@ -55,7 +55,7 @@
                     <div class="field">
                         <label for="inventory-category">Categoría</label>
                         <select id="inventory-category" disabled="@(!interactiveReady)" @bind="categoryFilter" @bind:after="ApplyFiltersAsync">
-                            <option value="">Todas</option>@foreach(var c in categoryOptions){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
+                            <option value="">Todas</option><CategoryOptions Items="categoryOptions" AllowGroups="true" />
                         </select>
                     </div>
                     <div class="field">
@@ -101,11 +101,11 @@
                                 <tr @key="row.Id" data-equipment-id="@row.Id" class="@(isSelected ? "is-selected" : null)" tabindex="0" aria-current="@(isSelected ? "true" : null)" aria-label="@row.Code, @row.Name. Abrir expediente" @onclick="() => OpenAsync(row.Id)" @onkeydown="e => HandleRowKeyDownAsync(e, row.Id)">
                                     <td>
                                         @if (PhotoAvailable(row.PhotoUrl)) { <img class="inventory-workbench__thumbnail" src="@row.PhotoUrl" alt="Fotografía de @row.Name" @onerror="() => MarkPhotoUnavailable(row.PhotoUrl)" /> }
-                                        else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" role="img" aria-label="Sin fotografía disponible"><AppIcon Name="@CategoryIconFor(row.Category)" /></span> }
+                                        else { <span class="inventory-workbench__thumbnail inventory-workbench__thumbnail--@categoryKey" role="img" aria-label="Sin fotografía disponible"><AppIcon Name="@CategoryIconFor(row)" /></span> }
                                     </td>
                                     <td><strong class="inventory-workbench__code" title="@row.Code">@row.Code</strong></td>
                                     <td><span class="inventory-workbench__equipment"><strong title="@row.Name">@row.Name</strong><small title="@ModelLine(row)">@ModelLine(row)</small><small>Prop.: @(row.OwnerCompany ?? "Sin empresa") · Uso: @(row.UsingCompany ?? "Sin registrar")</small></span></td>
-                                    <td><span class="inventory-workbench__category" title="@row.Category">@row.Category</span></td>
+                                    <td><span class="inventory-workbench__category">@row.CategoryPath</span></td>
                                     <td><span class="inventory-workbench__category">@(row.Area ?? "Sin área")</span></td>
                                     <td><span class="inventory-workbench__category">@(row.Responsible ?? "Sin asignar")</span></td>
                                     <td>@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)</td>
@@ -121,7 +121,7 @@
                     {
                          <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
                              <InventoryAssetCard Row="row" Action="@(showDrafts ? "Retomar borrador" : "Ver expediente")"
-                                 PhotoIcon="@CategoryIconFor(row.Category)" ShowArea="true" Draft="showDrafts"
+                                 PhotoIcon="@CategoryIconFor(row)" ShowArea="true" Draft="showDrafts"
                                  Disabled="@(!interactiveReady)" Selected="OpenAsync" Condition="@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)" />
                         </li>
                     }
@@ -235,12 +235,23 @@
                 </div>
                 <div class="field technical-preview__category">
                     <label for="technical-category">Categoría <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span></label>
-                    <select id="technical-category" required disabled="@(editingId is not null && !editingIsDraft)" @bind="selectedCategory" @bind:after="CategoryChangedAsync" aria-describedby="@(editingId is not null ? "technical-category-help" : null)">
+                    <select id="technical-category" required disabled="@(editingId is not null && !editingIsDraft)" value="@mainCategory" @onchange="MainCategoryChangedAsync" aria-describedby="@(editingId is not null ? "technical-category-help" : null)">
                         <option value="">Seleccione una categoría</option>
-                        @foreach(var c in categoryOptions.Where(c=>c.IsActive||c.Id.ToString()==selectedCategory)){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
+                        @foreach(var c in MainCategories){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
                     </select>
                     @if (editingId is not null) { <small id="technical-category-help">@(editingIsDraft ? "Puede cambiar la categoría mientras sea borrador." : "La categoría se conserva después del alta.")</small> }
                 </div>
+                @if (MainCategory is { IsGroup: true } main)
+                {
+                <div class="field technical-preview__category technical-preview__subcategory">
+                    <label for="technical-subcategory">Subcategoría <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span></label>
+                    <select id="technical-subcategory" @key="main.Id" required disabled="@(editingId is not null && !editingIsDraft)" @bind="selectedCategory" @bind:after="CategoryChangedAsync" aria-describedby="@(SubcategoryMissing && error == CategoryProblem ? "technical-subcategory-error" : null)" aria-invalid="@(SubcategoryMissing && error == CategoryProblem ? "true" : null)">
+                        <option value="">Seleccione una subcategoría</option>
+                        @foreach(var c in Subcategories){<option value="@c.Id">@c.Name @(!c.IsActive?"(inactiva)":"")</option>}
+                    </select>
+                    @if (SubcategoryMissing && error == CategoryProblem) { <small id="technical-subcategory-error" class="technical-preview__feedback--error">@error</small> }
+                </div>
+                }
                 <div class="field">
                     <label for="asset-name">Nombre descriptivo <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerido para finalizar</span></label>
                     <input id="asset-name" type="text" autocomplete="off" maxlength="200" @bind="assetName" @bind:event="oninput" />
@@ -415,7 +426,15 @@
     private int characteristicRevision;
     private EquipmentInput specificInput=new(){ExplicitSpecificWrites=true};
     private bool HasKind(string kind)=>categorySchema?.Fields.Any(f=>f.IsActive&&f.ControlKind==kind)==true;
-    private string CategoryIconFor(string name)=>categoryOptions.FirstOrDefault(c=>c.Name==name)?.Icon??CategoryIcon(CategoryKey(name));
+    private string CategoryIconFor(EquipmentRow row)=>categoryOptions.FirstOrDefault(c=>c.Id==row.CategoryId)?.Icon??CategoryIcon(CategoryKey(row.Category));
+    private string mainCategory="";
+    private CategoryItem? MainCategory=>categoryOptions.FirstOrDefault(c=>c.Id.ToString()==mainCategory);
+    private IEnumerable<CategoryItem> MainCategories=>categoryOptions.Where(c=>c.ParentId is null&&(c.Id.ToString()==mainCategory||c.IsActive&&(!c.IsGroup||categoryOptions.Any(s=>s.ParentId==c.Id&&s.IsActive))));
+    private IEnumerable<CategoryItem> Subcategories=>MainCategory is{} main?categoryOptions.Where(c=>c.ParentId==main.Id&&(c.IsActive||c.Id.ToString()==selectedCategory)):[];
+    private bool SubcategoryMissing=>selectedCategory==""&&MainCategory is{IsGroup:true};
+    private string? CategoryProblem=>SubcategoryMissing?$"Elija la subcategoría de «{MainCategory!.Name}» para continuar.":null;
+    private Task MainCategoryChangedAsync(ChangeEventArgs e){mainCategory=e.Value?.ToString()??"";selectedCategory=MainCategory is{IsGroup:true}?"":mainCategory;return CategoryChangedAsync();}
+    private void SyncMainCategory()=>mainCategory=categoryOptions.FirstOrDefault(c=>c.Id.ToString()==selectedCategory)is{} chosen?(chosen.ParentId??chosen.Id).ToString():"";
     private async Task CategoryChangedAsync(){categorySchema=Guid.TryParse(selectedCategory,out var id)?await CategoryCatalog.SchemaAsync(id):null;specificInput=new(){ExplicitSpecificWrites=true,Characteristics=CurrentCharacteristics};dirty=true;}
     private void SpecificChanged(string kind){dirty=true;}
     private void CharacteristicsChanged()=>dirty=true;
@@ -654,7 +673,7 @@
     {
         if (activeTab == 0 && string.IsNullOrWhiteSpace(selectedCategory))
         {
-            error = "Seleccione una categoría para ver sus características. El código y el nombre pueden completarse antes de finalizar.";
+            error = CategoryProblem ?? "Seleccione una categoría para ver sus características. El código y el nombre pueden completarse antes de finalizar.";
             focusErrorRequested = true;
             return;
         }
@@ -822,7 +841,7 @@
         editingId = null;
         draftKey = Guid.NewGuid(); draftRevision = 0; editingIsDraft = true; readiness = null;
         details = null;
-        selectedCategory = "";
+        selectedCategory = mainCategory = "";
         categorySchema=null;characteristicDrafts.Clear();characteristicRevision=0;characteristicHistory=[];
         specificInput=new(){ExplicitSpecificWrites=true};
         assetCode = assetName = null;
@@ -853,6 +872,7 @@
             selectedCategory = input.CategoryId?.ToString()??categoryOptions.FirstOrDefault(c=>c.Name==details.Input.Category)?.Id.ToString()??input.Category;
             if(!Guid.TryParse(selectedCategory,out _))selectedCategory=categoryOptions.FirstOrDefault(c=>c.Code.Equals(input.Category,StringComparison.OrdinalIgnoreCase))?.Id.ToString()??selectedCategory;
             categorySchema=Guid.TryParse(selectedCategory,out var selectedId)?await CategoryCatalog.SchemaAsync(selectedId):null;
+            SyncMainCategory();
             characteristicDrafts.Clear();characteristicDrafts[selectedCategory]=input.Characteristics;
             characteristicRevision=input.ExpectedCharacteristicRevision??0;
             specificInput=input;specificInput.ExplicitSpecificWrites=true;specificInput.SpecificWrites=[];
@@ -939,6 +959,8 @@
         if (saving || photoBusy) return;
         if (!editingIsDraft && !continueWithPhotos && photoPending > 0 && uiModule is not null && !await uiModule.InvokeAsync<bool>("confirmDiscard",
             "Se guardará el equipo. ¿Continuar y descartar los archivos que todavía no se han subido? Las fotos confirmadas se conservarán.")) return;
+        // A main category only groups: saving without its subcategory would lose the choice.
+        if (CategoryProblem is { } problem) { activeTab = 0; error = problem; focusErrorRequested = true; return; }
         saving = true;
         error = success = null;
         var committed = false;
@@ -1074,7 +1096,7 @@
     }
 
     private string selectedCategory = "";
-    private string CategoryLabel => categorySchema?.Category.Name??"Categoría no seleccionada";
+    private string CategoryLabel => categorySchema?.Category.Path??"Categoría no seleccionada";
     private string? assetCode;
     private bool autoCode=true;
     private bool CodeError=>error?.Contains("código",StringComparison.OrdinalIgnoreCase)==true;

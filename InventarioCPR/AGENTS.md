@@ -1,5 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Categorías y subcategorías — migrada y publicada
+
+- Usuario aprobó 10/12 («Sí, implementar») dos niveles: categoría principal › subcategoría. La ficha, activos, códigos, fotos e historial siguen en la categoría del activo; una principal con subcategorías solo agrupa y nunca recibe activos. No agrupar automáticamente: decide el usuario. Reglas y evidencia en `SUBCATEGORIES.md` (suite 136/0/10, ambos motores, seis tamaños).
+- Los nombres de categoría ya **no son únicos globalmente**: buscar siempre por ID; un nombre ambiguo pide elegir. Al editar una categoría conservar `ParentId`.
+- Migración `20261210151642_CategoryParents` **ya aplicada** el 10/12 en Neon `test-migracion-inicial` («Sí, aplicar en Neon»), 44 tablas conservadas y cero pendientes; no repetirla ni modificarla. Publicación a `main` autorizada por el usuario el 10/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente. Fases nuevas requieren su propia autorización.
+
 ## Tabla de Inventario sin recortes — publicada
 
 - Usuario pidió 07/12 mostrar todo completo en la tabla de Inventario. Solo CSS: sin elipsis/nowrap/overflow oculto en código, nombre, empresas y condición; la condición envuelve también en tarjetas y expediente. Conservar nueve columnas, anchos, tarjetas e identidad. Evidencia en `INVENTORY_TABLE_CONTAINMENT.md`. Publicación a `main` autorizada por el usuario el 07/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Neon/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.

@@ -9,11 +9,11 @@ public sealed partial class CategoryService
     public async Task<ReclassificationPreview> PreviewReclassificationAsync(Guid equipment,Guid target,CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        var e=await db.Equipment.AsNoTracking().Include(x=>x.Category).SingleAsync(x=>x.Id==equipment,ct);
-        var c=await db.Categories.AsNoTracking().SingleAsync(x=>x.Id==target,ct);var old=await Current(db,equipment,ct);
-        var compatible=e.RegistrationState==EquipmentRegistrationState.Definitive&&c.IsActive&&e.CategoryId!=target;
-        return new(e.Id,e.Code,e.CategoryId,e.Category.Name,new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0),old?.Revision??0,e.OperationsRevision,e.RegistrationRevision,compatible,
-            compatible?"Se conservarán código, fotografías, clasificación empresarial, custodia y valores de origen en el historial. Complete los requisitos del destino; no se copian valores por nombre.":"Cambio no compatible: revise el perfil, categoría activa, estado definitivo o atributos técnicos históricos que requieren correspondencia explícita.",old?.Values.Select(Fact).ToList()??[]);
+        var e=await db.Equipment.AsNoTracking().Include(x=>x.Category.Parent).SingleAsync(x=>x.Id==equipment,ct);
+        var c=await db.Categories.AsNoTracking().Include(x=>x.Parent).SingleAsync(x=>x.Id==target,ct);var children=await db.Categories.CountAsync(x=>x.ParentId==target,ct);var old=await Current(db,equipment,ct);
+        var compatible=e.RegistrationState==EquipmentRegistrationState.Definitive&&children==0&&c.IsActive&&c.Parent?.IsActive!=false&&e.CategoryId!=target;
+        return new(e.Id,e.Code,e.CategoryId,CategoryPath.Of(e.Category.Parent?.Name,e.Category.Name),new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0,null,c.ParentId,c.Parent?.Name,c.Parent?.IsActive??true,children),old?.Revision??0,e.OperationsRevision,e.RegistrationRevision,compatible,
+            compatible?"Se conservarán código, fotografías, clasificación empresarial, custodia y valores de origen en el historial. Complete los requisitos del destino; no se copian valores por nombre.":children>0?"Esa categoría tiene subcategorías; elija una de ellas.":"Cambio no compatible: revise el perfil, categoría activa, estado definitivo o atributos técnicos históricos que requieren correspondencia explícita.",old?.Values.Select(Fact).ToList()??[]);
     }
     public async Task ReclassifyAsync(Guid request,ReclassificationPreview preview,List<CharacteristicInput> values,string reason,CancellationToken ct=default,List<CharacteristicGroupInput>? groups=null)
     {
@@ -24,7 +24,8 @@ public sealed partial class CategoryService
         var e=await db.Equipment.Include(x=>x.Category).Include(x=>x.CommercialModel).SingleAsync(x=>x.Id==preview.EquipmentId,ct);
         var target=await LockCategory(db,preview.Target.Id,ct);
         Require(e.CategoryId==preview.SourceCategoryId&&e.OperationsRevision==preview.ExpectedOperationsRevision&&e.RegistrationRevision==preview.ExpectedRegistrationRevision&&target.Revision==preview.Target.Revision,"El activo o la categoría cambiaron; repita la vista previa.");
-        Require(e.RegistrationState==EquipmentRegistrationState.Definitive&&target.IsActive&&e.CategoryId!=target.Id,"Categoría de destino no disponible.");
+        Require(e.RegistrationState==EquipmentRegistrationState.Definitive&&await IsAvailable(db,target,ct)&&e.CategoryId!=target.Id,"Categoría de destino no disponible.");
+        await RequireNoSubcategories(db,target,ct);
         var requiredBlocks=await Fields(db,target.Id,ct);
         foreach(var block in requiredBlocks.Where(b=>b.IsActive&&b.IsRequired&&FormKinds.BuiltIns.Contains(b.ControlKind))){
             var technical=await db.TechnicalConfigurations.Where(t=>t.EquipmentId==e.Id&&t.EffectiveToUtc==null).Include(t=>t.RamModules).Include(t=>t.StorageUnits).SingleOrDefaultAsync(ct);

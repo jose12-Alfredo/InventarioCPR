@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using InventarioCPR.Infrastructure.Persistence;
+using InventarioCPR.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -8,6 +9,10 @@ namespace InventarioCPR.Application.Inventory;
 public sealed partial class InventoryService
 {
     public string DefaultCodePrefix => configuration["Inventory:DefaultCodePrefix"] ?? "EQ";
+    /// <summary>Own prefix first, then the main category's; null falls back to the general prefix.</summary>
+    private static async Task<string?> CodePrefixAsync(InventoryDbContext db, EquipmentCategory category, CancellationToken ct) =>
+        category.AssetCodePrefix ?? (category.ParentId is { } parent
+            ? await db.Categories.Where(x => x.Id == parent).Select(x => x.AssetCodePrefix).SingleOrDefaultAsync(ct) : null);
     private async Task<string> AllocateCodeAsync(InventoryDbContext db, string? categoryPrefix, Guid id, CancellationToken ct)
     {
         var prefix = (categoryPrefix ?? configuration["Inventory:DefaultCodePrefix"] ?? "EQ").Trim().ToUpperInvariant();

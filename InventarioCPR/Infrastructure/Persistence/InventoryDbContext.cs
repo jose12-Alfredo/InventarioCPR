@@ -82,10 +82,17 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
         ConfigureAssetCodes(modelBuilder);
         modelBuilder.Entity<EquipmentCategory>(e =>
         {
-            e.ToTable("equipment_categories", t => t.HasCheckConstraint("CK_categories_name", "length(btrim(\"Name\")) > 0"));
+            e.ToTable("equipment_categories", t =>
+            {
+                t.HasCheckConstraint("CK_categories_name", "length(btrim(\"Name\")) > 0");
+                t.HasCheckConstraint("CK_categories_parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
+            });
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(100).IsRequired();
-            e.HasIndex(x => x.Name).IsUnique();
+            // Names are unique among main categories and, separately, inside each parent.
+            e.HasIndex(x => x.Name).IsUnique().HasFilter("\"ParentId\" IS NULL");
+            e.HasIndex(x => new { x.ParentId, x.Name }).IsUnique();
+            e.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<EquipmentBrand>(e =>
         {

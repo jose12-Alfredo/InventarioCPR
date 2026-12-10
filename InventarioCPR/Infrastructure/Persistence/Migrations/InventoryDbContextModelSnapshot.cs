@@ -714,6 +714,9 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer");
 
@@ -729,11 +732,17 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Code\" <> ''");
 
                     b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("\"ParentId\" IS NULL");
+
+                    b.HasIndex("ParentId", "Name")
                         .IsUnique();
 
                     b.ToTable("equipment_categories", null, t =>
                         {
                             t.HasCheckConstraint("CK_categories_name", "length(btrim(\"Name\")) > 0");
+
+                            t.HasCheckConstraint("CK_categories_parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
                         });
                 });
 
@@ -1769,6 +1778,16 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Navigation("OwnerCompany");
 
                     b.Navigation("UsingCompany");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.EquipmentCategory", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.EquipmentCategory", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.EquipmentCustody", b =>

@@ -4,7 +4,7 @@
 
 <details class="reclassify-asset" @ontoggle="Load"><summary>Cambiar categoría con revisión de compatibilidad</summary>
 <p>El código del activo no cambia. Se conserva la información de origen en el historial; no se copian valores por coincidencia de nombres.</p>
-<div class="field"><label for="@selectId">Categoría de destino</label><select id="@selectId" @bind="target" @bind:after="Preview"><option value="">Seleccione destino</option>@foreach(var c in categories.Where(c=>c.IsActive)){<option value="@c.Id">@c.Name · @c.Profile</option>}</select></div>
+<div class="field"><label for="@selectId">Categoría de destino</label><select id="@selectId" @bind="target" @bind:after="Preview"><option value="">Seleccione destino</option><CategoryOptions Items="categories" /></select></div>
 @if(error is not null){<p role="alert">@error</p>}
 @if(preview is not null){<p>@preview.Explanation</p><p>Origen: @preview.SourceName. Código conservado: <strong>@preview.Code</strong>.</p>
     @if(preview.Compatible){<ConfiguredAssetFields Definitions="@fields.Where(f=>f.ControlKind is FormKinds.Simple or FormKinds.Group).ToArray()" Input="destination" /><p>Los bloques existentes se conservan. Los bloques obligatorios del destino deben tener datos antes de confirmar.</p><div class="field"><label for="@reasonId">Motivo del cambio</label><textarea id="@reasonId" rows="2" maxlength="1000" @bind="reason"></textarea></div><button type="button" class="btn btn-primary" disabled="@busy" @onclick="Confirm">Confirmar cambio de categoría</button>}}

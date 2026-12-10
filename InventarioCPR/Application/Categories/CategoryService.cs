@@ -46,9 +46,17 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
     public async Task<IReadOnlyList<CategoryItem>> ListAsync(CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        return await db.Categories.AsNoTracking().OrderBy(x=>x.Name).Select(x=>new CategoryItem(x.Id,x.Code,x.Name,x.Description,x.Icon,x.TechnicalProfile,x.IsActive,x.Revision,
-            db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Definitive),db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Draft),x.AssetCodePrefix)).ToListAsync(ct);
+        // Each main category is followed by its subcategories.
+        return await db.Categories.AsNoTracking().OrderBy(x=>x.Parent!=null?x.Parent.Name:x.Name).ThenBy(x=>x.ParentId!=null).ThenBy(x=>x.Name).Select(x=>new CategoryItem(x.Id,x.Code,x.Name,x.Description,x.Icon,x.TechnicalProfile,x.IsActive,x.Revision,
+            db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Definitive),db.Equipment.Count(e=>e.CategoryId==x.Id&&e.RegistrationState==EquipmentRegistrationState.Draft),x.AssetCodePrefix,
+            x.ParentId,x.Parent!=null?x.Parent.Name:null,x.Parent==null||x.Parent.IsActive,db.Categories.Count(k=>k.ParentId==x.Id))).ToListAsync(ct);
     }
+    internal static Task<bool> IsGroup(InventoryDbContext db,Guid id,CancellationToken ct)=>db.Categories.AnyAsync(x=>x.ParentId==id,ct);
+    /// <summary>The caller holds the category row lock, so it cannot become a group before this transaction ends.</summary>
+    internal static async Task RequireNoSubcategories(InventoryDbContext db,EquipmentCategory category,CancellationToken ct)
+        =>Require(!await IsGroup(db,category.Id,ct),$"«{category.Name}» tiene subcategorías; elija una de ellas.");
+    internal static async Task<bool> IsAvailable(InventoryDbContext db,EquipmentCategory category,CancellationToken ct)
+        =>category.IsActive&&(category.ParentId is null||await db.Categories.AnyAsync(x=>x.Id==category.ParentId&&x.IsActive,ct));
     internal static async Task<List<CategoryAttributeDefinition>> Fields(InventoryDbContext db, Guid id, CancellationToken ct)
     {
         return await db.CategoryAttributeDefinitions.AsNoTracking().Include(x=>x.Options)
@@ -59,8 +67,8 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
-        var c=await db.Categories.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new InventoryValidationException("Categoría no encontrada.");
-        var result=new CharacteristicSchema(new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0,c.AssetCodePrefix),await Fields(db,id,ct));
+        var c=await db.Categories.AsNoTracking().Include(x=>x.Parent).SingleOrDefaultAsync(x=>x.Id==id,ct)??throw new InventoryValidationException("Categoría no encontrada.");
+        var result=new CharacteristicSchema(new(c.Id,c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.Revision,0,0,c.AssetCodePrefix,c.ParentId,c.Parent?.Name,c.Parent?.IsActive??true,await db.Categories.CountAsync(k=>k.ParentId==id,ct)),await Fields(db,id,ct));
         await tx.CommitAsync(ct);return result;
     }
     public async Task<Guid> SaveCategoryAsync(CategoryEdit input,CancellationToken ct=default)
@@ -69,7 +77,7 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         var code=input.Code.Trim().ToUpperInvariant();
         var prefix=Clean(input.AssetCodePrefix)?.ToUpperInvariant();
         Require(prefix is null||Regex.IsMatch(prefix,"^[A-Z0-9][A-Z0-9_-]{0,19}$"),"Prefijo: hasta 20 letras, números, guion o guion bajo.");
-        Require(Clean(input.Name) is {Length:<=120},"Indique un nombre de categoría de hasta 120 caracteres.");
+        Require(Clean(input.Name) is {Length:<=100},"Indique un nombre de categoría de hasta 100 caracteres.");
         Require(input.Description?.Length is not >2000&&Icons.Contains(input.Icon)&&input.Profile is "General" or "Computer","Revise descripción, icono y perfil.");
         await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);
         if(await Receipt(db,input.RequestId,input,actor,ct))return input.Id;
@@ -82,13 +90,25 @@ public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext
         Require((c?.Revision??0)==input.ExpectedRevision,"La categoría cambió. Actualice antes de guardar.");
         if(c is not null){Require(c.Code==code||c.Code=="","El código estable no se modifica; edite el nombre visible.");
             Require(c.TechnicalProfile==input.Profile||!await db.Equipment.AnyAsync(e=>e.CategoryId==c.Id,ct),"El perfil de una categoría utilizada se conserva.");}
-        var before=c is null?null:new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix};
+        if(input.ParentId is{} parentId&&parentId!=c?.ParentId)await ValidateParent(db,input.Id,parentId,input.IsActive,ct);
+        var before=c is null?null:new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix,c.ParentId};
         if(c is null){c=new(){Id=input.Id};db.Categories.Add(c);}
-        c.Code=code;c.Name=input.Name.Trim();c.Description=Clean(input.Description);c.Icon=input.Icon;c.TechnicalProfile=input.Profile;c.IsActive=input.IsActive;c.AssetCodePrefix=prefix;c.Revision++;
-        Audit(db,input.RequestId,input,actor,"Category",c.Id,"CategorySave",before,new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix,c.Revision});
+        c.Code=code;c.Name=input.Name.Trim();c.Description=Clean(input.Description);c.Icon=input.Icon;c.TechnicalProfile=input.Profile;c.IsActive=input.IsActive;c.AssetCodePrefix=prefix;c.ParentId=input.ParentId;c.Revision++;
+        Audit(db,input.RequestId,input,actor,"Category",c.Id,"CategorySave",before,new{c.Code,c.Name,c.Description,c.Icon,c.TechnicalProfile,c.IsActive,c.AssetCodePrefix,c.ParentId,c.Revision});
         try{await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);}
-        catch(DbUpdateException e)when(e.InnerException is PostgresException{SqlState:PostgresErrorCodes.UniqueViolation}){throw new InventoryValidationException("Ya existe ese código o nombre de categoría.");}
+        catch(DbUpdateException e)when(e.InnerException is PostgresException{SqlState:PostgresErrorCodes.UniqueViolation}){throw new InventoryValidationException(input.ParentId is null?"Ya existe ese código o nombre de categoría.":"Esa categoría ya tiene una subcategoría con ese nombre.");}
         return c.Id;
+    }
+    /// <summary>Two levels only. Runs under the catalog advisory lock and locks the parent row, which also
+    /// serializes it with asset registration in that same category.</summary>
+    private static async Task ValidateParent(InventoryDbContext db,Guid id,Guid parentId,bool active,CancellationToken ct)
+    {
+        Require(parentId!=id,"Una categoría no puede pertenecer a sí misma.");
+        var parent=await LockCategory(db,parentId,ct);
+        Require(parent.ParentId is null,$"«{parent.Name}» ya es una subcategoría; elija una categoría principal.");
+        Require(parent.IsActive||!active,$"«{parent.Name}» está desactivada; actívela antes de agregarle subcategorías.");
+        Require(!await IsGroup(db,id,ct),"Esta categoría tiene subcategorías; muévalas antes de colocarla dentro de otra.");
+        Require(!await db.Equipment.AnyAsync(e=>e.CategoryId==parentId,ct),$"«{parent.Name}» ya tiene activos o borradores propios. Cree una categoría principal nueva y mueva «{parent.Name}» dentro de ella.");
     }
     private static readonly HashSet<string> Reserved = ["marca","brand","modelo","model","serie","serial","serial_number","numero_de_serie","codigo","code","nombre","name","categoria","category","procesador","processor","processor_name","ram","ram_total","total_ram_gb","discos","disks","storage","storage_units","ram_modules","sistema_operativo","operating_system"];
     private static string Key(string key)

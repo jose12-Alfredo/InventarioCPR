@@ -28,10 +28,12 @@ public sealed partial class InventoryService
         // Compatibility resolver for drafts saved by old binaries. Never map an unknown key to Other.
         if(string.IsNullOrEmpty(key))key="other";
         var name = Categories.GetValueOrDefault(key) ?? throw new InventoryValidationException("Categoría desconocida; seleccione una categoría del catálogo.");
-        var category = db.Categories.Local.FirstOrDefault(x => x.Name == name) ??
-            await db.Categories.SingleOrDefaultAsync(x => x.Name == name, ct);
-        if (category is not null) return await CategoryService.LockCategory(db,category.Id,ct);
-        category = new EquipmentCategory { Id = Guid.NewGuid(), Name = name, Code=key.ToUpperInvariant(), TechnicalProfile = key is "desktop" or "laptop" ? "Computer" : "General" };
+        // Subcategories may repeat a name under different parents: never guess between them.
+        var matches = await db.Categories.Where(x => x.Name == name)
+            .Select(x => new { x.Id, Group = db.Categories.Any(k => k.ParentId == x.Id) }).ToListAsync(ct);
+        if (matches.Where(x => !x.Group).ToList() is [var only]) return await CategoryService.LockCategory(db,only.Id,ct);
+        if (matches.Count > 0) throw new InventoryValidationException($"Hay varias opciones para «{name}»; seleccione la categoría y la subcategoría.");
+        var category = new EquipmentCategory { Id = Guid.NewGuid(), Name = name, Code=key.ToUpperInvariant(), TechnicalProfile = key is "desktop" or "laptop" ? "Computer" : "General" };
         db.Categories.Add(category);
         return category;
     }
@@ -75,9 +77,10 @@ public sealed partial class InventoryService
             equipment.Category = await RegistrationCategoryAsync(db, input.Category, ct,input.CategoryId);
             var previousCode=equipment.Code;
             equipment.Code = input.AutoGenerateCode
-                ? previousCode is not null&&!previousCode.StartsWith("~BORRADOR-") ? previousCode : await AllocateCodeAsync(db,equipment.Category.AssetCodePrefix,draftId,ct)
+                ? previousCode is not null&&!previousCode.StartsWith("~BORRADOR-") ? previousCode : await AllocateCodeAsync(db,await CodePrefixAsync(db,equipment.Category,ct),draftId,ct)
                 : Clean(input.Code) ?? $"~BORRADOR-{draftId:N}";
-            if(!equipment.Category.IsActive && (previousCategory!=equipment.Category.Id||equipment.RegistrationRevision==0))
+            await CategoryService.RequireNoSubcategories(db,equipment.Category,ct);
+            if((previousCategory!=equipment.Category.Id||equipment.RegistrationRevision==0)&&!await CategoryService.IsAvailable(db,equipment.Category,ct))
                 throw new InventoryValidationException("La categoría está desactivada para altas nuevas.");
             // Persist the submitted draft verbatim, including its schema revision. This preserves
             // lost-response retries made by old clients that do not send a CategoryId.
@@ -152,7 +155,7 @@ public sealed partial class InventoryService
     private static async Task ValidateCategoryReadinessAsync(InventoryDbContext db,Equipment equipment,EquipmentInput input,CancellationToken ct)
     {
         var category=await db.Categories.AsNoTracking().SingleAsync(x=>x.Id==equipment.CategoryId,ct);
-        if(!category.IsActive)throw new InventoryValidationException("La categoría está desactivada; seleccione otra antes de finalizar.");
+        if(!await CategoryService.IsAvailable(db,category,ct))throw new InventoryValidationException("La categoría está desactivada; seleccione otra antes de finalizar.");
         input.CategoryId=category.Id;input.TechnicalProfile=category.TechnicalProfile;
         var fields=await CategoryService.Fields(db,category.Id,ct);
         if(fields.Count>0&&input.ExpectedCategoryRevision!=category.Revision)throw new InventoryValidationException("Las características de la categoría cambiaron; revise y guarde el borrador.");

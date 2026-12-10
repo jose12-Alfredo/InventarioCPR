@@ -63,7 +63,10 @@ public sealed class StorageInput
 public sealed record EquipmentRow(Guid Id, string Code, string Name, string Category,
     string? Brand, string? Model, string? PhysicalCondition, string? OperationalCondition, string? PhotoUrl,
     string? Area = null, string? Responsible = null, bool IsOccupied = false,
-    string? OwnerCompany = null, string? UsingCompany = null);
+    string? OwnerCompany = null, string? UsingCompany = null, Guid? CategoryId = null, string? ParentCategory = null)
+{
+    public string CategoryPath => Categories.CategoryPath.Of(ParentCategory, Category);
+}
 public sealed record EquipmentPage(IReadOnlyList<EquipmentRow> Rows, int Total, InventoryStatistics? Statistics = null);
 public sealed record ConditionOption(string Value, string Label);
 

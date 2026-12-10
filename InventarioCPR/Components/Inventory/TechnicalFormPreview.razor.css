@@ -432,7 +432,7 @@
 .inventory-workbench__detail-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin: 0; }
 .inventory-workbench__detail-code span { font-size: .875rem; color: var(--cpr-muted); }
 .inventory-workbench__detail-code strong { font-size: 1rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.inventory-workbench__detail-category { margin: .45rem 0 1.5rem; font-size: 1rem; color: var(--cpr-muted); }
+.inventory-workbench__detail-category { overflow-wrap: anywhere; margin: .45rem 0 1.5rem; font-size: 1rem; color: var(--cpr-muted); }
 .inventory-workbench__detail-identity ::deep .inventory-workbench__condition { line-height: 1.35; }
 .inventory-workbench__summary-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 0; }
 .inventory-workbench__summary-facts div { min-width: 0; }
@@ -650,14 +650,19 @@ dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: fit-co
 .technical-preview__body--form .technical-preview__grid { gap: 1rem; }
 .technical-preview__body--form .field { min-width:0; align-content:start; align-self:start; }
 .technical-preview__body--form .field :is(input:not([type=checkbox]),select:not([multiple])) { height:2.75rem; }
+/* WebKit cuts the native label when padding exceeds the fixed height, and lets a long one widen the scrollable body. */
+.technical-preview__body--form .field select:not([multiple]) { padding-block:0; contain:paint; }
 .technical-preview__body--form .field label { margin:0; }
 .technical-preview__code-status { min-height:1.25rem; overflow-wrap:anywhere; }
 .technical-preview__code-status strong { color:var(--cpr-text); }
 .technical-preview__section--first .technical-preview__grid > .field:last-child { grid-column: 1 / -1; }
+/* With a subcategory the name shares its row instead of leaving an empty cell. */
+.technical-preview__section--first .technical-preview__grid > .technical-preview__subcategory + .field:last-child { grid-column: auto; }
 .technical-preview__body--form .field label { font-size: .875rem; }
 .technical-preview__body--form .field :is(input, select, textarea) { min-height: 2.75rem; font-size: 1rem; }
 .technical-preview__body--form .field :is(input:not(:disabled):not([readonly]),select:not(:disabled),textarea:not(:disabled)) { background:var(--cpr-surface); }
 .technical-preview__body--form .field small, .registration-help { font-size: .8125rem; color: var(--cpr-muted); line-height: 1.45; }
+.technical-preview__body--form .field small.technical-preview__feedback--error { color: var(--cpr-danger); background: none; }
 .technical-preview__body--form .technical-preview__item { padding: .75rem 0; border: 0; border-bottom: 1px solid var(--cpr-border); border-radius: 0; background: transparent; }
 .technical-preview__body--form .technical-preview__item--storage { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
 .technical-preview__item--storage > .btn { justify-self: start; }

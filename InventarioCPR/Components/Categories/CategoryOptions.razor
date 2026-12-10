@@ -1,0 +1,21 @@
+@using InventarioCPR.Application.Categories
+
+@* Options for a native select: each main category groups its subcategories. Filters may also choose the whole group. *@
+@foreach (var main in Items.Where(x => x.ParentId is null))
+{
+    if (!main.IsGroup) { if (Shown(main)) { <option value="@main.Id">@Label(main)</option> } continue; }
+    var children = Items.Where(x => x.ParentId == main.Id && Shown(x)).ToList();
+    if (children.Count == 0 && !AllowGroups) continue;
+    <optgroup label="@Label(main)">
+        @if (AllowGroups) { <option value="@main.Id">Todo en @main.Name</option> }
+        @foreach (var child in children) { <option value="@child.Id">@Label(child)</option> }
+    </optgroup>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CategoryItem> Items { get; set; } = [];
+    /// <summary>True in filters (groups and inactive categories are searchable); false when choosing where an asset goes.</summary>
+    [Parameter] public bool AllowGroups { get; set; }
+    private bool Shown(CategoryItem item) => AllowGroups || item.Available;
+    private static string Label(CategoryItem item) => item.IsActive ? item.Name : $"{item.Name} (inactiva)";
+}

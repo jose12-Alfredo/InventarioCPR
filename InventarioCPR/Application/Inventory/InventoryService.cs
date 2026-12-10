@@ -65,6 +65,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
             var term = search.Trim().ToLowerInvariant();
             equipment = equipment.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term) ||
                 x.Category.Name.ToLower().Contains(term) ||
+                (x.Category.Parent != null && x.Category.Parent.Name.ToLower().Contains(term)) ||
                 (x.Brand != null && x.Brand.Name.ToLower().Contains(term)) ||
                 (x.CommercialModel != null && x.CommercialModel.Name.ToLower().Contains(term)) ||
                 (searchAssignmentRelations && (
@@ -72,7 +73,8 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                     (x.UsingCompany != null && x.UsingCompany.Name.ToLower().Contains(term)) ||
                     db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null && c.Worker.Name.ToLower().Contains(term)))));
         }
-        if(Guid.TryParse(category,out var categoryId))equipment=equipment.Where(x=>x.CategoryId==categoryId);
+        // A main category also includes the assets of its subcategories.
+        if(Guid.TryParse(category,out var categoryId))equipment=equipment.Where(x=>x.CategoryId==categoryId||x.Category.ParentId==categoryId);
         else if (!string.IsNullOrWhiteSpace(category) && Categories.TryGetValue(category, out var categoryName))
             equipment = equipment.Where(x => x.Category.Name == categoryName);
         if (scope.OwnerCompanyId is { } owner) equipment = equipment.Where(x => x.OwnerCompanyId == owner);
@@ -129,7 +131,9 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 UsingCompany = x.UsingCompany != null ? x.UsingCompany.Name : null,
                 Responsible = db.Custodies.Where(c => c.EquipmentId == x.Id && c.EndedAtUtc == null).Select(c => c.Worker.Name).FirstOrDefault(),
                 Occupied = db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null),
+                x.CategoryId,
                 Category = x.Category.Name,
+                ParentCategory = x.Category.Parent != null ? x.Category.Parent.Name : null,
                 Brand = x.Brand != null ? x.Brand.Name : null,
                 Model = x.CommercialModel != null ? x.CommercialModel.Name : null,
                 PhysicalCondition = x.Inspections.OrderByDescending(i => i.InspectedAtUtc).ThenByDescending(i => i.Id).Select(i => i.PhysicalCondition).FirstOrDefault(),
@@ -141,7 +145,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var rows = rowData.Select(x => new EquipmentRow(x.Id,
             draftsOnly && x.Code == $"~BORRADOR-{x.Id:N}" ? "Código pendiente" : x.Code, x.Name, x.Category, x.Brand, x.Model,
             x.PhysicalCondition, x.OperationalCondition, x.PhotoId is Guid photo ? PhotoRules.ContentUrl(x.Id, photo, true) : null,
-            x.Occupied ? x.WorkerArea : x.OwnerArea, x.Responsible, x.Occupied, x.OwnerCompany, x.UsingCompany)).ToList();
+            x.Occupied ? x.WorkerArea : x.OwnerArea, x.Responsible, x.Occupied, x.OwnerCompany, x.UsingCompany, x.CategoryId, x.ParentCategory)).ToList();
         await snapshot.CommitAsync(cancellationToken);
         return new EquipmentPage(rows, total, new InventoryStatistics(statsTotal, statsTotal - statsOccupied, statsOccupied, reconcile));
     }
@@ -282,9 +286,10 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 if (equipment.CategoryId != selected.Id)
                 {
                     if (!finalize) throw new InventoryValidationException("No cambie la categoría de un expediente existente.");
+                    await CategoryService.RequireNoSubcategories(db, selected, cancellationToken);
                     equipment.Category = selected;
                 }
-                if(finalize&&!selected.IsActive)throw new InventoryValidationException("La categoría está desactivada.");
+                if(finalize&&!await CategoryService.IsAvailable(db,selected,cancellationToken))throw new InventoryValidationException("La categoría está desactivada.");
                 if (equipment.RequiresRegistrationPhoto)
                     await ConfirmRegistrationPhotoAsync(db, equipment.Id, cancellationToken);
             }

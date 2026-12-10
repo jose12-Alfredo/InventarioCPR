@@ -2,6 +2,7 @@
 @using InventarioCPR.Application.Inventory
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Components.Inventory
+@using InventarioCPR.Components.Categories
 @implements IAsyncDisposable
 @inject InventoryService Inventory
 @inject AssignmentService Assignments
@@ -21,7 +22,7 @@
         <div class="field"><label for="assignment-category">Categoría</label>
             <select id="assignment-category" @bind="category" @bind:after="FiltersChangedAsync">
                 <option value="">Todas</option>
-                @foreach (var option in categories) { <option value="@option.Id">@option.Name</option> }
+                <CategoryOptions Items="categories" AllowGroups="true" />
             </select>
         </div>
         <div class="field"><label for="assignment-company">Empresa propietaria</label>
@@ -68,7 +69,7 @@
                     {
                         <tr @key="row.Id">
                             <td><AssetThumbnail Row="row" /></td>
-                            <td class="assignment-assets__code">@row.Code</td><th scope="row">@row.Name</th><td>@row.Category</td>
+                            <td class="assignment-assets__code">@row.Code</td><th scope="row">@row.Name</th><td>@row.CategoryPath</td>
                             <td>@(row.OwnerCompany ?? "Sin registrar")</td><td>@(row.Responsible ?? "Sin asignar")</td>
                             <td><AssetAvailabilityBadge Occupied="row.IsOccupied" /></td>
                             <td><button type="button" class="assignment-assets__action" data-equipment-id="@row.Id" disabled="@(!Ready || loading || error is not null)" @onclick="() => SelectAsync(row.Id)">@Action(row)<span class="sr-only"> · @row.Code</span></button></td>

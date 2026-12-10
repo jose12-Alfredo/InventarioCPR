@@ -68,6 +68,10 @@ Reclasificación se evalúa por configuración y datos conservados, no por Compu
 
 Plan y Build aprobados: Administrador y Sistemas administran; requisitos nuevos sin bloqueo retroactivo; reclasificación separada compatible. Sustituye limitaciones anteriores de lista cerrada/aplazamiento de registro general, sin cambiar custodia/fotografías/historia. No autoriza Neon, production, commit/push/despliegue ni cambios DP. Implementación `DYNAMIC_CATEGORIES.md`, esquema `DYNAMIC_CATEGORY_SCHEMA.md`.
 
+### RN-130 — Categorías y subcategorías (confirmada e implementada 10/12/2026)
+
+Una categoría puede pertenecer a una categoría principal; solo hay dos niveles. Una principal con subcategorías solo agrupa y no recibe activos. Fichas, activos, códigos e historial permanecen en la categoría del activo y no cambian al moverla. El nombre es único entre principales y dentro de cada principal. El usuario decide cada agrupación; el sistema no agrupa automáticamente. Detalle en `SUBCATEGORIES.md`.
+
 ### RN-123 — Categorías y perfiles configurables (confirmada e implementada localmente)
 
 Código administrativo único estable, nombre/descripción editables, actividad e icono seguro. Perfil General sin informática y Computer con ficha completa. Crear categorías/atributos no requiere tablas ni migraciones por bien después de activar el esquema. Categorías no se borran; perfil de categoría usada no cambia silenciosamente.

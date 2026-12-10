@@ -30,3 +30,7 @@ Validación real posterior 2026-11-27: cuatro categorías configuradas desde UI,
 Impeccable context/craft-floor/Operate consultados; detector sin hallazgos. Revisión independiente de fuentes/capturas disposition ship. Se corrigió después la habilitación prematura de controles antes de conexión Blazor; el mismo revisor calificó el delta resuelto/ship. Documentador actualizó solo prosa de DESIGN.md y etiquetas generales, sin cambiar tokens.
 
 54 checks de nueve estados × seis tamaños y seis adicionales de reclasificación end-to-end, Axe0/overflow0/pageErrors0. PostgreSQL/Identity locales reales; imagen sintética con storage memoria. Código/origen y foco conservados en cambio de categoría web. Fuentes/JSON/capturas en .impeccable/review/categories-*; límites en DYNAMIC_CATEGORIES.md. No hay rasters nuevos a publicar ni pruebas de servicios remotos o dispositivos físicos.
+
+## Extensión de subcategorías, 2026-12-10
+
+Aprobada por el usuario. Lista agrupada, «Pertenece a» y sección Subcategorías en la principal, sin nueva identidad ni tokens. Evidencia y límites en `SUBCATEGORIES.md`.

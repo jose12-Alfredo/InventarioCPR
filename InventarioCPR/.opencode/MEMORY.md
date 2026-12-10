@@ -1,5 +1,11 @@
 # MEMORY — InventarioCPR
 
+## Categorías y subcategorías — migrada y publicada
+
+- 10/12 usuario pidió categorías/subcategorías y aprobó el diseño («Sí, implementar»). `EquipmentCategory.ParentId` opcional, dos niveles, ficha/activos/historial intactos en la subcategoría. Migración aditiva `20261210151642_CategoryParents` y `CategoryParents.review.sql`; **aplicada 10/12 en Neon `test-migracion-inicial`** con autorización («Sí, aplicar en Neon»): 9 Inventory, 0 pendientes, huellas de 44 tablas idénticas salvo el historial de migraciones. Reglas, pantallas y límites en `SUBCATEGORIES.md`.
+- Suite local 136/0/10 (nueve nuevas, `SubcategoryTests`), Chromium/WebKit 26 × seis tamaños × datos normales/extremos: 144 comprobaciones, Axe 0, sin overflow. Capturas `subcat-*`. Corregidos selectores del registro cortados en WebKit y el límite de nombre 120→100.
+- Publicación a `main` autorizada por el usuario el 10/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.
+
 ## Área efectiva única — validada y publicada
 
 - 07/12 el usuario aprobó una sola Área (ocupado = área del responsable; libre = área propia opcional; devolución deja sin área, opción B). Sin migración. Servicios, consultas, interfaz y siete pruebas actualizados; detalle en `EFFECTIVE_AREA.md`.

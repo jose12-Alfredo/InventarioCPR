@@ -12,6 +12,9 @@ public sealed class EquipmentCategory
     public string Icon { get; set; } = "inventory";
     public bool IsActive { get; set; } = true;
     public int Revision { get; set; }
+    // One optional grouping level. Assets, forms and history always stay on the category itself.
+    public Guid? ParentId { get; set; }
+    public EquipmentCategory? Parent { get; set; }
 }
 
 public sealed class EquipmentBrand

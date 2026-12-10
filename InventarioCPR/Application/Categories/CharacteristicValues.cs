@@ -102,8 +102,8 @@ public sealed partial class CategoryService
     public async Task<IReadOnlyList<CharacteristicHistory>> HistoryAsync(Guid id,CancellationToken ct=default)
     {
         await access.EnsureReadAsync();await using var db=await contexts.CreateDbContextAsync(ct);
-        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
+        var rows=await db.CharacteristicRevisions.AsNoTracking().Include(x=>x.Category).ThenInclude(x=>x.Parent).Include(x=>x.GroupRows).Include(x=>x.Values).ThenInclude(x=>x.Definition).Include(x=>x.Values).ThenInclude(x=>x.Selections).ThenInclude(x=>x.Option)
             .Where(x=>x.EquipmentId==id).OrderByDescending(x=>x.Revision).Take(100).ToListAsync(ct);
-        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,x.Category.Name,x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(v=>{var fact=Fact(v);var group=v.GroupRowId is{} rid?x.GroupRows.Single(r=>r.Id==rid):null;return group is null?fact:fact with{Label=$"{group.GroupKey} · fila {group.SortOrder+1} · {fact.Label}"};}).ToList())).ToList();
+        return rows.Select(x=>new CharacteristicHistory(x.Revision,x.RecordedAtUtc,x.ActorName,x.Reason,CategoryPath.Of(x.Category.Parent?.Name,x.Category.Name),x.Values.OrderBy(v=>v.Definition.SortOrder).ThenBy(v=>v.Definition.Key).Select(v=>{var fact=Fact(v);var group=v.GroupRowId is{} rid?x.GroupRows.Single(r=>r.Id==rid):null;return group is null?fact:fact with{Label=$"{group.GroupKey} · fila {group.SortOrder+1} · {fact.Label}"};}).ToList())).ToList();
     }
 }
