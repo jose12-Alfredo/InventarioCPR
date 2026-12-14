@@ -24,8 +24,8 @@ Pedido del usuario del 10/12/2026 («el sistema tiene que tener categorías y su
 ## Pantallas
 
 - **Categorías:** lista agrupada, «Nueva subcategoría», campo «Pertenece a», y en cada principal la sección «Subcategorías» con Agregar y «Mover aquí una categoría que ya existe». En escritorio la lista se desplaza junto al formulario.
-- **Registro completo y rápido:** Categoría y, solo si corresponde, Subcategoría. Guardar o avanzar sin elegirla muestra el error junto al campo, sin perder datos.
-- **Filtros** de Inventario y Asignaciones y destino de reclasificación: opciones agrupadas (`CategoryOptions.razor`). Tabla, tarjetas y expediente muestran «Principal › Subcategoría».
+- **Registro completo y rápido, y filtros de Inventario y Asignaciones:** un solo selector jerárquico, `Components/Categories/CategoryPicker.razor` (ver «Selector jerárquico»).
+- **Destino de reclasificación:** sigue con opciones agrupadas (`CategoryOptions.razor`). Tabla, tarjetas y expediente muestran «Principal › Subcategoría».
 
 ## Verificación local, 10/12/2026
 
@@ -59,3 +59,18 @@ Migración aditiva `20261210172516_OperationalReadiness`, SQL en `Infrastructure
 - Destino comprobado antes de escribir: rama `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, base `neondb`, TLS VerifyFull; única pendiente, esta migración.
 - Comparación de huellas de las 44 tablas (42 `public` + 2 `security`, 1655 filas, 23 categorías, 94 activos) antes y después: **idénticas**, salvo la fila nueva de `__EFMigrationsHistory` (8→9). Cero pendientes, modelo igual, restricciones válidas, ningún trigger deshabilitado y ninguna categoría agrupada.
 - No se crearon datos de prueba ni se tocaron production, Cloudinary, Data Protection, credenciales o Render. Las pantallas nuevas no se recorrieron contra Neon.
+
+## Selector jerárquico, 11–14/12/2026 — local, sin commit
+
+Aprobado por el usuario («APRUEBO el plan exclusivamente de la Fase B»). Un mismo componente, `CategoryPicker`, en Inventario, Asignaciones y Registro. Sin cambios de servidor, base ni migraciones: el filtro ya aceptaba principal o subcategoría.
+
+- **Cerrado:** parece un campo más (44 px) y muestra la ruta elegida, «Muebles › Sillas». En los filtros, una ✕ quita el filtro.
+- **Abierto:** búsqueda mientras se escribe, sin tildes ni mayúsculas, y la lista de principales contraídas con su flecha para abrirlas. En celular sale desde abajo con título y botón para cerrar.
+- **Filtros:** «Todas las categorías», «Todo en Muebles» (principal con sus subcategorías) o una subcategoría. Las inactivas aparecen marcadas «Inactiva» para consultar lo que ya existe.
+- **Registro:** solo categorías finales y activas; una principal con subcategorías solo se abre, no se elige. Nunca se elige nada solo: empieza en «Seleccione una categoría». Al elegir se carga la ficha configurable; volver a elegir la misma no borra lo escrito. Un borrador en una categoría inactiva la conserva, y en un definitivo la categoría sigue bloqueada.
+- **Teclado:** flechas, Inicio/Fin, derecha/izquierda para abrir o cerrar, Enter elige, Escape cierra y el foco vuelve al botón. Enter en la búsqueda nunca elige.
+- **Sin JavaScript** el selector abre, busca, elige y cierra igual (ventana nativa del navegador); solo se pierden los atajos de teclado.
+- Comprobado con datos ficticios locales, Chromium y WebKit 26: recorridos de Inventario, Asignaciones y Registro (guardar y reabrir, borrador inactivo, definitivo bloqueado, sin script) y 168 mediciones (siete vistas × seis tamaños × dos motores × datos normales y extremos) con 0 defectos por elemento, Axe 0, sin desplazamiento horizontal ni errores de página. Suite **184 aprobadas / 0 fallidas / 10 remotas omitidas** (`CategoryPickerTests` nuevas). Detector Impeccable sin hallazgos.
+- Corregido durante la prueba: en WebKit, Escape también cerraba el formulario de registro; nombres largos se salían del botón; el foco no volvía al selector. En Asignaciones los filtros pasan a una columna en celular.
+- Capturas locales ignoradas por Git: `.impeccable/review/picker-*`. No se probó en un iPhone físico ni contra Neon, Cloudinary o Render.
+- Pendiente aparte, sin tocar: protección ante desconexiones (`CONNECTION_INTERRUPTIONS.md`).

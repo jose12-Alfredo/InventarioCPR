@@ -19,11 +19,8 @@
         </div>
         <details class="assignment-assets__filter-panel"><summary>Filtros @if (category.Length > 0 || company.Length > 0 || availability.HasValue) { <span>· aplicados</span> }</summary>
         <div class="assignment-assets__options">
-        <div class="field"><label for="assignment-category">Categoría</label>
-            <select id="assignment-category" @bind="category" @bind:after="FiltersChangedAsync">
-                <option value="">Todas</option>
-                <CategoryOptions Items="categories" AllowGroups="true" />
-            </select>
+        <div class="field"><label id="assignment-category-label" for="assignment-category">Categoría</label>
+            <CategoryPicker Id="assignment-category" LabelId="assignment-category-label" Items="categories" Mode="CategoryPickerMode.Filter" @bind-Value="category" @bind-Value:after="FiltersChangedAsync" />
         </div>
         <div class="field"><label for="assignment-company">Empresa propietaria</label>
             <select id="assignment-company" @bind="company" @bind:after="FiltersChangedAsync">

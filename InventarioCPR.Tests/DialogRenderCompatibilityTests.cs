@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Xml;
 using InventarioCPR.Components.Assignments;
+using InventarioCPR.Components.Categories;
 using InventarioCPR.Components.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -17,6 +18,7 @@ public sealed class DialogRenderCompatibilityTests
     [Theory]
     [InlineData(typeof(Categories))]
     [InlineData(typeof(ContextDirectoryEditor))]
+    [InlineData(typeof(CategoryPicker))]
     public void InitialRenderContainsOnlyValidDomAttributeNames(Type componentType)
     {
         var component = (ComponentBase)Activator.CreateInstance(componentType)!;

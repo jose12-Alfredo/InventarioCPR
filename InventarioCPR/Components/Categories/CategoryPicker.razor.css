@@ -1,0 +1,72 @@
+/* Closed control: looks like the other fields of the page and grows when a long path needs two lines. */
+/* The border is drawn inside (box-shadow) so the control is exactly 44 px tall, like the other fields beside it. */
+.category-picker { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; min-width:0; box-shadow:inset 0 0 0 1px var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-surface); color:var(--cpr-text); font-size:var(--category-picker-font-size, inherit); }
+.category-picker:has(.category-picker__trigger:focus-visible) { outline:2px solid var(--cpr-violet); outline-offset:2px; }
+.category-picker.is-invalid { box-shadow:inset 0 0 0 1px var(--cpr-danger); }
+.category-picker.is-disabled { box-shadow:none; outline:1px dashed var(--cpr-border); outline-offset:-1px; background:var(--cpr-bg); }
+/* Grid, not flex: WebKit 26 sizes a flex button before wrapping long names and lets them spill out. */
+.category-picker__trigger { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.6rem; min-width:0; min-height:2.75rem; padding:.45rem .75rem; border:0; border-radius:inherit; background:transparent; color:inherit; font:inherit; font-size:inherit; line-height:1.3; text-align:start; cursor:pointer; }
+.category-picker__trigger:focus-visible { outline:none; }
+.category-picker__trigger:disabled { color:var(--cpr-muted); cursor:not-allowed; }
+.category-picker__value { min-width:0; overflow-wrap:anywhere; }
+.category-picker__value.is-placeholder { color:var(--cpr-muted); }
+.category-picker__trigger ::deep .app-icon { flex:none; width:1.05rem; height:1.05rem; color:var(--cpr-violet-dark); transform:rotate(90deg); transition:transform 160ms cubic-bezier(.22,1,.36,1); }
+.category-picker:has(.category-picker__panel:popover-open) .category-picker__trigger ::deep .app-icon { transform:rotate(-90deg); }
+.category-picker__trigger:disabled ::deep .app-icon { color:var(--cpr-muted); }
+.category-picker__clear { display:grid; place-items:center; width:2.75rem; min-height:2.75rem; padding:0; border:0; border-left:1px solid var(--cpr-border); border-radius:0 var(--radius-sm) var(--radius-sm) 0; background:transparent; color:var(--cpr-muted); cursor:pointer; }
+.category-picker__clear ::deep .app-icon { width:1rem; height:1rem; }
+.category-picker__clear:focus-visible { outline:2px solid var(--cpr-violet); outline-offset:-3px; }
+
+/* Open panel. Without anchor positioning it is centred like a small dialog; on phones it is a bottom sheet. */
+.category-picker__panel { width:min(26rem, calc(100vw - 2rem)); max-height:min(32rem, calc(100dvh - 2rem)); margin:auto; padding:0; overflow:visible; border:1px solid var(--cpr-border); border-radius:var(--radius-md); background:var(--cpr-surface); color:var(--cpr-text); box-shadow:var(--shadow-md); font-size:1rem; line-height:1.4; }
+.category-picker__panel:popover-open { display:flex; flex-direction:column; }
+.category-picker__panel::backdrop { background:transparent; }
+@supports (anchor-name: --category-picker) {
+    @media (min-width:40.01rem) {
+        /* Below the field, or above it when there is more room there; never taller than the space it gets. */
+        .category-picker__panel { inset:0; position-area:block-end span-inline-end; margin:.35rem 0; width:20rem; width:max(anchor-size(width), 20rem); max-width:calc(100vw - 2rem); max-height:min(26rem, calc(100% - .7rem)); position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline; position-try-order:most-block-size; }
+    }
+}
+@media (max-width:40rem) {
+    .category-picker__panel { inset:auto 0 0 0; width:100%; max-width:none; max-height:min(85dvh, 40rem); margin:0; padding-bottom:env(safe-area-inset-bottom); border-width:1px 0 0; border-radius:var(--radius-lg) var(--radius-lg) 0 0; }
+    .category-picker__panel::backdrop { background:rgba(41, 6, 83, .42); }
+    .category-picker__panel .category-picker__head { display:flex; }
+}
+
+.category-picker__head { display:none; align-items:center; justify-content:space-between; gap:1rem; padding:.5rem .5rem 0 1rem; }
+.category-picker__head strong { font-size:1rem; font-weight:680; }
+.category-picker__close { display:grid; place-items:center; width:2.75rem; height:2.75rem; padding:0; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--cpr-violet-dark); cursor:pointer; }
+.category-picker__close ::deep .app-icon { width:1.15rem; height:1.15rem; }
+
+.category-picker__search { padding:.75rem .75rem .6rem; border-bottom:1px solid var(--cpr-border); }
+.category-picker__search > span { position:relative; display:block; }
+.category-picker__search ::deep .app-icon { position:absolute; top:50%; left:.75rem; width:1.05rem; height:1.05rem; color:var(--cpr-muted); transform:translateY(-50%); pointer-events:none; }
+.category-picker .category-picker__search-input { width:100%; min-height:2.75rem; padding:.55rem .75rem .55rem 2.35rem; border:1px solid var(--cpr-border); border-radius:var(--radius-sm); background:var(--cpr-surface); color:var(--cpr-text); font:inherit; font-size:1rem; }
+.category-picker .category-picker__search-input::placeholder { color:var(--cpr-muted); opacity:1; }
+
+/* The list is the only part that scrolls, so search and the phone header stay in reach. */
+.category-picker__list, .category-picker__sublist { margin:0; padding:0; list-style:none; }
+.category-picker__list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:.4rem; scrollbar-width:thin; scrollbar-color:#bba8d7 transparent; }
+.category-picker__sublist { margin:.1rem 0 .3rem 1.1rem; padding-left:.45rem; border-left:1px solid var(--cpr-border); }
+.category-picker__sublist[hidden] { display:none; }
+.category-picker__group-head { display:grid; grid-template-columns:minmax(0,1fr) 2.75rem; gap:.15rem; }
+.category-picker__option, .category-picker__toggle { min-height:2.75rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--cpr-text); font:inherit; cursor:pointer; }
+.category-picker__option { display:flex; align-items:center; justify-content:space-between; gap:.75rem; width:100%; padding:.45rem .75rem; text-align:start; }
+.category-picker__option--group { font-weight:650; }
+.category-picker__name { display:grid; min-width:0; overflow-wrap:anywhere; }
+.category-picker__name small { color:var(--cpr-muted); font-size:.8rem; font-weight:400; }
+.category-picker__option[aria-pressed="true"] { background:var(--cpr-violet-soft); color:var(--cpr-violet-dark); font-weight:650; }
+.category-picker__option[aria-pressed="true"] small { color:var(--cpr-violet-dark); }
+.category-picker__option ::deep .app-icon { flex:none; width:1.1rem; height:1.1rem; color:var(--cpr-violet); }
+.category-picker__toggle { display:grid; place-items:center; width:2.75rem; padding:0; color:var(--cpr-violet-dark); }
+.category-picker__toggle ::deep .app-icon, .category-picker__option[aria-expanded] ::deep .app-icon { width:1.1rem; height:1.1rem; color:var(--cpr-violet-dark); transition:transform 160ms cubic-bezier(.22,1,.36,1); }
+:is(.category-picker__toggle, .category-picker__option)[aria-expanded="true"] ::deep .app-icon { transform:rotate(90deg); }
+.category-picker__panel :is(button, input):focus-visible { outline:2px solid var(--cpr-violet); outline-offset:-2px; }
+@media (hover:hover) and (pointer:fine) {
+    .category-picker__trigger:not(:disabled):hover ::deep .app-icon, .category-picker__clear:hover { color:var(--cpr-violet); }
+    .category-picker__close:hover, .category-picker__toggle:hover, .category-picker__option:not([aria-pressed="true"]):hover { background:#f4f0fb; }
+}
+.category-picker__empty { margin:0; padding:.25rem 1rem 1rem; color:var(--cpr-muted); font-size:.9rem; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) {
+    .category-picker ::deep .app-icon { transition:none; }
+}

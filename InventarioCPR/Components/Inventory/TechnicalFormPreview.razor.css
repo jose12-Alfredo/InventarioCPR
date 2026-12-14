@@ -356,6 +356,7 @@
 .inventory-workbench__write-note { max-width: 28rem; color: var(--cpr-muted); font-size: .75rem; text-align: right; }
 .inventory-workbench__filters { display: grid; grid-template-columns: minmax(12rem, 1.5fr) minmax(10rem, 1fr) minmax(9rem, 1fr) minmax(9rem, 1fr) auto; align-items: end; gap: .7rem; padding: .9rem 1.25rem 1rem; border-top: 1px solid var(--cpr-border); background: #fafbfe; }
 .inventory-workbench__filters label { color: var(--cpr-text); font-size: .72rem; font-weight: 680; }
+.inventory-workbench__filters { --category-picker-font-size: .84rem; }
 .inventory-workbench__filters input, .inventory-workbench__filters select { width: 100%; min-width: 0; min-height: 2.75rem; padding: .6rem .75rem; border: 1px solid var(--cpr-border); border-radius: var(--radius-sm); background: var(--cpr-surface); color: var(--cpr-text); font-size: .84rem; }
 .inventory-workbench__filters input::placeholder { color: var(--cpr-muted); opacity: 1; }
 .inventory-workbench__search > span { position: relative; display: block; }
@@ -656,8 +657,6 @@ dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: fit-co
 .technical-preview__code-status { min-height:1.25rem; overflow-wrap:anywhere; }
 .technical-preview__code-status strong { color:var(--cpr-text); }
 .technical-preview__section--first .technical-preview__grid > .field:last-child { grid-column: 1 / -1; }
-/* With a subcategory the name shares its row instead of leaving an empty cell. */
-.technical-preview__section--first .technical-preview__grid > .technical-preview__subcategory + .field:last-child { grid-column: auto; }
 .technical-preview__body--form .field label { font-size: .875rem; }
 .technical-preview__body--form .field :is(input, select, textarea) { min-height: 2.75rem; font-size: 1rem; }
 .technical-preview__body--form .field :is(input:not(:disabled):not([readonly]),select:not(:disabled),textarea:not(:disabled)) { background:var(--cpr-surface); }

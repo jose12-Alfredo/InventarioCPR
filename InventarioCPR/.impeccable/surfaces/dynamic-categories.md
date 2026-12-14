@@ -34,3 +34,7 @@ Impeccable context/craft-floor/Operate consultados; detector sin hallazgos. Revi
 ## Extensión de subcategorías, 2026-12-10
 
 Aprobada por el usuario. Lista agrupada, «Pertenece a» y sección Subcategorías en la principal, sin nueva identidad ni tokens. Los grupos se expanden con un botón propio, empiezan contraídos y se abren al buscar o seleccionar. Evidencia y límites en `SUBCATEGORIES.md`.
+
+## Selector jerárquico, 2026-12-14 (local)
+
+Un componente `CategoryPicker` para filtros de Inventario y Asignaciones y para el registro. Mismo lenguaje que el catálogo: flecha de 44 px, violeta CPR para lo elegido, panel inferior en celular. Detalle en `SUBCATEGORIES.md`.

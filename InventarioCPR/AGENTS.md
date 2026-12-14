@@ -34,6 +34,8 @@ Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SE
 - Usuario aprobó 10/12 («Sí, implementar») dos niveles: categoría principal › subcategoría. La ficha, activos, códigos, fotos e historial siguen en la categoría del activo; una principal con subcategorías solo agrupa y nunca recibe activos. No agrupar automáticamente: decide el usuario. Reglas y evidencia en `SUBCATEGORIES.md` (suite 136/0/10, ambos motores, seis tamaños).
 - Los nombres de categoría ya **no son únicos globalmente**: buscar siempre por ID; un nombre ambiguo pide elegir. Al editar una categoría conservar `ParentId`.
 - Migración `20261210151642_CategoryParents` **ya aplicada** el 10/12 en Neon `test-migracion-inicial` («Sí, aplicar en Neon»), 44 tablas conservadas y cero pendientes; no repetirla ni modificarla. Publicación a `main` autorizada por el usuario el 10/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente. Fases nuevas requieren su propia autorización.
+- Selector jerárquico `CategoryPicker` (Fase B): aprobado visual y funcionalmente por el usuario el 14/12, con commit, push a `main` y publicación en Render autorizados; sin migraciones ni cambios Neon/Cloudinary/DP/credenciales. El registro solo ofrece categorías finales activas y nunca elige solo; las inactivas existentes se conservan. Protección ante desconexiones pendiente y solo documentada (`CONNECTION_INTERRUPTIONS.md`).
+
 
 ## Tabla de Inventario sin recortes — publicada
 
