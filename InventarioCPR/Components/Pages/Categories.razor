@@ -12,72 +12,283 @@
 
 <PageTitle>Categorías y fichas | InventarioCPR</PageTitle>
 <NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigation" />
-<div class="page-heading"><div><h1>Categorías y fichas</h1><p>Elija qué información necesita. Los identificadores internos los resuelve el sistema.</p></div></div>
-<div class="category-admin">
-    @if(initializationError is not null){<section aria-label="Recuperar administrador de categorías"><p role="alert" class="category-admin__error">@initializationError</p><button type="button" class="btn btn-secondary" disabled="@(initializing||retrying)" @onclick="RetryInitialization">@(initializing||retrying?"Reintentando…":"Reintentar carga")</button></section>}
-    else if(!ready){<p role="status">Cargando administrador de categorías…</p>}
-    <nav class="category-admin__tabs" aria-label="Administración de fichas"><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-pressed="@(!libraryMode?"true":"false")" @onclick="()=>SwitchMode(false)">Categorías</button><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-pressed="@(libraryMode?"true":"false")" @onclick="()=>SwitchMode(true)">Biblioteca reutilizable</button></nav>
-    @if(message is not null){<p role="status">@message</p>}
-    @if(error is not null&&!editOpen){<p role="alert" class="category-admin__error">@error</p>}
+<PageHeader Title="Categorías y fichas" Description="Administra la clasificación de tus activos, sus subcategorías y las características que se registran." />
+<div class="cat-admin">
+    @if(initializationError is not null){<section class="ds-alert ds-alert--danger" aria-label="Recuperar administrador de categorías"><AppIcon Name="circle-alert" /><div><p role="alert">@initializationError</p></div><button type="button" class="btn btn-secondary" disabled="@(initializing||retrying)" @onclick="RetryInitialization"><AppIcon Name="refresh-cw" />@(initializing||retrying?"Reintentando…":"Reintentar carga")</button></section>}
+    else if(!ready){<p class="cat-admin__loading" role="status">Cargando administrador de categorías…</p>}
+    <nav class="ds-tabs ds-tabs--module cat-admin__modes" aria-label="Administración de fichas">
+        <button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(!libraryMode?"true":"false")" @onclick="()=>SwitchMode(false)"><AppIcon Name="folder" />Categorías</button>
+        <button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(libraryMode?"true":"false")" @onclick="()=>SwitchMode(true)"><AppIcon Name="layers" /><span class="cat-admin__long">Biblioteca reutilizable</span><span class="cat-admin__short" aria-hidden="true">Biblioteca</span></button>
+    </nav>
+    @if(message is not null){<div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@message</p></div></div>}
+    @if(error is not null&&!editOpen&&!AuxOpen&&!PrefixError&&tab!=0){<div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div></div>}
     @if(!libraryMode){
-        <div class="category-admin__toolbar category-admin__toolbar--create"><button class="btn btn-primary" disabled="@(!write||!ready||busy)" @onclick="()=>NewCategory()">Nueva categoría</button>@if(ParentOptions(null).Any()){<button class="btn btn-secondary" disabled="@(!write||!ready||busy)" @onclick="NewSubcategory">Nueva subcategoría</button>}</div>
-        <div class="category-admin__selected"><strong>@(exists?Current?.Path??name:Parent is{} np?$"Nueva subcategoría de {np.Name}":asSubcategory?"Nueva subcategoría":"Nueva categoría")</strong><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-expanded="@(showCatalog?"true":"false")" @onclick="()=>showCatalog=!showCatalog">Cambiar categoría</button></div>
-        <div class="category-admin__layout @(showCatalog?"is-choosing":"")">
-        <section class="category-admin__catalog" aria-label="Catálogo de categorías">
-            <label for="category-search">Buscar categoría</label><input id="category-search" disabled="@(!ready)" @bind="search" @bind:event="oninput" @bind:after="closedInSearch.Clear" />
-            <ul class="category-admin__list">@foreach(var c in FilteredCategories.Where(c=>c.ParentId is null)){var subs=FilteredCategories.Where(s=>s.ParentId==c.Id).ToList();
-                <li @key="c.Id" class="@(c.IsGroup?"category-admin__group":null)">
-                    @if(!c.IsGroup){@CatalogButton(c)}
-                    else{var open=IsOpen(c.Id);var held=c.Id==SelectedGroup;
-                        <div class="category-admin__group-head">@CatalogButton(c)<button type="button" class="category-admin__toggle" disabled="@(!ready||held)" aria-expanded="@(open?"true":"false")" aria-controls="@($"subs-{c.Id:N}")" aria-label="@($"Subcategorías de {c.Name}")" title="@(held?"Abierta: contiene la categoría seleccionada":open?"Contraer":"Expandir")" @onclick="()=>Toggle(c.Id)"><AppIcon Name="chevron" /></button></div>
-                        <ul id="@($"subs-{c.Id:N}")" class="category-admin__sublist" hidden="@(!open)" aria-label="@($"Subcategorías de {c.Name}")">@foreach(var s in subs){<li @key="s.Id">@CatalogButton(s)</li>}</ul>}
-                </li>}</ul>
-            @if(!FilteredCategories.Any()){<p role="status">No hay categorías con ese nombre. Cambie la búsqueda o cree una nueva.</p>}
-        </section>
-        <section class="category-admin__editor" aria-label="Ficha de categoría">
-            <nav class="category-admin__tabs" aria-label="Secciones de categoría"><button class="btn btn-secondary" disabled="@(!ready||busy)" aria-pressed="@(tab==0?"true":"false")" @onclick="()=>SwitchTab(0)">Datos</button><button class="btn btn-secondary" disabled="@(!ready||!exists||busy)" aria-pressed="@(tab==1?"true":"false")" @onclick="()=>SwitchTab(1)">Características</button><button class="btn btn-secondary" disabled="@(!ready||!exists||busy)" aria-pressed="@(tab==2?"true":"false")" @onclick="()=>SwitchTab(2)">Vista previa</button></nav>
-            @if(tab==0){
-                <form @onsubmit="SaveCategory" @onsubmit:preventDefault @oninput="MarkCategory" @onchange="MarkCategory"><h2>@(exists?name:IsSub?"Crear subcategoría":"Crear categoría")</h2><fieldset disabled="@(!ready||!write||busy)">
-                    <label for="category-name">Nombre de la @(IsSub?"subcategoría":"categoría")</label><input id="category-name" @ref="nameInput" required maxlength="100" aria-describedby="@(error is not null&&!PrefixError?"category-name-error":null)" aria-invalid="@(error is not null&&!PrefixError?"true":null)" @bind="name" @bind:event="oninput" />
-                    @if(error is not null&&!PrefixError){<small id="category-name-error" class="category-admin__error">@error</small>}
-                    <label for="category-parent" class="category-admin__parent">Pertenece a</label><select id="category-parent" required="@asSubcategory" disabled="@(Current?.IsGroup==true)" aria-describedby="category-parent-help" @bind="parent"><option value="">@(asSubcategory?"Seleccione la categoría principal":"Ninguna: es una categoría principal")</option>@foreach(var p in ParentOptions(id)){<option value="@p.Id">@p.Name</option>}</select>
-                    <small id="category-parent-help">@(Current?.IsGroup==true?"Tiene subcategorías, por eso es una categoría principal.":"Por ejemplo, Sillas pertenece a Muebles. Aparecen las categorías principales que no tienen activos propios."+(exists?" Moverla no cambia sus activos, códigos ni historial.":""))</small>
-                    <label for="category-description">Descripción (opcional)</label><textarea id="category-description" rows="2" maxlength="2000" @bind="description"></textarea>
-                    <details open="@PrefixError"><summary>Configuración avanzada</summary><label for="category-prefix">Prefijo para códigos de activos (opcional)</label><input id="category-prefix" maxlength="20" @bind="assetPrefix" aria-describedby="category-prefix-help" aria-invalid="@(PrefixError?"true":null)" /><small id="category-prefix-help">Si se deja vacío se utiliza @(!IsSub?"el prefijo general":"el de la categoría principal o, si no tiene, el general"). Cambiarlo no renumera activos existentes. @if(PrefixError){<span role="alert">@error</span>}</small><label for="category-icon">Icono</label><select id="category-icon" @bind="icon">@foreach(var i in CategoryService.Icons){<option>@i</option>}</select><label class="category-admin__check"><input type="checkbox" @bind="active" /> Categoría activa</label><p>Código interno: @(code==""?"Se generará al guardar":code)</p></details>
-                    @if(!exists){<p>Empieza sin campos específicos. Podrá agregarlos en Características.</p>}<button class="btn btn-primary" type="submit">@(exists?"Guardar cambios":IsSub?"Crear subcategoría":"Crear categoría")</button>
-                </fieldset></form>
-                @if(Current is{ParentId:null} main){<section class="category-admin__children" aria-labelledby="children-title"><h3 id="children-title">Subcategorías</h3>
-                    @if(!main.IsGroup&&main.Definitives+main.Drafts>0){<p>«@main.Name» tiene activos propios, así que no puede tener subcategorías. Para agruparla con otras, cree una categoría principal nueva y elíjala aquí arriba en «Pertenece a».</p>}
-                    else{
-                        @if(!main.IsGroup){<p>Esta categoría aún no tiene subcategorías. Puede usarla directamente o dividirla, por ejemplo Muebles en Sillas y Escritorios.</p>}
-                        else{<ul class="category-admin__children-list">@foreach(var s in categories.Where(c=>c.ParentId==main.Id)){<li @key="s.Id"><span><strong>@s.Name</strong><small>@Counts(s)</small></span><button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>SelectCategory(s.Id)">Abrir<span class="sr-only"> @s.Name</span></button></li>}</ul>}
-                        <button type="button" class="btn btn-secondary" disabled="@(!ready||!write||busy||!main.IsActive)" @onclick="()=>NewCategory(main.Id)">Agregar subcategoría</button>
-                        @if(Movable(main.Id).Any()&&main.IsActive){<div class="category-admin__move"><label for="category-move">Mover aquí una categoría que ya existe</label><select id="category-move" disabled="@(!ready||!write||busy)" @bind="moving"><option value="">Seleccione la categoría</option>@foreach(var c in Movable(main.Id)){<option value="@c.Id">@c.Name</option>}</select><button type="button" class="btn btn-secondary" disabled="@(!ready||!write||busy||moving=="")" @onclick="()=>MoveHere(main)">Mover aquí</button><small>Sus activos, códigos, fotos e historial no cambian.</small></div>}
-                    }</section>}
-                @if(exists&&Current?.IsGroup!=true){<details><summary>Duplicar ficha</summary><p>Copia campos y validaciones. No copia activos, valores, fotos ni custodias.</p><label for="duplicate-name">Nombre de la nueva categoría</label><input id="duplicate-name" maxlength="100" @bind="copyName" /><button class="btn btn-secondary" disabled="@(!write||busy)" @onclick="Duplicate">Duplicar ficha sin activos</button></details>}
-            }
-            else if(Current?.IsGroup==true){<h2>@(tab==1?"Características":"Vista previa") de @name</h2><p>«@name» solo agrupa. Cada subcategoría tiene su propia ficha: abra una para configurarla.</p><ul class="category-admin__children-list">@foreach(var s in categories.Where(c=>c.ParentId==id)){<li @key="s.Id"><strong>@s.Name</strong><button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>OpenSubcategory(s.Id)">Abrir<span class="sr-only"> @s.Name</span></button></li>}</ul>}
-            else if(tab==1){
-                <h2>Características de @name</h2><div class="category-admin__actions"><button class="btn btn-primary" disabled="@(!write||busy)" @onclick="NewElement">Añadir característica</button><button class="btn btn-secondary" @onclick="()=>libraryPicker=!libraryPicker">Agregar desde biblioteca</button></div>
-                @if(libraryPicker){@LibraryPicker()}
-                @if(roots.Count==0){<p>La ficha está vacía. Añada solo la información que necesite registrar.</p>}
-                <ol class="category-admin__characteristics">@foreach(var f in roots){<li @key="f.Key"><div><strong>@f.Label</strong><small>@Describe(Spec(f)) · @(f.IsRequired?"Obligatoria":"Opcional") @(!f.IsActive?"· Inactiva":"")</small></div><div class="category-admin__actions"><button class="btn btn-secondary" disabled="@busy" @onclick="()=>EditElement(f)">Editar @f.Label</button><button class="btn btn-secondary" disabled="@(!write||busy||roots.First()==f)" @onclick="()=>Move(f,-1)" aria-label="Subir @f.Label">Subir</button><button class="btn btn-secondary" disabled="@(!write||busy||roots.Last()==f)" @onclick="()=>Move(f,1)" aria-label="Bajar @f.Label">Bajar</button>@if(f.LibraryId is{} lid&&library.FirstOrDefault(l=>l.IdentityId==lid)is{} latest&&latest.Revision>f.LibraryRevision){<button class="btn btn-secondary" @onclick="()=>UpdateFromLibrary(f,latest)">Revisar actualización</button>}</div></li>}</ol>
-            }
-            else{<h2>Vista previa · @name</h2><p>No guarda activos. Así se verá la ficha al registrar o editar.</p>@if(fields.Any(f=>f.IsActive&&f.IsRequired)){<p><span aria-hidden="true">*</span> Requerido para finalizar el registro.</p>}<ConfiguredAssetFields Definitions="fields" Input="preview" />}
-            @if(exists){<details><summary>Historial de configuración</summary>@foreach(var a in audit){<p>@a.RecordedAtUtc.ToString("yyyy-MM-dd HH:mm") UTC · @a.Actor · @a.Action</p>}</details>}
-        </section></div>
+        <div class="cat-admin__layout @(showCatalog?"is-choosing":"")">
+            @* Tablet y celular: el árbol se abre desde este selector y se cierra al elegir. *@
+            <div class="cat-admin__switcher">
+                <button type="button" class="cat-switcher" disabled="@(!ready||busy)" aria-expanded="@(showCatalog?"true":"false")" aria-controls="cat-tree" @onclick="ToggleCatalog">
+                    <AppIcon Name="@(exists?IconOf(Current):"folder")" />
+                    <span class="cat-switcher__text"><span class="sr-only">Cambiar categoría. Seleccionada: </span><strong>@SelectedTitle</strong><small>@SelectedKind</small></span>
+                    <AppIcon Name="chevron-down" Class="cat-switcher__chevron" />
+                </button>
+                <button type="button" class="btn btn-primary btn-lg" disabled="@(!write||!ready||busy)" @onclick="()=>NewCategory()"><AppIcon Name="plus" />Nueva categoría</button>
+            </div>
+
+            <section id="cat-tree" class="cat-tree ds-card" aria-labelledby="cat-tree-title">
+                <div class="cat-tree__head">
+                    <h2 id="cat-tree-title">Categorías <span class="cat-tree__count">(@categories.Count)</span></h2>
+                    <div class="ds-menu" style="anchor-name:--cat-tree-menu">
+                        <button type="button" class="ds-icon-button ds-icon-button--ghost" popovertarget="cat-tree-menu" disabled="@(!ready||busy)" aria-label="Más acciones del catálogo" title="Más acciones"><AppIcon Name="ellipsis-vertical" /></button>
+                        <div id="cat-tree-menu" popover="auto" class="ds-menu__panel" style="position-anchor:--cat-tree-menu">
+                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" disabled="@(!write||!ParentOptions(null).Any())" @onclick="NewSubcategory"><AppIcon Name="folder-tree" />Nueva subcategoría</button>
+                            <div class="ds-menu__separator"></div>
+                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="ExpandAll"><AppIcon Name="folder-open" />Expandir todas</button>
+                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="CollapseAll"><AppIcon Name="folder" />Contraer todas</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="ds-search cat-tree__search"><AppIcon Name="search" /><label class="sr-only" for="category-search">Buscar categoría</label><input id="category-search" class="ds-input" type="search" placeholder="Buscar categoría…" autocomplete="off" disabled="@(!ready)" @bind="search" @bind:event="oninput" @bind:after="closedInSearch.Clear" /></div>
+                <button type="button" class="btn btn-primary btn-block cat-tree__create" disabled="@(!write||!ready||busy)" @onclick="()=>NewCategory()"><AppIcon Name="plus" />Nueva categoría</button>
+                <ul class="cat-tree__list" aria-label="Categorías y subcategorías" @ref="treeList">@foreach(var c in FilteredCategories.Where(c=>c.ParentId is null)){var subs=FilteredCategories.Where(s=>s.ParentId==c.Id).ToList();
+                    <li @key="c.Id">
+                        @if(!c.IsGroup){<div class="cat-tree__row"><span class="cat-tree__spacer" aria-hidden="true"></span>@CatalogButton(c)</div>}
+                        else{var open=IsOpen(c.Id);var held=c.Id==SelectedGroup;
+                            <div class="cat-tree__row"><button type="button" class="cat-tree__toggle" disabled="@(!ready||held)" aria-expanded="@(open?"true":"false")" aria-controls="@($"subs-{c.Id:N}")" aria-label="@($"Subcategorías de {c.Name}")" title="@(held?"Abierta: contiene la categoría seleccionada":open?"Contraer":"Expandir")" @onclick="()=>Toggle(c.Id)"><AppIcon Name="chevron-right" /></button>@CatalogButton(c,open)</div>
+                            <ul id="@($"subs-{c.Id:N}")" class="cat-tree__sublist" hidden="@(!open)" aria-label="@($"Subcategorías de {c.Name}")">@foreach(var s in subs){<li @key="s.Id"><div class="cat-tree__row">@CatalogButton(s)</div></li>}</ul>}
+                    </li>}</ul>
+                @if(!FilteredCategories.Any()){<p class="cat-tree__empty" role="status">@(categories.Count==0?"Aún no hay categorías. Cree la primera con «Nueva categoría».":"No hay categorías con ese nombre. Cambie la búsqueda o cree una nueva.")</p>}
+            </section>
+
+            <section class="cat-editor ds-card" aria-labelledby="cat-editor-title">
+                <header class="cat-editor__head">
+                    <span class="cat-editor__icon" aria-hidden="true"><AppIcon Name="@(exists?IconOf(Current):"folder-open")" /></span>
+                    <div class="cat-editor__title">
+                        <h2 id="cat-editor-title">@SelectedTitle</h2>
+                        <p>@SelectedKind @if(exists&&Current is{IsActive:false}){<span class="ds-badge ds-badge--warning">Inactiva</span>}</p>
+                    </div>
+                    @if(exists){
+                        <div class="ds-menu" style="anchor-name:--cat-editor-menu">
+                            <button type="button" class="ds-icon-button" popovertarget="cat-editor-menu" disabled="@(!ready||busy)" aria-label="@($"Más acciones de {name}")" title="Más acciones"><AppIcon Name="ellipsis-vertical" /></button>
+                            <div id="cat-editor-menu" popover="auto" class="ds-menu__panel" style="position-anchor:--cat-editor-menu">
+                                @if(Current?.IsGroup!=true){<button type="button" class="ds-menu__item" popovertarget="cat-editor-menu" popovertargetaction="hide" disabled="@(!write)" @onclick="()=>OpenAux(Aux.Duplicate)"><AppIcon Name="copy" />Duplicar ficha</button>}
+                                <button type="button" class="ds-menu__item" popovertarget="cat-editor-menu" popovertargetaction="hide" @onclick="()=>OpenAux(Aux.History)"><AppIcon Name="history" />Historial de configuración</button>
+                            </div>
+                        </div>
+                    }
+                </header>
+                <nav class="ds-tabs ds-tabs--stacked cat-editor__tabs" aria-label="Secciones de la categoría">
+                    <button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(tab==0?"true":"false")" @onclick="()=>SwitchTab(0)"><AppIcon Name="file-text" />Datos</button>
+                    <button type="button" class="ds-tab" disabled="@(!ready||!exists||busy)" aria-pressed="@(tab==1?"true":"false")" @onclick="()=>SwitchTab(1)"><AppIcon Name="layers" />Características</button>
+                    @if(Current is{ParentId:null}){<button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(tab==3?"true":"false")" @onclick="()=>SwitchTab(3)"><AppIcon Name="folder-tree" />Subcategorías</button>}
+                    <button type="button" class="ds-tab" disabled="@(!ready||!exists||busy)" aria-pressed="@(tab==2?"true":"false")" @onclick="()=>SwitchTab(2)"><AppIcon Name="eye" />Vista previa</button>
+                </nav>
+
+                @if(tab==0){
+                    <form class="cat-editor__form" @onsubmit="SubmitCategory" @onsubmit:preventDefault @oninput="MarkCategory" @onchange="MarkCategory">
+                        <fieldset class="cat-editor__body" disabled="@(!ready||!write||busy)">
+                            <legend class="ds-section__title">Datos generales</legend>
+                            @if(!write&&ready){<p class="ds-help cat-editor__readonly"><AppIcon Name="info" />Su cuenta puede consultar las fichas, pero no modificarlas.</p>}
+                            <div class="ds-field">
+                                <label class="ds-label" for="category-name">Nombre de la @(IsSub?"subcategoría":"categoría") <span class="ds-required" aria-hidden="true">*</span></label>
+                                <input id="category-name" class="ds-input" @ref="nameInput" required maxlength="100" aria-describedby="@(error is not null&&!PrefixError?"category-name-error":null)" aria-invalid="@(error is not null&&!PrefixError?"true":null)" @bind="name" @bind:event="oninput" />
+                                @if(error is not null&&!PrefixError){<p id="category-name-error" class="ds-error-text" role="alert">@error</p>}
+                            </div>
+                            <div class="ds-field">
+                                <label class="ds-label" for="category-parent">Pertenece a</label>
+                                <select id="category-parent" class="ds-select" required="@asSubcategory" disabled="@(Current?.IsGroup==true)" aria-describedby="category-parent-help" @bind="parent"><option value="">@(asSubcategory?"Seleccione la categoría principal":"Ninguna (es principal)")</option>@foreach(var p in ParentOptions(id)){<option value="@p.Id">@p.Name</option>}</select>
+                                <p id="category-parent-help" class="ds-help">@(Current?.IsGroup==true?"Tiene subcategorías, por eso es una categoría principal.":"Por ejemplo, Sillas pertenece a Muebles. Solo aparecen las categorías principales sin activos propios."+(exists?" Antes de moverla se le pedirá confirmación; sus activos, códigos e historial no cambian.":""))</p>
+                            </div>
+                            <div class="ds-field">
+                                <label class="ds-label" for="category-description">Descripción <span class="cat-editor__optional">(opcional)</span></label>
+                                <textarea id="category-description" class="ds-textarea" rows="2" maxlength="2000" @bind="description"></textarea>
+                            </div>
+                            <details class="ds-disclosure" open="@PrefixError">
+                                <summary><AppIcon Name="settings" /><span>Configuración avanzada</span><AppIcon Name="chevron-down" /></summary>
+                                <div class="ds-disclosure__body">
+                                    <div class="ds-grid-2">
+                                        <div class="ds-field">
+                                            <label class="ds-label" for="category-prefix">Prefijo para códigos de activos <span class="cat-editor__optional">(opcional)</span></label>
+                                            <input id="category-prefix" class="ds-input" maxlength="20" @bind="assetPrefix" aria-describedby="category-prefix-help" aria-invalid="@(PrefixError?"true":null)" />
+                                        </div>
+                                        <div class="ds-field">
+                                            <label class="ds-label" for="category-icon">Icono</label>
+                                            <div class="cat-editor__icon-select"><span class="cat-editor__icon" aria-hidden="true"><AppIcon Name="@icon" /></span><select id="category-icon" class="ds-select" @bind="icon">@foreach(var i in CategoryService.Icons){<option value="@i">@IconLabel(i)</option>}</select></div>
+                                        </div>
+                                    </div>
+                                    <p id="category-prefix-help" class="ds-help">Si se deja vacío se utiliza @(!IsSub?"el prefijo general":"el de la categoría principal o, si no tiene, el general"). Cambiarlo no renumera activos existentes.</p>
+                                    @if(PrefixError){<p class="ds-error-text" role="alert">@error</p>}
+                                    <label class="ds-check"><input type="checkbox" @bind="active" /> Categoría activa</label>
+                                    <dl class="cat-editor__meta"><dt>Código interno</dt><dd>@(code==""?"Se generará al guardar":code)</dd></dl>
+                                </div>
+                            </details>
+                            @if(!exists){<p class="ds-help cat-editor__hint">Empieza sin campos específicos. Podrá agregarlos en Características después de crearla.</p>}
+                        </fieldset>
+                        <div class="ds-savebar cat-editor__savebar">
+                            <p class="ds-savebar__status @(categoryDirty?"is-dirty":null)" role="status">@(categoryDirty?"Cambios sin guardar":exists?"Sin cambios pendientes":"")</p>
+                            <button type="button" class="btn btn-secondary" disabled="@(!categoryDirty||busy)" @onclick="DiscardCategory">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" disabled="@(!ready||!write||busy)"><AppIcon Name="save" />@(exists?"Guardar cambios":IsSub?"Crear subcategoría":"Crear categoría")</button>
+                        </div>
+                    </form>
+                }
+                else if(tab==3&&Current is{ParentId:null} main){
+                    <div class="cat-editor__body">
+                        <div class="ds-section__head"><h3 class="ds-section__title">Subcategorías</h3></div>
+                        @if(!main.IsGroup&&main.Definitives+main.Drafts>0){
+                            <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p>«@main.Name» tiene activos propios, así que no puede tener subcategorías. Para agruparla con otras, cree una categoría principal nueva y elíjala en Datos › «Pertenece a».</p></div></div>
+                        }
+                        else{
+                            var children=categories.Where(c=>c.ParentId==main.Id).ToList();
+                            @if(children.Count==0){
+                                <div class="ds-empty cat-editor__empty">
+                                    <span class="ds-empty__icon"><AppIcon Name="folder" /></span>
+                                    <strong>Sin subcategorías</strong>
+                                    <p>Esta categoría no tiene subcategorías. Puede usarla directamente o dividirla, por ejemplo Muebles en Sillas y Escritorios.</p>
+                                    <div class="ds-empty__actions">@SubcategoryActions(main)</div>
+                                </div>
+                            }
+                            else{
+                                <ul class="cat-children">@foreach(var s in children){<li @key="s.Id"><span class="cat-children__icon" aria-hidden="true"><AppIcon Name="@IconOf(s)" /></span><span class="cat-children__text"><strong>@s.Name</strong><small>@Counts(s)</small></span><button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>SelectCategory(s.Id)">Abrir<span class="sr-only"> @s.Name</span></button></li>}</ul>
+                                <div class="cat-children__actions">@SubcategoryActions(main)</div>
+                            }
+                            @if(showMoveIn&&Movable(main.Id).Any()&&main.IsActive){
+                                <div class="cat-move">
+                                    <div class="ds-field"><label class="ds-label" for="category-move">Categoría que se moverá a «@main.Name»</label><select id="category-move" class="ds-select" disabled="@(!ready||!write||busy)" @bind="moving"><option value="">Seleccione la categoría</option>@foreach(var c in Movable(main.Id)){<option value="@c.Id">@c.Name</option>}</select><p class="ds-help">Antes de moverla verá qué cambia. Sus activos, códigos, fotos e historial no cambian.</p></div>
+                                    <div class="cat-move__actions"><button type="button" class="btn btn-secondary" @onclick="CancelMoveIn">Cancelar</button><button type="button" class="btn btn-primary" disabled="@(!ready||!write||busy||moving=="")" @onclick="()=>RequestMoveHere(main)"><AppIcon Name="folder-input" />Revisar y mover</button></div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+                else if(Current?.IsGroup==true){
+                    <div class="cat-editor__body">
+                        <div class="ds-empty cat-editor__empty">
+                            <span class="ds-empty__icon"><AppIcon Name="folder-tree" /></span>
+                            <strong>«@name» solo agrupa</strong>
+                            <p>Cada subcategoría tiene su propia ficha. Abra una para configurar sus @(tab==1?"características":"campos y ver la vista previa").</p>
+                        </div>
+                        <ul class="cat-children">@foreach(var s in categories.Where(c=>c.ParentId==id)){<li @key="s.Id"><span class="cat-children__icon" aria-hidden="true"><AppIcon Name="@IconOf(s)" /></span><span class="cat-children__text"><strong>@s.Name</strong><small>@Counts(s)</small></span><button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>OpenSubcategory(s.Id)">Abrir<span class="sr-only"> @s.Name</span></button></li>}</ul>
+                    </div>
+                }
+                else if(tab==1){
+                    <div class="cat-editor__body">
+                        <div class="ds-section__head">
+                            <h3 class="ds-section__title">Características de @name</h3>
+                            <div class="cat-editor__actions">
+                                <button type="button" class="btn btn-primary" disabled="@(!write||busy)" @onclick="NewElement"><AppIcon Name="plus" />Añadir característica</button>
+                                <button type="button" class="btn btn-secondary" aria-expanded="@(libraryPicker?"true":"false")" @onclick="()=>libraryPicker=!libraryPicker"><AppIcon Name="library" />Agregar desde biblioteca</button>
+                            </div>
+                        </div>
+                        <p class="ds-section__lead">Lo que se registra para cada activo de «@name», en este orden. <span class="cat-origin-legend"><span class="ds-badge ds-badge--neutral">Propia</span> creada en esta ficha · <span class="ds-badge ds-badge--primary"><AppIcon Name="library" />Biblioteca</span> reutilizada desde la biblioteca.</span></p>
+                        @if(libraryPicker){@LibraryPicker()}
+                        @if(roots.Count==0){
+                            <div class="ds-empty cat-editor__empty"><span class="ds-empty__icon"><AppIcon Name="layers" /></span><strong>La ficha está vacía</strong><p>Añada solo la información que necesite registrar, o reutilice características de la biblioteca o de otra categoría.</p></div>
+                        }
+                        <ol class="cat-fields">@foreach(var f in roots){var first=roots.First()==f;var last=roots.Last()==f;
+                            <li @key="f.Key" class="@(!f.IsActive?"is-inactive":null)">
+                                <div class="cat-fields__text">
+                                    <strong>@f.Label</strong>
+                                    <span class="cat-fields__badges">
+                                        @if(f.LibraryId is not null){<span class="ds-badge ds-badge--primary"><AppIcon Name="library" />Biblioteca</span>}else{<span class="ds-badge ds-badge--neutral">Propia</span>}
+                                        <span class="ds-badge">@(f.IsRequired?"Obligatoria":"Opcional")</span>
+                                        @if(!f.IsActive){<span class="ds-badge ds-badge--warning">Inactiva</span>}
+                                    </span>
+                                    <small>@Describe(Spec(f))</small>
+                                </div>
+                                <div class="cat-fields__actions">
+                                    @if(f.LibraryId is{} lid&&library.FirstOrDefault(l=>l.IdentityId==lid)is{} latest&&latest.Revision>f.LibraryRevision){<button type="button" class="btn btn-soft" disabled="@busy" @onclick="()=>UpdateFromLibrary(f,latest)"><AppIcon Name="refresh-cw" />Revisar actualización<span class="sr-only"> de @f.Label</span></button>}
+                                    <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>EditElement(f)"><AppIcon Name="pencil" />Editar<span class="sr-only"> @f.Label</span></button>
+                                    <button type="button" class="ds-icon-button" disabled="@(!write||busy||first)" @onclick="()=>Move(f,-1)" aria-label="Subir @f.Label" title="Subir"><AppIcon Name="arrow-up" /></button>
+                                    <button type="button" class="ds-icon-button" disabled="@(!write||busy||last)" @onclick="()=>Move(f,1)" aria-label="Bajar @f.Label" title="Bajar"><AppIcon Name="arrow-down" /></button>
+                                </div>
+                            </li>}</ol>
+                    </div>
+                }
+                else{
+                    <div class="cat-editor__body">
+                        <div class="ds-section__head"><h3 class="ds-section__title">Vista previa</h3></div>
+                        <p class="ds-section__lead">Así se verá la ficha al registrar o editar un activo de «@name». No guarda activos.@if(fields.Any(f=>f.IsActive&&f.IsRequired)){<span> <span aria-hidden="true">*</span> Requerido para finalizar el registro.</span>}</p>
+                        <div class="cat-preview"><ConfiguredAssetFields Definitions="fields" Input="preview" /></div>
+                    </div>
+                }
+            </section>
+        </div>
     }
     else{
-        <div class="category-admin__toolbar"><h2>Biblioteca reutilizable</h2><button class="btn btn-primary" disabled="@(!write||busy)" @onclick="NewLibrary">Crear elemento reutilizable</button></div>
-        @LibrarySearch()
-        <div class="category-admin__layout"><ul class="category-admin__list">@foreach(var l in FilteredLibrary){<li><button aria-pressed="@(libraryId==l.IdentityId?"true":"false")" @onclick="()=>ChooseLibrary(l)"><strong>@l.Name</strong><span>@Describe(l.Specification)</span><small>@Usage(l)</small>@if(l.Specification.Help is{} help){<span>@help</span>}</button></li>}</ul>
-        <form class="category-admin__editor" @onsubmit="SaveLibrary" @onsubmit:preventDefault @oninput="MarkLibrary" @onchange="MarkLibrary"><h3>@(libraryRevision==0?"Nuevo elemento":"Editar elemento reutilizable")</h3><fieldset disabled="@(!write||busy)"><label for="library-name">Nombre en biblioteca</label><input id="library-name" required maxlength="160" @bind="libraryName" @bind:event="oninput" @bind:after="SyncLibraryName" />@if(error is not null){<p role="alert">@error</p>}<FormSpecificationEditor Spec="librarySpec" ShowName="false" Existing="@(libraryRevision>0)" Changed="LibraryChanged" ValidationMessage="error" /><FormSpecificationPreview Spec="librarySpec" /><details><summary>Información de biblioteca</summary><p>Código: @(libraryCode==""?"Automático":libraryCode) · Versión @libraryRevision</p><label class="category-admin__check"><input type="checkbox" @bind="libraryActive" /> Disponible para agregar</label></details><p>Guardar no cambia las categorías que ya lo utilizan. Cada ficha revisa su actualización.</p><button type="submit" class="btn btn-primary">Guardar en biblioteca</button></fieldset></form></div>
+        <div class="cat-admin__layout cat-admin__layout--library">
+            <section class="cat-tree ds-card cat-library" aria-labelledby="library-title">
+                <div class="cat-tree__head"><h2 id="library-title">Biblioteca <span class="cat-tree__count">(@library.Count)</span></h2></div>
+                <p class="ds-help cat-library__lead">Características que se pueden agregar a varias fichas. Guardar una versión no cambia las fichas que ya la usan.</p>
+                <button type="button" class="btn btn-primary btn-block" disabled="@(!write||busy)" @onclick="NewLibrary"><AppIcon Name="plus" />Crear elemento reutilizable</button>
+                @LibrarySearch()
+                <ul class="cat-library__list">@foreach(var l in FilteredLibrary){<li @key="l.IdentityId"><button type="button" aria-pressed="@(libraryId==l.IdentityId?"true":"false")" @onclick="()=>ChooseLibrary(l)"><strong>@l.Name</strong><span>@Describe(l.Specification)</span>@if(l.Specification.Help is{} help){<span>@help</span>}<small>@Usage(l)</small>@if(!l.IsActive){<span class="ds-badge ds-badge--warning">No disponible</span>}</button></li>}</ul>
+                @if(!FilteredLibrary.Any()){<p class="cat-tree__empty" role="status">@(library.Count==0?"La biblioteca está vacía.":"No hay elementos con esa búsqueda.")</p>}
+            </section>
+            <form class="cat-editor ds-card" @onsubmit="SaveLibrary" @onsubmit:preventDefault @oninput="MarkLibrary" @onchange="MarkLibrary" aria-labelledby="library-editor-title">
+                <header class="cat-editor__head">
+                    <span class="cat-editor__icon" aria-hidden="true"><AppIcon Name="library" /></span>
+                    <div class="cat-editor__title"><h2 id="library-editor-title">@(libraryRevision==0?"Nuevo elemento reutilizable":libraryName)</h2><p>@(libraryRevision==0?"Biblioteca reutilizable":$"Biblioteca reutilizable · versión {libraryRevision}")</p></div>
+                </header>
+                <fieldset class="cat-editor__body" disabled="@(!write||busy)">
+                    <legend class="sr-only">Elemento de biblioteca</legend>
+                    <div class="ds-field"><label class="ds-label" for="library-name">Nombre en biblioteca <span class="ds-required" aria-hidden="true">*</span></label><input id="library-name" class="ds-input" required maxlength="160" @bind="libraryName" @bind:event="oninput" @bind:after="SyncLibraryName" /></div>
+                    @if(error is not null){<div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div></div>}
+                    <FormSpecificationEditor Spec="librarySpec" ShowName="false" Existing="@(libraryRevision>0)" Changed="LibraryChanged" ValidationMessage="error" />
+                    <FormSpecificationPreview Spec="librarySpec" />
+                    <details class="ds-disclosure cat-library__info"><summary><AppIcon Name="settings" /><span>Información de biblioteca</span><AppIcon Name="chevron-down" /></summary><div class="ds-disclosure__body"><dl class="cat-editor__meta"><dt>Código</dt><dd>@(libraryCode==""?"Automático":libraryCode)</dd><dt>Versión</dt><dd>@libraryRevision</dd></dl><label class="ds-check"><input type="checkbox" @bind="libraryActive" /> Disponible para agregar</label></div></details>
+                </fieldset>
+                <div class="ds-savebar cat-editor__savebar">
+                    <p class="ds-savebar__status @(libraryDirty?"is-dirty":null)" role="status">@(libraryDirty?"Cambios sin guardar":"Guardar no cambia las categorías que ya lo utilizan.")</p>
+                    <button type="submit" class="btn btn-primary" disabled="@(!write||busy)"><AppIcon Name="save" />Guardar en biblioteca</button>
+                </div>
+            </form>
+        </div>
     }
 </div>
-<dialog @ref="elementDialog" class="category-admin__dialog" aria-labelledby="element-title" @oncancel="CancelElement">
-    @if(editOpen){<form @onsubmit="SaveElement" @onsubmit:preventDefault @oninput="MarkElement" @onchange="MarkElement"><header><h2 id="element-title">@(editingExisting?"Editar característica":"Nueva característica")</h2><button type="button" class="btn btn-secondary" @onclick="CancelElement">Cerrar</button></header>
-        <div class="category-admin__dialog-body"><div><FormSpecificationEditor Spec="element" Existing="editingExisting" Changed="ElementChanged" ValidationMessage="error" />@if(error is not null){<p class="category-admin__error" role="alert">@error</p>}</div><FormSpecificationPreview Spec="element" /></div>
-        <footer><button type="button" class="btn btn-secondary" @onclick="CancelElement">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(!write||busy)">Guardar característica</button></footer></form>}
+
+<dialog @ref="auxDialog" class="ds-dialog cat-aux" aria-labelledby="aux-title" @oncancel="CloseAux">
+    @if(aux==Aux.Duplicate){
+        <form @onsubmit="DuplicateConfirmed" @onsubmit:preventDefault>
+            <div class="ds-dialog__head"><h2 id="aux-title">Duplicar la ficha de «@name»</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar" title="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
+            <div class="ds-dialog__body">
+                <ul class="ds-list-check"><li><AppIcon Name="check" />Copia características, grupos, validaciones y orden.</li><li><AppIcon Name="x" Class="cat-aux__no" />No copia activos, valores, fotos ni custodias.</li></ul>
+                <div class="ds-field"><label class="ds-label" for="duplicate-name">Nombre de la nueva categoría <span class="ds-required" aria-hidden="true">*</span></label><input id="duplicate-name" class="ds-input" required maxlength="100" @bind="copyName" @bind:event="oninput" /></div>
+                @if(error is not null){<p class="ds-error-text" role="alert">@error</p>}
+            </div>
+            <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CloseAux">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(!write||busy||string.IsNullOrWhiteSpace(copyName))"><AppIcon Name="copy" />Duplicar ficha</button></div>
+        </form>
+    }
+    else if(aux==Aux.History){
+        <div class="ds-dialog__head"><h2 id="aux-title">Historial de configuración</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar" title="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
+        <div class="ds-dialog__body">
+            <p class="ds-help">Últimos cambios de la ficha «@name». Horas en UTC.</p>
+            @if(audit.Count==0){<p>No hay cambios registrados.</p>}
+            else{<ol class="cat-history">@foreach(var a in audit){<li @key="a.Id"><strong>@ActionName(a.Action)</strong><small><time datetime="@a.RecordedAtUtc.ToString("O")">@a.RecordedAtUtc.ToString("dd/MM/yyyy HH:mm") UTC</time> · @a.Actor</small></li>}</ol>}
+        </div>
+        <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CloseAux">Cerrar</button></div>
+    }
+    else if(aux==Aux.Move&&moveItem is{} mi){
+        <div class="ds-dialog__head"><h2 id="aux-title">@(moveTarget is{} mt?$"¿Mover «{mi.Name}» a «{mt.Name}»?":$"¿Convertir «{mi.Name}» en categoría principal?")</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar" title="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
+        <div class="ds-dialog__body">
+            <dl class="cat-move-summary"><dt>Ubicación actual</dt><dd>@mi.Path</dd><dt>Nueva ubicación</dt><dd>@(moveTarget is{} t?CategoryPath.Of(t.Name,mi.Name):mi.Name+" (categoría principal)")</dd></dl>
+            <p class="cat-move-summary__lead">Qué ocurre al confirmar:</p>
+            <ul class="ds-list-check">
+                <li><AppIcon Name="check" />@Plural(mi.Definitives,"activo","activos") y @Plural(mi.Drafts,"borrador","borradores") siguen en «@mi.Name», con sus códigos, fotos e historial.</li>
+                <li><AppIcon Name="check" />La ficha y sus características no cambian.</li>
+                <li><AppIcon Name="check" />Inventario, Asignaciones y los filtros la mostrarán como «@(moveTarget is{} t2?CategoryPath.Of(t2.Name,mi.Name):mi.Name)».</li>
+                @if(moveTarget is{IsGroup:false} t3){<li><AppIcon Name="info" Class="cat-aux__info" />«@t3.Name» pasa a agrupar subcategorías y no podrá recibir activos propios.</li>}
+                @if(mi.ParentId is{} oldParent&&categories.FirstOrDefault(c=>c.Id==oldParent) is{Children:1} left){<li><AppIcon Name="info" Class="cat-aux__info" />«@left.Name» quedará sin subcategorías y volverá a funcionar como una categoría normal.</li>}
+                @if(MoveCarriesOtherChanges){<li><AppIcon Name="info" Class="cat-aux__info" />También se guardarán los demás cambios de Datos.</li>}
+            </ul>
+            @if(error is not null){<p class="ds-error-text" role="alert">@error</p>}
+        </div>
+        <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CloseAux">Cancelar</button><button type="button" class="btn btn-primary" disabled="@(!write||busy)" @onclick="ConfirmMove"><AppIcon Name="folder-input" />Mover categoría</button></div>
+    }
+</dialog>
+
+<dialog @ref="elementDialog" class="ds-dialog cat-element-dialog" aria-labelledby="element-title" @oncancel="CancelElement">
+    @if(editOpen){<form @onsubmit="SaveElement" @onsubmit:preventDefault @oninput="MarkElement" @onchange="MarkElement"><div class="ds-dialog__head"><h2 id="element-title">@(editingExisting?"Editar característica":"Nueva característica")</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar editor" title="Cerrar" @onclick="CancelElement"><AppIcon Name="x" /></button></div>
+        <div class="ds-dialog__body cat-element-dialog__body"><div><FormSpecificationEditor Spec="element" Existing="editingExisting" Changed="ElementChanged" ValidationMessage="error" />@if(error is not null){<div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div></div>}</div><FormSpecificationPreview Spec="element" /></div>
+        <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CancelElement">Cancelar</button><button type="submit" class="btn btn-primary" disabled="@(!write||busy)"><AppIcon Name="save" />Guardar característica</button></div></form>}
 </dialog>
 
 @code{
@@ -109,11 +320,37 @@
     private static string Plural(int n,string one,string many)=>$"{n} {(n==1?one:many)}"; // No break between a number and its noun.
     private static string Counts(CategoryItem c)=>$"{Plural(c.Definitives,"activo","activos")} · {Plural(c.Drafts,"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";
     private string GroupCounts(CategoryItem c){var subs=categories.Where(s=>s.ParentId==c.Id).ToList();return $"{Plural(subs.Count,"subcategoría","subcategorías")} · {Plural(subs.Sum(s=>s.Definitives),"activo","activos")} · {Plural(subs.Sum(s=>s.Drafts),"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";}
-    private RenderFragment CatalogButton(CategoryItem c)=>@<button disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" @onclick="()=>SelectCategory(c.Id)"><strong>@c.Name</strong><span>@(c.IsGroup?GroupCounts(c):Counts(c))</span></button>;
+    // Tree row: icon, full name, number of definitive assets; drafts and status are read out but kept visually quiet.
+    private RenderFragment CatalogButton(CategoryItem c,bool open=false)=>@<button type="button" class="cat-tree__item" disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" title="@(c.IsGroup?GroupCounts(c):Counts(c))" @onclick="()=>SelectCategory(c.Id)"><AppIcon Name="@(c.IsGroup?(open?"folder-open":"folder"):IconOf(c))" /><span class="cat-tree__name">@c.Name</span>@if(!c.IsActive){<span class="ds-badge ds-badge--warning">Inactiva</span>}<span class="cat-tree__meta"><span aria-hidden="true">@(c.IsGroup?categories.Where(s=>s.ParentId==c.Id).Sum(s=>s.Definitives):c.Definitives)</span><span class="sr-only">, @(c.IsGroup?GroupCounts(c):Counts(c))</span></span></button>;
+    private static string IconOf(CategoryItem? c)=>c is null?"folder":c.IsGroup?"folder-tree":c.Icon;
+    private static string IconLabel(string icon)=>icon switch{"inventory"=>"Inventario general","desktop"=>"Computadora de escritorio","laptop"=>"Laptop","monitor"=>"Monitor","camera"=>"Cámara","device"=>"Dispositivo móvil","layers"=>"Capas","folder"=>"Carpeta","disk"=>"Almacenamiento","peripheral"=>"Periférico","recording"=>"Audio y grabación",_=>icon};
+    private string SelectedTitle=>exists?name:Parent is{} np?$"Nueva subcategoría de {np.Name}":asSubcategory?"Nueva subcategoría":"Nueva categoría";
+    private string SelectedKind=>!exists?"Sin guardar":Current is not{} c?"":c.IsGroup?$"Categoría principal · {GroupCounts(c)}":c.ParentId is not null?$"Subcategoría de {c.ParentName} · {Counts(c)}":$"Categoría · {Counts(c)}";
+    private void ExpandAll(){closedInSearch.Clear();foreach(var c in categories.Where(c=>c.IsGroup))opened.Add(c.Id);}
+    private void CollapseAll(){opened.Clear();foreach(var c in categories.Where(c=>c.IsGroup))closedInSearch.Add(c.Id);}
+    private RenderFragment SubcategoryActions(CategoryItem main)=>@<div class="cat-children__buttons"><button type="button" class="btn btn-soft" disabled="@(!ready||!write||busy||!main.IsActive)" @onclick="()=>NewCategory(main.Id)"><AppIcon Name="plus" />Agregar subcategoría</button>@if(Movable(main.Id).Any()&&main.IsActive){<button type="button" class="btn btn-secondary" disabled="@(!ready||!write||busy)" aria-expanded="@(showMoveIn?"true":"false")" @onclick="()=>showMoveIn=!showMoveIn"><AppIcon Name="folder-input" />Mover categoría existente</button>}</div>;
+    private static string ActionName(string action)=>action switch{"CategorySave"=>"Datos de la categoría guardados","CharacteristicSave"=>"Característica guardada","CharacteristicOrder"=>"Orden de características cambiado","FormBind"=>"Característica agregada o actualizada","CategoryDuplicate"=>"Ficha duplicada","FormImport"=>"Características importadas de otra categoría",_=>action};
+    // Secondary actions (duplicate, history, move confirmation) share one native dialog.
+    private enum Aux{None,Duplicate,History,Move}
+    private Aux aux;private ElementReference auxDialog;private bool showAux,showMoveIn,moveFromForm;
+    private CategoryItem? moveItem,moveTarget;private Func<Task>? moveAction;
+    private bool AuxOpen=>aux!=Aux.None;
+    private bool MoveCarriesOtherChanges=>moveFromForm&&Current is{} c&&(name.Trim()!=c.Name||(description??"")!=(c.Description??"")||icon!=c.Icon||active!=c.IsActive||(assetPrefix??"")!=(c.AssetCodePrefix??""));
+    private void OpenAux(Aux kind){aux=kind;error=null;if(kind==Aux.Duplicate)copyName="";showAux=true;}
+    private async Task CloseAux(){if(ux is not null){try{await ux.InvokeVoidAsync("closeEditor",auxDialog);}catch(JSDisconnectedException){}}aux=Aux.None;moveItem=moveTarget=null;moveAction=null;moveFromForm=false;error=null;}
+    // Moving changes where a category appears, so it is always confirmed with its consequences first.
+    private async Task SubmitCategory(){if(exists&&Current is{} c&&parent!=(c.ParentId?.ToString()??"")){moveItem=c;moveTarget=Parent;moveFromForm=true;var target=Parent;moveAction=async()=>{await SaveCategoryCore();message=target is{}?$"«{name}» ahora está en «{target.Name}». Sus activos, códigos, fotos e historial no cambiaron.":$"«{name}» ahora es una categoría principal. Sus activos, códigos, fotos e historial no cambiaron.";};OpenAux(Aux.Move);return;}await SaveCategory();}
+    private async Task RequestMoveHere(CategoryItem main){if(!await Leave())return;var c=categories.SingleOrDefault(x=>x.Id.ToString()==moving);if(c is null)return;moveItem=c;moveTarget=main;moveFromForm=false;moveAction=()=>MoveHereCore(c,main);OpenAux(Aux.Move);}
+    private async Task ConfirmMove(){if(moveAction is not{} action)return;await Work(action);if(error is null){var done=message;await CloseAux();message=done;}}
+    private async Task DuplicateConfirmed(){await Work(DuplicateCore);if(error is null){var done=message;await CloseAux();message=done;}}
+    private ElementReference treeList;private bool revealTree;
+    private void ToggleCatalog(){showCatalog=!showCatalog;revealTree=showCatalog;}
+    private void CancelMoveIn(){showMoveIn=false;moving="";}
+    private async Task DiscardCategory(){if(!await Leave())return;if(exists)await Work(()=>Open(id));else{var under=Parent?.Id;categoryDirty=false;await NewCategory(under);}}
     private IEnumerable<LibraryItem> FilteredLibrary=>library.Where(l=>(l.Name+" "+l.Specification.Help+" "+l.Specification.Unit+" "+string.Join(" ",l.UsedBy??[])).Contains(librarySearch,StringComparison.OrdinalIgnoreCase)&&(libraryFilter==""||l.Specification.Kind==libraryFilter));
     protected override async Task OnInitializedAsync()=>await LoadInitialData();
     private async Task LoadInitialData(){try{write=await Service.CanWriteAsync();await Refresh();if(categories.Count>0)await Open(categories[0].Id);loaded=true;}catch(Exception ex){initializationError="No se pudieron cargar las categorías. Compruebe la conexión y reintente; no se ha guardado ningún cambio.";LogInitializationFailure(ex,"data");}}
-    protected override async Task OnAfterRenderAsync(bool first){if(focusImportDone&&importMessage is not null&&!busy){focusImportDone=false;try{await importDone.FocusAsync();}catch(JSDisconnectedException){}catch(JSException){}}if(!ready&&loaded&&initializationError is null&&!initializing&&!retrying){await InitializeInteraction();if(!disposed)StateHasChanged();}if(focusName&&ready&&!busy){focusName=false;try{await nameInput.FocusAsync();}catch(JSDisconnectedException){}catch(JSException){}}if(showElement&&ux is not null){showElement=false;try{await ux.InvokeVoidAsync("showEditor",lifetime.Token,elementDialog);}catch(JSException ex){error="No se pudo abrir el editor. Los datos de la ficha se conservan; vuelva a intentarlo.";LogInitializationFailure(ex,"editor");editOpen=false;StateHasChanged();}catch(OperationCanceledException)when(disposed){}catch(JSDisconnectedException){}}}
+    protected override async Task OnAfterRenderAsync(bool first){if(focusImportDone&&importMessage is not null&&!busy){focusImportDone=false;try{await importDone.FocusAsync();}catch(JSDisconnectedException){}catch(JSException){}}if(!ready&&loaded&&initializationError is null&&!initializing&&!retrying){await InitializeInteraction();if(!disposed)StateHasChanged();}if(focusName&&ready&&!busy){focusName=false;try{await nameInput.FocusAsync();}catch(JSDisconnectedException){}catch(JSException){}}if(revealTree&&ux is not null){revealTree=false;try{await ux.InvokeVoidAsync("reveal",treeList);}catch(JSException){}catch(JSDisconnectedException){}}if(showAux&&ux is not null){showAux=false;try{await ux.InvokeVoidAsync("showEditor",lifetime.Token,auxDialog);}catch(JSException ex){error="No se pudo abrir la ventana. Vuelva a intentarlo.";LogInitializationFailure(ex,"dialog");aux=Aux.None;StateHasChanged();}catch(OperationCanceledException)when(disposed){}catch(JSDisconnectedException){}}if(showElement&&ux is not null){showElement=false;try{await ux.InvokeVoidAsync("showEditor",lifetime.Token,elementDialog);}catch(JSException ex){error="No se pudo abrir el editor. Los datos de la ficha se conservan; vuelva a intentarlo.";LogInitializationFailure(ex,"editor");editOpen=false;StateHasChanged();}catch(OperationCanceledException)when(disposed){}catch(JSDisconnectedException){}}}
     private async Task InitializeInteraction(){if(initializing||disposed)return;initializing=true;try{if(!loaded)return;if(ux is null){var path="./"+Assets["js/form-ux.js"];if(moduleAttempts++>0)path+="?recovery="+Guid.NewGuid().ToString("N");ux=await JS.InvokeAsync<IJSObjectReference>("import",lifetime.Token,path);}ready=true;initializationError=null;}catch(JSDisconnectedException){initializationError="Se interrumpió la conexión interactiva. Espere a que se reconecte y reintente.";}catch(OperationCanceledException)when(disposed){}catch(Exception ex){initializationError="No se pudo cargar la interacción del administrador. Compruebe la conexión y pulse Reintentar carga. Sus datos no se han modificado.";LogInitializationFailure(ex,"module");}finally{initializing=false;}}
     private async Task RetryInitialization(){if(initializing||retrying||disposed)return;retrying=true;try{if(!loaded)await LoadInitialData();await InitializeInteraction();}finally{retrying=false;}}
     private void LogInitializationFailure(Exception ex,string phase)=>Logger.LogError(new EventId(4101,"CategoryInitializationFailed"),"No se pudo iniciar Categorías. Fase: {Phase}; tipo: {ErrorType}; traza: {StackTrace}",phase,ex.GetType().FullName,ex.StackTrace);
@@ -128,10 +365,11 @@
     private async Task NewSubcategory(){var main=Current is{} c?c.ParentId??c.Id:(Guid?)null;var options=ParentOptions(null).ToList();await NewCategory(options.Any(p=>p.Id==main)?main:options.Count==1?options[0].Id:null);if(!exists)asSubcategory=true;}
     private Task OpenSubcategory(Guid sub)=>Work(()=>Open(sub));
     private async Task SelectCategory(Guid selected){if(!await Leave())return;await Work(async()=>{await Open(selected);if(Current?.IsGroup==true)tab=0;showCatalog=false;});}
-    private async Task Open(Guid selected){if(selected!=id){importSource="";importPreview=null;importChosen.Clear();importError=importMessage=null;}var schema=await Service.SchemaAsync(selected);var c=schema.Category;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);if(importPreview is{} shown)importPreview=await Service.ImportPreviewAsync(id,shown.SourceId);}
+    private async Task Open(Guid selected){if(selected!=id){importSource="";importPreview=null;importChosen.Clear();importError=importMessage=null;}var schema=await Service.SchemaAsync(selected);var c=schema.Category;revealTree=true;if(c.Id!=id)showMoveIn=false;if(tab==3&&c.ParentId is not null)tab=0;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);if(importPreview is{} shown)importPreview=await Service.ImportPreviewAsync(id,shown.SourceId);}
     private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch(Exception ex){LogInitializationFailure(ex,"operation");error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
-    private Task SaveCategory()=>Work(async()=>{await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active,assetPrefix,Parent?.Id));var created=!exists;await Refresh();await Open(id);var main=created&&parent=="";tab=main||Current?.IsGroup==true?0:1;message=main?"Categoría guardada. Agregue subcategorías aquí o configure su ficha en Características.":Current?.IsGroup==true?"Categoría guardada.":parent==""?"Categoría guardada. Añada las características que necesite.":$"Guardada en «{Parent?.Name}». Añada las características que necesite.";});
-    private async Task MoveHere(CategoryItem main){if(!await Leave())return;await Work(async()=>{var c=categories.Single(x=>x.Id.ToString()==moving);await Service.SaveCategoryAsync(new(Guid.NewGuid(),c.Id,c.Revision,c.Code,c.Name,c.Description,c.Icon,c.Profile,c.IsActive,c.AssetCodePrefix,main.Id));await Refresh();await Open(main.Id);message=$"«{c.Name}» ahora está en «{main.Name}». Sus activos y códigos no cambiaron.";});}
+    private Task SaveCategory()=>Work(SaveCategoryCore);
+    private async Task SaveCategoryCore(){await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active,assetPrefix,Parent?.Id));var created=!exists;await Refresh();await Open(id);var main=created&&parent=="";tab=main||Current?.IsGroup==true?0:1;message=main?"Categoría guardada. Agregue subcategorías aquí o configure su ficha en Características.":Current?.IsGroup==true?"Categoría guardada.":parent==""?"Categoría guardada. Añada las características que necesite.":$"Guardada en «{Parent?.Name}». Añada las características que necesite.";}
+    private async Task MoveHereCore(CategoryItem c,CategoryItem main){await Service.SaveCategoryAsync(new(Guid.NewGuid(),c.Id,c.Revision,c.Code,c.Name,c.Description,c.Icon,c.Profile,c.IsActive,c.AssetCodePrefix,main.Id));await Refresh();await Open(main.Id);tab=3;showMoveIn=false;message=$"«{c.Name}» ahora está en «{main.Name}». Sus activos, códigos, fotos e historial no cambiaron.";}
     private static FormSpecification Copy(FormSpecification s)=>System.Text.Json.JsonSerializer.Deserialize<FormSpecification>(System.Text.Json.JsonSerializer.Serialize(s))!;
     private FormSpecification Spec(CategoryAttributeDefinition d)=>new(){Key=d.GroupKey is null?d.Key:d.Key[(d.GroupKey.Length+2)..],Label=d.Label,Kind=d.ControlKind,ValueKind=d.ValueKind,Help=d.Help,Unit=d.Unit,Required=d.IsRequired,Active=d.IsActive,Order=d.SortOrder,Minimum=d.Minimum,Maximum=d.Maximum,MaxLength=d.MaxLength,Repeatable=d.IsRepeatable,MinItems=d.MinItems,MaxItems=d.MaxItems,Options=d.Options.OrderBy(o=>o.SortOrder).Select(o=>new OptionEdit(o.Key,o.Label,o.IsActive,o.SortOrder)).ToList(),Children=fields.Where(f=>f.GroupKey==d.Key).Select(Spec).ToList()};
     private void NewElement(){element=new(){Order=roots.Count*10};elementRequest=Guid.NewGuid();boundLibrary=null;boundVersion=null;editingExisting=false;elementDirty=false;editOpen=showElement=true;error=null;}
@@ -142,7 +380,7 @@
     private async Task CloseElement(){if(ux is not null)await ux.InvokeVoidAsync("closeEditor",elementDialog);editOpen=elementDirty=false;}
     private Task SaveElement()=>Work(async()=>{await Service.BindAsync(elementRequest,id,revision,element,boundLibrary,boundVersion);await CloseElement();await Open(id);await Refresh();message="Característica guardada. Los datos anteriores se conservan.";});
     private Task Move(CategoryAttributeDefinition f,int delta)=>Work(async()=>{var keys=roots.Select(r=>r.Key).ToList();var index=keys.IndexOf(f.Key);(keys[index],keys[index+delta])=(keys[index+delta],keys[index]);keys.AddRange(fields.Where(c=>c.GroupKey!=null).Select(c=>c.Key));await Service.ReorderAsync(Guid.NewGuid(),id,revision,keys);await Open(id);});
-    private Task Duplicate()=>Work(async()=>{var target=await Service.DuplicateAsync(Guid.NewGuid(),id,revision,Guid.NewGuid(),"",copyName);await Refresh();await Open(target);tab=1;message="Ficha duplicada sin activos ni valores.";});
+    private async Task DuplicateCore(){var target=await Service.DuplicateAsync(Guid.NewGuid(),id,revision,Guid.NewGuid(),"",copyName);await Refresh();await Open(target);tab=1;message="Ficha duplicada sin activos ni valores.";}
     private async Task NewLibrary(){if(!await Leave())return;libraryId=Guid.NewGuid();libraryRequest=Guid.NewGuid();libraryRevision=0;libraryCode=libraryName="";libraryActive=true;librarySpec=new();libraryDirty=false;error=null;}
     private async Task ChooseLibrary(LibraryItem l){if(!await Leave())return;SetLibrary(l);}
     private void SetLibrary(LibraryItem l){libraryId=l.IdentityId;libraryRevision=l.Revision;libraryCode=l.Code;libraryName=l.Name;librarySpec=Copy(l.Specification);libraryActive=l.IsActive;libraryRequest=Guid.NewGuid();libraryDirty=false;}
@@ -152,9 +390,9 @@
     private void SyncLibraryName(){librarySpec.Label=libraryName;libraryDirty=true;}
     private static string Describe(FormSpecification s)=>(s.Kind==FormKinds.Simple?FormSpecificationEditor.TypeName(s.ValueKind):FormKinds.Label(s.Kind))+(s.Unit is{} u?" · "+u:"")+(s.Options.Count>0?" · "+string.Join(", ",s.Options.Where(o=>o.IsActive).Select(o=>o.Label)):"");
     private static string Usage(LibraryItem l)=>l.UsedBy?.Count>0?"En: "+string.Join(", ",l.UsedBy):"Aún no se usa en categorías";
-    private RenderFragment LibrarySearch()=>@<div class="category-admin__fields"><div><label for="library-search">Buscar en biblioteca</label><input id="library-search" @bind="librarySearch" @bind:event="oninput" /></div><div><label for="library-filter">Filtrar por tipo</label><select id="library-filter" @bind="libraryFilter"><option value="">Todos</option>@foreach(var k in FormKinds.All){<option value="@k">@FormKinds.Label(k)</option>}</select></div></div>;
-    private RenderFragment LibraryPicker()=>@<section class="category-admin__picker" aria-label="Agregar desde biblioteca"><nav class="category-admin__tabs" aria-label="Origen de las características"><button type="button" class="btn btn-secondary" disabled="@busy" aria-pressed="@(importMode?"false":"true")" @onclick="()=>importMode=false">Elementos guardados</button><button type="button" class="btn btn-secondary" disabled="@busy" aria-pressed="@(importMode?"true":"false")" @onclick="()=>importMode=true">Desde otra categoría o subcategoría</button></nav>@if(importMode){@ImportPanel()}else{@SavedLibrary()}</section>;
-    private RenderFragment SavedLibrary()=>@<div>@LibrarySearch()<ul class="category-admin__list">@foreach(var l in FilteredLibrary.Where(l=>l.IsActive)){var unavailable=roots.Any(r=>r.LibraryId==l.IdentityId)||FormKinds.BuiltIns.Contains(l.Specification.Kind)&&roots.Any(r=>r.IsActive&&r.ControlKind==l.Specification.Kind);<li><strong>@l.Name</strong><p>@Describe(l.Specification)</p><small>@Usage(l)</small><button class="btn btn-secondary" disabled="@(!write||unavailable)" @onclick="()=>AddFromLibrary(l)">@(unavailable?"Ya está en esta ficha":"Agregar "+l.Name)</button><details><summary>Información técnica</summary>@l.Code · versión @l.Revision</details></li>}</ul>@if(!FilteredLibrary.Any()){<p role="status">No hay elementos con esa búsqueda.</p>}</div>;
+    private RenderFragment LibrarySearch()=>@<div class="cat-library__filters"><div class="ds-search"><AppIcon Name="search" /><label class="sr-only" for="library-search">Buscar en biblioteca</label><input id="library-search" class="ds-input" type="search" placeholder="Buscar en biblioteca…" autocomplete="off" @bind="librarySearch" @bind:event="oninput" /></div><div class="ds-field"><label class="sr-only" for="library-filter">Filtrar por tipo</label><select id="library-filter" class="ds-select" @bind="libraryFilter"><option value="">Todos los tipos</option>@foreach(var k in FormKinds.All){<option value="@k">@FormKinds.Label(k)</option>}</select></div></div>;
+    private RenderFragment LibraryPicker()=>@<section class="cat-picker" aria-labelledby="cat-picker-title"><h4 id="cat-picker-title" class="cat-picker__title">Agregar desde biblioteca</h4><nav class="ds-tabs cat-picker__tabs" aria-label="Origen de las características"><button type="button" class="ds-tab" disabled="@busy" aria-pressed="@(importMode?"false":"true")" @onclick="()=>importMode=false"><AppIcon Name="library" />Elementos guardados</button><button type="button" class="ds-tab" disabled="@busy" aria-pressed="@(importMode?"true":"false")" @onclick="()=>importMode=true"><AppIcon Name="import" />Desde otra categoría o subcategoría</button></nav>@if(importMode){@ImportPanel()}else{@SavedLibrary()}</section>;
+    private RenderFragment SavedLibrary()=>@<div class="cat-picker__saved">@LibrarySearch()<ul class="cat-picker__list">@foreach(var l in FilteredLibrary.Where(l=>l.IsActive)){var unavailable=roots.Any(r=>r.LibraryId==l.IdentityId)||FormKinds.BuiltIns.Contains(l.Specification.Kind)&&roots.Any(r=>r.IsActive&&r.ControlKind==l.Specification.Kind);<li @key="l.IdentityId"><div class="cat-picker__text"><strong>@l.Name</strong><span>@Describe(l.Specification)</span><small>@Usage(l)</small></div><button type="button" class="btn @(unavailable?"btn-ghost":"btn-secondary")" disabled="@(!write||unavailable)" @onclick="()=>AddFromLibrary(l)">@if(unavailable){<AppIcon Name="check" />@("Ya está en esta ficha")}else{<AppIcon Name="plus" />@("Agregar")<span class="sr-only"> @l.Name</span>}</button><details class="cat-picker__tech"><summary>Información técnica</summary>@l.Code · versión @l.Revision</details></li>}</ul>@if(!FilteredLibrary.Any()){<p class="cat-tree__empty" role="status">No hay elementos con esa búsqueda.</p>}</div>;
     // Import from another category: the user sees every active characteristic and what importing it would do.
     private RenderFragment ImportPanel()=>@<div class="category-admin__import">
         <label id="import-source-label" for="import-source">Categoría o subcategoría de origen</label>

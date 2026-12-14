@@ -18,6 +18,9 @@ Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SE
 - Migración `20261210172516_OperationalReadiness` **ya aplicada** el 10/12 en Neon `test-migracion-inicial` («Sí, actualizar pruebas») y base marcada `Pruebas` de forma permanente; 44 tablas y 1656 filas conservadas, cero pendientes. No repetirla ni modificarla. Commit y push a `main` autorizados por el usuario el 10/12 («Sí, ya lo apagué»), con Auto-Deploy apagado en Render según confirmó. La publicación en Render la hace el usuario a mano.
 - También incluye expandir y contraer en Categorías (evidencia en `SUBCATEGORIES.md`).
 
+- Publicada en Render y recorrida por dentro el 10/12 en solo lectura con la sesión del usuario: Inventario, búsqueda, expediente con foto, Categorías, Asignaciones y cuentas funcionan. No se probó guardar.
+- Después, usuario autorizó («Sí, corregir») actualizar Inicio y alinear Inventario; subido a `main` el 14/12 junto con el rediseño, sin publicar en Render.
+
 ## Regla permanente — entornos, pruebas y actualizaciones
 
 - **Identidad de la base.** Cada base lleva una ficha permanente (`database_identity`: `Produccion` o `Pruebas`, más un identificador). La aplicación la compara con `Operation:Environment` y `Operation:DatabaseId` antes de iniciar. No debilitar esa comprobación ni deducir el entorno por el nombre de la base o del servidor.
@@ -29,6 +32,13 @@ Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SE
 - **Rutina para cada módulo nuevo:** desarrollo local → datos ficticios → respaldo → validación de la migración → publicación autorizada → comprobación. Detalle en `PRODUCTION_SETUP.md`, sección 8.
 - Estas reglas valen igual para Claude y Codex: ambos leen este archivo.
 
+## Sistema de diseño C&P — rediseño en GitHub (14/12/2026)
+
+- El usuario pidió rediseñar Categorías y fichas según su maqueta y fijar el sistema de diseño de todos los módulos: morado #8642DA, grafito #1B232A, Inter, Lucide, radio 8 px, controles de 40–44 px y espaciado de 4 px. **Sustituye** la paleta #6D0DFF/naranja/Aptos. Tokens y componentes en `wwwroot/css/design-system.css`, documentados en `DESIGN.md`; módulos nuevos los reutilizan en vez de crear estilos propios.
+- Mover una categoría siempre pide confirmación con ubicación actual/nueva y consecuencias. No hay herencia: solo etiquetas «Propia» y «Biblioteca». Se conserva intacto el panel de importación (Fase 1).
+- Evidencia y límites en `DESIGN_SYSTEM_REDESIGN.md`. Inicio, Inventario, Asignaciones y `AccountPages.cs` solo heredan paleta y fuente; migrarlos requiere su propia fase.
+- Commit y push a `main` autorizados por el usuario el 14/12 («subí el rediseño igual»), junto con los ajustes de Inicio e Inventario que comparten archivos. **Sin Render, Neon ni servicios remotos**; la publicación en Render la hace el usuario. «No intervengas en Render.»
+
 ## Reutilizar características — Fase 1 aprobada y en GitHub (14/12/2026)
 
 - Usuario aprobó la propuesta en dos fases y autorizó **solo la Fase 1** en local. Ya implementada: en «Agregar desde biblioteca», las opciones «Elementos guardados» y «Desde otra categoría o subcategoría». Detalle y evidencia en `FORM_IMPORT.md`; regla RN-142.
@@ -38,11 +48,11 @@ Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SE
 
 ## Categorías y subcategorías — migrada y publicada
 
+- Selector jerárquico `CategoryPicker` (Fase B): aprobado visual y funcionalmente por el usuario el 14/12 y subido a `main` (`5b71c4c`). El usuario pidió **no publicarlo en Render**; sin migraciones ni cambios Neon/Cloudinary/DP/credenciales. El registro solo ofrece categorías finales activas y nunca elige solo; las inactivas existentes se conservan. Protección ante desconexiones pendiente y solo documentada (`CONNECTION_INTERRUPTIONS.md`).
+
 - Usuario aprobó 10/12 («Sí, implementar») dos niveles: categoría principal › subcategoría. La ficha, activos, códigos, fotos e historial siguen en la categoría del activo; una principal con subcategorías solo agrupa y nunca recibe activos. No agrupar automáticamente: decide el usuario. Reglas y evidencia en `SUBCATEGORIES.md` (suite 136/0/10, ambos motores, seis tamaños).
 - Los nombres de categoría ya **no son únicos globalmente**: buscar siempre por ID; un nombre ambiguo pide elegir. Al editar una categoría conservar `ParentId`.
 - Migración `20261210151642_CategoryParents` **ya aplicada** el 10/12 en Neon `test-migracion-inicial` («Sí, aplicar en Neon»), 44 tablas conservadas y cero pendientes; no repetirla ni modificarla. Publicación a `main` autorizada por el usuario el 10/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente. Fases nuevas requieren su propia autorización.
-- Selector jerárquico `CategoryPicker` (Fase B): aprobado visual y funcionalmente por el usuario el 14/12 y subido a `main` (`5b71c4c`). El usuario pidió **no publicarlo en Render**; sin migraciones ni cambios Neon/Cloudinary/DP/credenciales. El registro solo ofrece categorías finales activas y nunca elige solo; las inactivas existentes se conservan. Protección ante desconexiones pendiente y solo documentada (`CONNECTION_INTERRUPTIONS.md`).
-
 
 ## Tabla de Inventario sin recortes — publicada
 

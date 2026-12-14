@@ -13,8 +13,19 @@
 - Expandir/contraer en Categorías: terminado. Detalle en `SUBCATEGORIES.md`.
 - Selector jerárquico de categorías (Fase B): **terminado y en GitHub**, commit `5b71c4c` en `main` (14/12). El usuario lo aprobó visual y funcionalmente y pidió solo subirlo a GitHub, **sin publicar en Render**; la versión publicada no se comprobó. Un componente `CategoryPicker` en Inventario, Asignaciones y Registro; sin migración ni cambios Neon/Cloudinary/DP/credenciales. Verificación local: Chromium/WebKit 26 × seis tamaños × datos normales/extremos, 168 mediciones con 0 defectos; suite 184/0/10; lo subido compila sin errores por separado. Capturas `picker-*` y `final-selector-*`. Detalle en `SUBCATEGORIES.md`.
 - Protección ante desconexiones (Fase A): **pendiente, solo documentada** en `CONNECTION_INTERRUPTIONS.md`; no implementar sin nueva autorización.
+- Versión `e01e8aa` publicada en Render; recorrido de lectura correcto el 10/12. No se confirmó si la publicó el usuario a mano o Auto-Deploy.
+- Inicio e Inventario («Sí, corregir»), subidos a `main` el 14/12 junto con el rediseño: Inicio describe lo que el sistema ya hace y enlaza los tres módulos; aviso de pruebas según el entorno; «Definitivos/Borradores» y el título de Inventario alineados; cruces decorativas separadas del texto. Chromium y WebKit 26, seis tamaños: 0 defectos, Axe 0, enlaces por teclado; suite 172/0/10. Capturas `home-*`.
+- Prueba pedida por el usuario el 10/12 en Render con la base de pruebas: creadas `Muebles › Sillas` (característica Color), `Escritorios` y `Mesas`; `EQ-00015` «PRUEBA - Silla de ejemplo» finalizada con foto sintética; activos 81→82. Filtro «Todo en Muebles» correcto. Conservar como datos ficticios. Hubo un corte de conexión de unos 20 s que se recuperó solo, sin error registrado por la aplicación; causa no confirmada.
+- `EQ-00006` de la base de pruebas parece un activo real (foto, CPRSA, Contabilidad): si lo es, registrarlo de nuevo en la base real; nombre «Dell» y marca «Hp» no coinciden.
 - PostgreSQL local en `%USERPROFILE%\InventarioCPR-dev`, puerto 55443; se apaga al terminar cada tarea.
 - Consulta de solo lectura a la rama de pruebas: PostgreSQL 18.7, 12 MB, 23 categorías, 81 definitivos, 13 borradores, 1 cuenta.
+
+## Sistema de diseño C&P y rediseño de Categorías (14/12/2026), en GitHub
+
+- Brief del usuario con maqueta y logotipo C&P: nuevo sistema (`wwwroot/css/design-system.css`, Inter en `wwwroot/fonts`, Lucide en `Components/Shared/LucideIcons.cs`, logo `wwwroot/img/cp-logo.png`, `PageHeader.razor`, `shell.js`). Armazón grafito (MainLayout/NavMenu) y Categorías reescritos; `form-ux.js` gana `reveal`. DESIGN.md, PRODUCT.md y `.impeccable/design.json` declaran la paleta nueva.
+- Verificado en anfitrión local del scratchpad con PostgreSQL 55443 (base desechable `inventariocpr_redesign_ui`): Build Release 0/0, suite 187/0/10, 110/110 estados × Chromium y WebKit en 320–1920, recorrido funcional con guardado (20/20, 19/19, 19/19), menú móvil, Axe 0, detector solo «Inter». Detalle: `DESIGN_SYSTEM_REDESIGN.md`.
+- Otra sesión («InventarioCPR desarrollo continuado») pidió conservar `.category-admin__import`, el foco en `importDone` y `fitPanel` de CategoryPicker: conservados.
+- Commit y push a `main` autorizados por el usuario el 14/12 («subí el rediseño igual»), sin publicar en Render. Pendiente: migrar los demás módulos en fases propias. Sin Render.
 
 ## Reutilizar características — Fase 1 (14/12/2026), aprobada y en GitHub
 
@@ -22,7 +33,7 @@
 - Hecho: `Application/Categories/FormImport.cs` (vista previa e importación en una transacción), `BindAsync` → `BindAsync` + `BindCore`, panel en `Categories.razor`/`.css` con `CategoryPicker` y `StatusBadge`, `FormImportTests.cs` (3 pruebas). Ajuste compartido en `CategoryPicker.razor.js`: el panel se limita al espacio disponible (WebKit 26 lo dejaba salir arriba).
 - 14/12 el usuario aprobó la Fase 1 visualmente («Sí, apruebo») con las capturas `final-importar-{computadora,tablet,celular}.png`. Commit y push a `main` autorizados el 14/12 («Sí, prepáralo»), solo con la Fase 1 y separada del rediseño de Categorías de otra sesión; sin publicar en Render. La Fase 2 espera su autorización.
 - Evidencia y números en `FORM_IMPORT.md`. Guion local de navegador `import.cjs` en el scratchpad (`area-verify`), con datos ficticios.
-- Los cambios locales de Inicio/Inventario siguen aparte y sin commit: no mezclarlos con esta fase.
+- Los cambios de Inicio/Inventario se subieron después, junto con el rediseño.
 
 ## Categorías y subcategorías — migrada y publicada
 

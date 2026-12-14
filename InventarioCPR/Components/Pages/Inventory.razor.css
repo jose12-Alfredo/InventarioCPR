@@ -8,11 +8,15 @@
     font-size: 2rem;
 }
 
-@media (max-width: 40rem) {
+/* The shared page heading stacks at this width; its content must start at the left edge. */
+@media (max-width: 52rem) {
     .inventory-heading {
         align-items: flex-start;
-        flex-direction: column;
-        gap: 1rem;
+    }
+}
+
+@media (max-width: 40rem) {
+    .inventory-heading {
         margin-bottom: 1.25rem;
     }
 

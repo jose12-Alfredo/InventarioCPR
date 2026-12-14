@@ -26,3 +26,11 @@ if (!window.cprOptionKeyboard) {
         }
     });
 }
+// Scrolls a list (not the page) so its selected item is visible, e.g. the category tree.
+export function reveal(list) {
+    const item = list?.querySelector('[aria-pressed="true"]');
+    if (!item) return;
+    const box = list.getBoundingClientRect(), row = item.getBoundingClientRect();
+    if (row.top < box.top) list.scrollTop -= box.top - row.top + 8;
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom + 8;
+}

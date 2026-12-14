@@ -681,7 +681,8 @@ dialog.technical-preview { width: min(58rem, calc(100vw - 2rem)); height: fit-co
 .registration-photos-start h3 { margin: 0 0 .6rem; font-size: 1rem; }
 .registration-photos-start p { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .registration-expand { margin-top:.75rem; }
-.registration-list-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.registration-list-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; padding-inline: 1.25rem; }
+@container inventory-list (max-width: 44rem) { .registration-list-switch { padding-inline: 1rem; } }
 .registration-list-switch .btn[aria-pressed="true"] { color: var(--cpr-violet-dark); background: var(--cpr-violet-soft); border-color: var(--cpr-violet); }
 .registration-photos[hidden] { display: none; }
 .registration-saved { padding: .7rem 0; color: var(--cpr-positive); font-size: .875rem; font-weight: 600; }

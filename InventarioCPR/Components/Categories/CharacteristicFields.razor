@@ -6,7 +6,7 @@
 {
     var value=Get(field.Key);var id=$"{prefix}-{field.Key}";var help=id+"-help";
     <div class="characteristic-fields__field @(field.ValueKind==TechnicalValueKind.LongText?"characteristic-fields__field--wide":"")" @key="field.Key">
-        <label for="@id">@field.Label @if(field.Unit is{} unit){<span>(@unit)</span>} @if(field.IsRequired){<span class="characteristic-fields__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span>}</label>
+        <label for="@id">@field.Label @if(field.Unit is{} unit){<span> (@unit)</span>} @if(field.IsRequired){<span class="characteristic-fields__required" aria-hidden="true">*</span><span class="sr-only"> requerida para finalizar</span>}</label>
         @switch(field.ValueKind)
         {
             case TechnicalValueKind.LongText:

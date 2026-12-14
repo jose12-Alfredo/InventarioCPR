@@ -61,7 +61,9 @@ Es una herramienta empresarial interna utilizada desde escritorio, tablet y celu
 
 - Nombre: InventarioCPR, sistema interno de Consorcio Publicitario.
 - Voz profesional, directa y sobria.
-- Paleta vinculante: violeta principal `#6D0DFF`, violeta oscuro `#3F087F`, naranja `#F39400`, fondo `#F6F7FB`, superficies `#FFFFFF`, texto `#24262B` y bordes `#DEE1E8`.
+- Identidad vinculante desde el 14/12/2026 (sustituye la paleta violeta #6D0DFF/naranja anterior): morado `#8642DA`, grafito `#1B232A`, hover `#7030BF`, selección `#F3EBFC`, fondo `#F5F6F8`, superficies `#FFFFFF`, texto secundario `#667085` y bordes `#E2E5EA`.
+- Logotipo original de C&P con sus proporciones (`wwwroot/img/cp-logo.png`, recortado del original sin redibujar). Tipografía Inter e iconos Lucide; radio de 8 px; botones de 40–44 px y campos de 44 px; espaciado en múltiplos de 4 px.
+- Sin emojis, sin degradados innecesarios y sin contenedores o bordes redundantes. El sistema vive en `wwwroot/css/design-system.css` y se documenta en `DESIGN.md`; los módulos nuevos lo adoptan en lugar de crear estilos propios.
 - El resultado no debe sentirse decorativo ni saturado.
 
 ## Evidence on Hand

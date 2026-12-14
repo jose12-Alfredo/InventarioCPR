@@ -257,13 +257,6 @@ p {
     margin-top: 2rem;
 }
 
-.implementation-note {
-    max-width: 26ch;
-    color: var(--cpr-muted);
-    font-size: 0.82rem;
-    line-height: 1.35;
-}
-
 .home-intro {
     position: relative;
     display: grid;
@@ -305,7 +298,8 @@ p {
     flex-direction: column;
     justify-content: space-between;
     min-width: 0;
-    padding: clamp(2rem, 4vw, 4rem);
+    /* The corner marks need their own band above and below the text. */
+    padding: clamp(3.25rem, 4vw, 4rem) clamp(2rem, 4vw, 4rem);
     overflow: hidden;
     background: var(--cpr-violet-dark);
     color: #fff;
@@ -438,7 +432,7 @@ p {
     color: var(--cpr-orange);
 }
 
-.implementation-grid {
+.home-modules {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
@@ -490,15 +484,12 @@ p {
     margin-bottom: 0;
 }
 
-.check-list {
-    display: grid;
-    gap: 0.5rem;
-    padding-left: 1.1rem;
-    color: var(--cpr-muted);
-}
-
-.check-list li::marker {
-    color: var(--cpr-positive);
+.info-card__content a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+    font-weight: 680;
 }
 
 .inventory-heading h1 {
@@ -726,7 +717,7 @@ p {
         gap: 1rem;
     }
 
-    .implementation-grid {
+    .home-modules {
         grid-template-columns: 1fr;
     }
 
@@ -760,9 +751,12 @@ p {
         font-size: 2.2rem;
     }
 
-    .home-intro__copy,
-    .trace-board {
+    .home-intro__copy {
         padding: 1.5rem;
+    }
+
+    .trace-board {
+        padding-inline: 1.5rem;
     }
 
     .home-intro__copy h2 {
@@ -772,10 +766,6 @@ p {
     .button-row {
         align-items: flex-start;
         flex-direction: column;
-    }
-
-    .implementation-note {
-        max-width: 100%;
     }
 
     .trace-line {

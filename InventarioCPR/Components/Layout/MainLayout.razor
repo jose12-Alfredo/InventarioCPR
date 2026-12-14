@@ -1,61 +1,82 @@
 ﻿@inherits LayoutComponentBase
+@using System.Security.Claims
 @using InventarioCPR.Infrastructure.Persistence
 @inject IConfiguration Configuration
+@inject NavigationManager Navigation
 
 <a class="skip-link" href="#main-content">Saltar al contenido</a>
 
 <div class="app-shell">
-    <aside class="sidebar" aria-label="Navegacion principal">
-        <div class="brand-lockup">
-            <span class="brand-mark" aria-hidden="true"><span></span></span>
-            <span>
-                <strong>InventarioCPR</strong>
-                <small>Consorcio Publicitario</small>
-            </span>
-        </div>
+    <aside class="sidebar" aria-label="Navegación principal">
+        <a class="sidebar__brand" href="">
+            <span class="brand-logo"><img src="img/cp-logo.png" width="720" height="308" alt="C&amp;P Consorcio Publicitario" /></span>
+            <span class="sidebar__product">InventarioCPR</span>
+        </a>
         <NavMenu />
-        <div class="sidebar-foot">
-            <span class="sidebar-foot__mark" aria-hidden="true"></span>
-            @if (DatabaseEnvironment.Production(Configuration)) { <span>Inventario operativo<br /><small>Información real</small></span> }
-            else { <span>Entorno de pruebas<br /><small>Solo datos ficticios</small></span> }
-        </div>
+        @EnvironmentNote
     </aside>
 
     <div class="workspace">
         <header class="topbar">
-            <details class="mobile-menu">
-                <summary aria-label="InventarioCPR: abrir menú de navegación">
-                    <AppIcon Name="menu" />
-                    <span class="mobile-brand">InventarioCPR</span>
-                </summary>
-                <div class="mobile-menu__panel">
+            <details class="app-drawer" data-app-disclosure>
+                <summary class="topbar__icon" aria-label="Abrir menú de navegación" title="Menú"><AppIcon Name="menu" /></summary>
+                <div class="app-drawer__scrim" data-disclosure-close aria-hidden="true"></div>
+                <div class="app-drawer__panel">
+                    <div class="app-drawer__head">
+                        <span class="brand-logo brand-logo--compact"><img src="img/cp-logo.png" width="720" height="308" alt="" /></span>
+                        <span class="sidebar__product">InventarioCPR</span>
+                        <button type="button" class="app-drawer__close" data-disclosure-close aria-label="Cerrar menú de navegación" title="Cerrar"><AppIcon Name="x" /></button>
+                    </div>
                     <NavMenu />
-                    @if (Configuration.GetValue("Security:EnableIdentity", true)) { <a class="mobile-menu__account" href="/cuenta/contrasena">Cambiar mi contraseña</a> }
+                    @EnvironmentNote
                 </div>
             </details>
 
-            <div class="topbar-title">
-                <span>Control de activos</span>
-                <small>Entorno interno</small>
-            </div>
+            <a class="topbar__brand" href="">
+                <img src="img/cp-logo.png" width="720" height="308" alt="C&amp;P Consorcio Publicitario" />
+                <span>InventarioCPR</span>
+            </a>
+
+            <nav class="breadcrumbs" aria-label="Ruta de navegación">
+                <ol>
+                    <li><a href=""><AppIcon Name="house" /><span>Inicio</span></a></li>
+                    @if (CurrentSection is { } section)
+                    {
+                        <li><AppIcon Name="chevron-right" Class="breadcrumbs__sep" /><span aria-current="page">@section</span></li>
+                    }
+                </ol>
+            </nav>
 
             @if (Configuration.GetValue("Security:EnableIdentity", true))
             {
                 <AuthorizeView>
                     <Authorized Context="account">
-                        <div class="user-space" aria-label="Espacio de usuario">
-                            <span class="user-copy"><strong>@account.User.Identity?.Name</strong><a href="/cuenta/contrasena">Cambiar contraseña</a></span>
-                            @if (account.User.IsInRole("Administrador")) { <a href="/admin/usuarios">Usuarios</a> }
-                            <form action="/salir" method="post"><AntiforgeryToken /><button class="btn btn-secondary" type="submit">Cerrar sesión</button></form>
-                        </div>
+                        @{ var user = account.User; var userName = user.Identity?.Name ?? "Cuenta"; }
+                        <details class="user-menu" data-app-disclosure>
+                            <summary aria-label="@($"Opciones de la cuenta de {userName}")">
+                                <span class="ds-avatar" aria-hidden="true">@Initials(userName)</span>
+                                <span class="user-menu__name">@userName</span>
+                                <AppIcon Name="chevron-down" Class="user-menu__chevron" />
+                            </summary>
+                            <div class="user-menu__panel">
+                                <div class="user-menu__who">
+                                    <span class="ds-avatar" aria-hidden="true">@Initials(userName)</span>
+                                    <span><strong>@userName</strong><small>@Role(user)</small></span>
+                                </div>
+                                <a class="ds-menu__item" href="/cuenta/contrasena"><AppIcon Name="key-round" />Cambiar contraseña</a>
+                                @if (user.IsInRole("Administrador")) { <a class="ds-menu__item" href="/admin/usuarios"><AppIcon Name="users" />Usuarios</a> }
+                                <div class="ds-menu__separator"></div>
+                                <form action="/salir" method="post"><AntiforgeryToken /><button class="ds-menu__item" type="submit"><AppIcon Name="log-out" />Cerrar sesión</button></form>
+                            </div>
+                        </details>
                     </Authorized>
                 </AuthorizeView>
             }
             else
             {
-                <div class="user-space" aria-label="Espacio de usuario">
-                    <span class="user-avatar" aria-hidden="true">CP</span>
-                    <span class="user-copy"><strong>Pruebas</strong><small>Acceso local</small></span>
+                <div class="user-menu user-menu--local" title="Acceso local de pruebas">
+                    <span class="ds-avatar" aria-hidden="true">PL</span>
+                    <span class="user-menu__name">Acceso local</span>
                 </div>
             }
         </header>
@@ -67,7 +88,50 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    Ocurrio un error inesperado.
+    Ocurrió un error inesperado.
     <a href="." class="reload">Volver a cargar</a>
     <button type="button" class="dismiss" aria-label="Cerrar">Cerrar</button>
 </div>
+
+@code {
+    private static readonly (string Path, string Name)[] Sections =
+    [
+        ("inventario", "Inventario"),
+        ("asignaciones", "Asignaciones"),
+        ("categorias", "Categorías y fichas"),
+    ];
+
+    private string? CurrentSection
+    {
+        get
+        {
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            return Sections.FirstOrDefault(s => path == s.Path || path.StartsWith(s.Path + "/", StringComparison.Ordinal)).Name;
+        }
+    }
+
+    private RenderFragment EnvironmentNote => __builder =>
+    {
+        var production = DatabaseEnvironment.Production(Configuration);
+        <div class="environment-note @(production ? "environment-note--production" : null)">
+            <span class="environment-note__dot" aria-hidden="true"></span>
+            @if (production) { <span>Inventario operativo<small>Información real</small></span> }
+            else { <span>Entorno de pruebas<small>Solo datos ficticios</small></span> }
+        </div>
+    };
+
+    // Two letters from the account name, or one from an e-mail address.
+    private static string Initials(string name)
+    {
+        var words = name.Split('@')[0].Split([' ', '.', '_', '-'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => "?",
+            1 => words[0][..Math.Min(2, words[0].Length)].ToUpperInvariant(),
+            _ => string.Concat(char.ToUpperInvariant(words[0][0]), char.ToUpperInvariant(words[1][0]))
+        };
+    }
+
+    private static string Role(ClaimsPrincipal user) =>
+        user.IsInRole("Administrador") ? "Administrador" : user.IsInRole("Sistemas") ? "Sistemas" : user.IsInRole("Consulta") ? "Consulta" : "Cuenta";
+}

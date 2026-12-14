@@ -10,7 +10,7 @@ related_targets: ["Components/Pages/Inventory.razor"]
 Mode: Operate
 Scope: shell principal, pagina de inicio y estructura visual de inventario.
 Audience: personal de Inventario/TI.
-Task: orientarse, entrar al inventario y comprender la estructura disponible sin confundirla con funcionalidad persistente.
+Task: orientarse y entrar al modulo que necesita. Desde el 10/12/2026 describe lo que el sistema ya hace; no mencionar fases internas ni funciones futuras.
 Constraints: Blazor Web App, paleta CPR vinculante, accesibilidad por teclado, responsive, sin datos empresariales ni operaciones simuladas.
 
 ## Direction contract
@@ -19,9 +19,9 @@ THESIS: InventarioCPR funciona como una mesa de pruebas precisa: cada activo dej
 
 OWN-WORLD: Fondo gris frio, superficies blancas, shell violeta oscuro y acentos violeta/naranja con funciones concretas. Lineas finas, cruces de registro discretas, numerales tabulares y bordes medidos crean la firma; los controles siguen siendo web familiares.
 
-STORY: El usuario reconoce el alcance de esta fase, accede al inventario y encuentra una vista preparada para buscar, filtrar y revisar expedientes cuando existan datos. Los modulos futuros aparecen como plan, no como capacidad activa.
+STORY: El usuario reconoce para que sirve el sistema y entra a Inventario, Asignaciones o Categorias. Los modulos futuros aparecen como plan, no como capacidad activa.
 
-FIRST VIEWPORT: Sidebar fija a la izquierda, topbar blanca y lienzo principal. Inicio abre con un bloque editorial asimetrico: mensaje y accion a la izquierda, un diagrama de trazabilidad sin datos a la derecha; debajo comienza el estado de implementacion. En movil el menu precede al contenido y el diagrama se apila.
+FIRST VIEWPORT: Sidebar fija a la izquierda, topbar blanca y lienzo principal. Inicio abre con un bloque editorial asimetrico: mensaje y accion a la izquierda, un diagrama de trazabilidad sin datos a la derecha; debajo, que puede hacer en cada modulo con su enlace. En movil el menu precede al contenido y el diagrama se apila.
 
 FORM: Direccion numero 5 de la lista fundamentada, mesa de control de pruebas de imprenta. Firma: una linea de registro conecta expediente, custodia, condicion e historial sin convertir la interfaz en una imitacion fisica. seed:ffd2b2a2ed3c703d
 
