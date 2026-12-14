@@ -16,6 +16,14 @@
 - PostgreSQL local en `%USERPROFILE%\InventarioCPR-dev`, puerto 55443; se apaga al terminar cada tarea.
 - Consulta de solo lectura a la rama de pruebas: PostgreSQL 18.7, 12 MB, 23 categorías, 81 definitivos, 13 borradores, 1 cuenta.
 
+## Reutilizar características — Fase 1 (14/12/2026), aprobada y en GitHub
+
+- 14/12 el usuario aprobó la propuesta en dos fases y autorizó solo la Fase 1 en modo Build. Sin commit/push/Render/Neon/migraciones hasta su aprobación. Fase 2 (herencia) aprobada solo como concepto; espera la revisión de la Fase 1.
+- Hecho: `Application/Categories/FormImport.cs` (vista previa e importación en una transacción), `BindAsync` → `BindAsync` + `BindCore`, panel en `Categories.razor`/`.css` con `CategoryPicker` y `StatusBadge`, `FormImportTests.cs` (3 pruebas). Ajuste compartido en `CategoryPicker.razor.js`: el panel se limita al espacio disponible (WebKit 26 lo dejaba salir arriba).
+- 14/12 el usuario aprobó la Fase 1 visualmente («Sí, apruebo») con las capturas `final-importar-{computadora,tablet,celular}.png`. Commit y push a `main` autorizados el 14/12 («Sí, prepáralo»), solo con la Fase 1 y separada del rediseño de Categorías de otra sesión; sin publicar en Render. La Fase 2 espera su autorización.
+- Evidencia y números en `FORM_IMPORT.md`. Guion local de navegador `import.cjs` en el scratchpad (`area-verify`), con datos ficticios.
+- Los cambios locales de Inicio/Inventario siguen aparte y sin commit: no mezclarlos con esta fase.
+
 ## Categorías y subcategorías — migrada y publicada
 
 - 10/12 usuario pidió categorías/subcategorías y aprobó el diseño («Sí, implementar»). `EquipmentCategory.ParentId` opcional, dos niveles, ficha/activos/historial intactos en la subcategoría. Migración aditiva `20261210151642_CategoryParents` y `CategoryParents.review.sql`; **aplicada 10/12 en Neon `test-migracion-inicial`** con autorización («Sí, aplicar en Neon»): 9 Inventory, 0 pendientes, huellas de 44 tablas idénticas salvo el historial de migraciones. Reglas, pantallas y límites en `SUBCATEGORIES.md`.

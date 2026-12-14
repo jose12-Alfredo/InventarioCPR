@@ -67,7 +67,14 @@ public sealed partial class CategoryService
     public async Task BindAsync(Guid request,Guid category,int expectedRevision,FormSpecification specification,Guid? library=null,int? libraryRevision=null,CancellationToken ct=default)
     {
         var actor=await ActorAsync();var command=Json(new{request,category,expectedRevision,specification,library,libraryRevision});specification=JsonSerializer.Deserialize<FormSpecification>(Json(specification))!;await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,request,command,actor,ct))return;
-        var c=await LockCategory(db,category,ct);Require(c.Revision==expectedRevision,"La ficha cambió; actualice su configuración.");var fields=await Fields(db,category,ct);
+        var c=await LockCategory(db,category,ct);Require(c.Revision==expectedRevision,"La ficha cambió; actualice su configuración.");
+        var root=await BindCore(db,c,specification,library,libraryRevision,ct);
+        c.Revision++;Audit(db,request,command,actor,"Category",category,"FormBind",root.Prior,new{root.Root.Id,root.Root.Revision,CategoryRevision=c.Revision});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+    }
+    // Adds or revises one element of a category's form. The caller holds the category lock and owns the revision and audit.
+    private static async Task<(CategoryAttributeDefinition Root,object? Prior)> BindCore(InventoryDbContext db,EquipmentCategory c,FormSpecification specification,Guid? library,int? libraryRevision,CancellationToken ct)
+    {
+        var category=c.Id;var fields=await Fields(db,category,ct);
         if(library is{} chosen&&fields.Any(f=>f.Key==specification.Key&&f.LibraryId!=chosen))specification.Key="";
         AssignKeys(specification,fields);ValidateSpec(specification);var prior=fields.SingleOrDefault(f=>f.Key==specification.Key);
         Require(prior is not null||fields.Count(f=>f.GroupKey==null)<100,"Máximo 100 elementos de ficha.");
@@ -82,7 +89,7 @@ public sealed partial class CategoryService
         Require(root.Options.Count<=100,"Máximo 100 opciones, incluidas las históricas.");
         foreach(var child in specification.Children){var key=specification.Key+"__"+child.Key;var old=fields.SingleOrDefault(f=>f.Key==key);Require(old is null||old.ValueKind==child.ValueKind&&old.Unit==child.Unit,"Un campo del grupo cambió tipo/unidad; use otra clave.");var next=Definition(child,category,(old?.Revision??0)+1,specification.Key,library,libraryRevision);if(old is not null)foreach(var option in old.Options.Where(o=>next.Options.All(n=>n.Key!=o.Key)))next.Options.Add(new(){Id=Guid.NewGuid(),Key=option.Key,Label=option.Label,IsActive=false,SortOrder=option.SortOrder});Require(next.Options.Count<=100,"Máximo 100 opciones de campo, incluidas las históricas.");db.CategoryAttributeDefinitions.Add(next);}
         foreach(var removed in fields.Where(f=>f.GroupKey==specification.Key&&!specification.Children.Any(n=>specification.Key+"__"+n.Key==f.Key)))db.CategoryAttributeDefinitions.Add(CloneDefinition(removed,removed.Revision+1,removed.SortOrder,false));
-        c.Revision++;Audit(db,request,command,actor,"Category",category,"FormBind",prior is null?null:new{prior.Id,prior.Revision},new{root.Id,root.Revision,CategoryRevision=c.Revision});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+        return (root,prior is null?null:new{prior.Id,prior.Revision});
     }
     internal static CategoryAttributeDefinition CloneDefinition(CategoryAttributeDefinition f,int revision,int order,bool? active=null)=>new(){Id=Guid.NewGuid(),CategoryId=f.CategoryId,Key=f.Key,Revision=revision,Label=f.Label,ValueKind=f.ValueKind,Unit=f.Unit,Help=f.Help,IsRequired=f.IsRequired,IsActive=active??f.IsActive,SortOrder=order,Minimum=f.Minimum,Maximum=f.Maximum,MaxLength=f.MaxLength,ControlKind=f.ControlKind,GroupKey=f.GroupKey,IsRepeatable=f.IsRepeatable,MinItems=f.MinItems,MaxItems=f.MaxItems,LibraryId=f.LibraryId,LibraryRevision=f.LibraryRevision,Options=f.Options.Select(o=>new CategoryAttributeOption{Id=Guid.NewGuid(),Key=o.Key,Label=o.Label,IsActive=o.IsActive,SortOrder=o.SortOrder}).ToList()};
     public async Task<Guid> DuplicateAsync(Guid request,Guid source,int expectedRevision,Guid target,string code,string name,CancellationToken ct=default)

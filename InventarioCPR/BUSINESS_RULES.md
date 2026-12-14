@@ -1,5 +1,18 @@
 # Reglas de negocio - InventarioCPR
 
+## Decisión vigente — reutilizar características entre fichas, 14/12/2026
+
+Propuesta en dos fases aprobada por el usuario el 14/12. **Fase 1 implementada, aprobada por el usuario el 14/12 y subida a GitHub, sin publicar en Render.** La Fase 2 (herencia administrada desde la principal) está aprobada solo como concepto: no se implementa hasta revisar la Fase 1, y entonces se actualizará RN-130 y se probará su migración primero en local.
+
+### RN-142 — Importar características desde otra categoría o subcategoría (Fase 1)
+
+- En «Agregar desde biblioteca» hay dos opciones: «Elementos guardados» (la biblioteca de siempre) y «Desde otra categoría o subcategoría».
+- Se copia solo la configuración de las características activas elegidas: nombre, tipo, unidad, ayuda, obligatoriedad, opciones (también las desactivadas), límites, grupos con sus campos y bloques especializados, en el orden del origen y al final de la ficha. Nunca se copian valores de activos.
+- El origen no cambia. La copia es independiente: editarla después no afecta al origen. Si el origen estaba vinculado a una versión activa de la biblioteca, la copia conserva ese vínculo; si esa versión ya no está disponible, se copia sin vínculo y se avisa.
+- Dos características son la misma solo si toda su configuración coincide, nunca por el nombre. Se consideran candidatas el mismo bloque especializado, el mismo elemento de la biblioteca o el mismo nombre (sin tildes ni mayúsculas). Con la misma configuración aparece «Ya está en esta ficha»; con otra configuración, «Conflicto», y no se puede importar ni se sobrescribe nada.
+- La importación es una sola operación: o se agregan todas las elegidas o ninguna. Se rechaza si la ficha o el origen cambiaron mientras se elegía, y repetir la misma solicitud no duplica nada. Modelo necesita Marca en la ficha o en la misma importación.
+- No se importa en una principal que agrupa subcategorías. Sin migraciones: usa las tablas existentes.
+
 ## Decisión vigente — área efectiva única, 07/12/2026
 
 El usuario aprobó manejar **una sola área por activo**: la del responsable mientras está ocupado y la propia del activo (opcional) mientras está libre. Al devolver, el activo queda sin área. Sustituye la RN-119 anterior. Detalle e impacto en `EFFECTIVE_AREA.md`. Implementación local, sin commit/push.

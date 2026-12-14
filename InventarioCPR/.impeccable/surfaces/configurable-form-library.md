@@ -23,6 +23,12 @@ FORM: nombres visibles primero, identidades internas automáticas/estables por s
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
+## Reutilizar desde otra categoría (Fase 1, 14/12/2026)
+
+STORY: ficha destino → Agregar desde biblioteca → «Desde otra categoría o subcategoría» → elegir origen con `CategoryPicker` → ver cada característica con su estado → elegir todas o algunas → Importar N → mensaje que confirma que el origen no cambió.
+FORM: filas con casilla nativa y resumen (tipo, campos del grupo, repetible, obligatoria); `StatusBadge` Disponible/Conflicto/Ya está en esta ficha; nota del conflicto bajo el nombre. Sin tokens nuevos ni componentes nuevos.
+RULES: solo configuración, nunca valores; mismo nombre no basta; conflictos visibles y no importables; todo o nada (RN-142, `FORM_IMPORT.md`).
+
 ## Verificación local
 
 Correccion de recuperacion Categorias/Safari: fallo de descargaJS capturado antes de rompercircuito, estado/error/reintento conpatrones existentes; loaded/readylifecycle yguardias singleflight, URLretryreal;foco deopciones viaElementReference.20checkslocalesWebKit/Chromeincluyenfallopersistente/recuperacion/editor/libraryyseis tamaños,reviewfrescoSHIP. ReproduccionRenderconbloqueobrowser,sinmodificardatos. No causaexactadel iPhoneconfirmada/logsprivadosRendernoaccesibles;documentarhonestamente enCATEGORY_SAFARI_RECOVERY.md.

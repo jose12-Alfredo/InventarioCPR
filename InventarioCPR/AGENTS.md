@@ -29,6 +29,13 @@ Aplicación: estrategia, variables por entorno, orden y rutina en `PRODUCTION_SE
 - **Rutina para cada módulo nuevo:** desarrollo local → datos ficticios → respaldo → validación de la migración → publicación autorizada → comprobación. Detalle en `PRODUCTION_SETUP.md`, sección 8.
 - Estas reglas valen igual para Claude y Codex: ambos leen este archivo.
 
+## Reutilizar características — Fase 1 aprobada y en GitHub (14/12/2026)
+
+- Usuario aprobó la propuesta en dos fases y autorizó **solo la Fase 1** en local. Ya implementada: en «Agregar desde biblioteca», las opciones «Elementos guardados» y «Desde otra categoría o subcategoría». Detalle y evidencia en `FORM_IMPORT.md`; regla RN-142.
+- Se copia solo la configuración, nunca valores. El origen no cambia. El mismo nombre no basta: los conflictos se muestran y no se importan. Todo o nada, con recibo idempotente y revisiones. Reutilizar `BindCore`; no duplicar sus validaciones. Sin migraciones.
+- **Fase 2 (herencia administrada desde la principal):** aprobada solo como concepto; no implementarla hasta que el usuario revise la Fase 1. Entonces: actualizar RN-130, no heredar configuraciones antiguas sin autorización y probar la migración primero en local.
+- El usuario **aprobó la Fase 1 visual y funcionalmente el 14/12** («Sí, apruebo») tras revisar las capturas `final-importar-*`. Commit y push a `main` autorizados el 14/12 («Sí, prepáralo»), solo con la Fase 1, separada del rediseño de Categorías que sigue en curso en otra sesión. Sin publicar en Render ni tocar Neon o servicios remotos. La Fase 2 necesita su propia autorización.
+
 ## Categorías y subcategorías — migrada y publicada
 
 - Usuario aprobó 10/12 («Sí, implementar») dos niveles: categoría principal › subcategoría. La ficha, activos, códigos, fotos e historial siguen en la categoría del activo; una principal con subcategorías solo agrupa y nunca recibe activos. No agrupar automáticamente: decide el usuario. Reglas y evidencia en `SUBCATEGORIES.md` (suite 136/0/10, ambos motores, seis tamaños).

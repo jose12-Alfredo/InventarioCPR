@@ -83,9 +83,23 @@ function onEscape(event) {
 }
 
 // Not every engine returns focus to the button when the panel closes; never leave it on the page body.
+// WebKit 26 places the panel above the field but does not limit its height to the room there, so its top
+// can leave the screen. When the open panel does not fit, limit it to the space it really has.
+function fitPanel(panel) {
+    panel.style.maxHeight = '';
+    const gap = 8, view = document.documentElement.clientHeight, box = panel.getBoundingClientRect();
+    if (box.top >= gap - 1 && box.bottom <= view - gap + 1) return;
+    const field = panel.closest('.category-picker')?.getBoundingClientRect();
+    const above = field && box.bottom <= field.top + 1;
+    const room = above ? field.top - gap - 6 : view - gap - Math.max(box.top, gap);
+    panel.style.maxHeight = `${Math.max(160, Math.floor(room))}px`;
+}
+
 function onToggle(event) {
     const panel = event.target;
-    if (!(panel instanceof HTMLElement) || !panel.classList.contains('category-picker__panel') || event.newState !== 'closed') return;
+    if (!(panel instanceof HTMLElement) || !panel.classList.contains('category-picker__panel')) return;
+    if (event.newState === 'open') { requestAnimationFrame(() => fitPanel(panel)); return; }
+    panel.style.maxHeight = '';
     const active = document.activeElement;
     // A click on another control outside keeps its focus; otherwise focus goes back to the picker.
     if (active && !panel.contains(active) && active.matches('input, select, textarea, button, a[href], summary')) return;
