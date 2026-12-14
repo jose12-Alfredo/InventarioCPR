@@ -11,6 +11,8 @@
 - Identity 10.0.16 desde el 10/12 (CVE-2026-136581), con EF Core 10.0.16 como dependencia. Suite 172/0/10 y aplicación publicada comprobada en local. El SQL revisado de migraciones aplicadas conserva su anotación 10.0.9: no regenerarlo; `ReviewedScript` ignora solo esa versión.
 - Límite de acceso de 5 intentos por minuto global, conservado.
 - Expandir/contraer en Categorías: terminado. Detalle en `SUBCATEGORIES.md`.
+- Selector jerárquico de categorías (Fase B): **terminado y en GitHub**, commit `5b71c4c` en `main` (14/12). El usuario lo aprobó visual y funcionalmente y pidió solo subirlo a GitHub, **sin publicar en Render**; la versión publicada no se comprobó. Un componente `CategoryPicker` en Inventario, Asignaciones y Registro; sin migración ni cambios Neon/Cloudinary/DP/credenciales. Verificación local: Chromium/WebKit 26 × seis tamaños × datos normales/extremos, 168 mediciones con 0 defectos; suite 184/0/10; lo subido compila sin errores por separado. Capturas `picker-*` y `final-selector-*`. Detalle en `SUBCATEGORIES.md`.
+- Protección ante desconexiones (Fase A): **pendiente, solo documentada** en `CONNECTION_INTERRUPTIONS.md`; no implementar sin nueva autorización.
 - PostgreSQL local en `%USERPROFILE%\InventarioCPR-dev`, puerto 55443; se apaga al terminar cada tarea.
 - Consulta de solo lectura a la rama de pruebas: PostgreSQL 18.7, 12 MB, 23 categorías, 81 definitivos, 13 borradores, 1 cuenta.
 
