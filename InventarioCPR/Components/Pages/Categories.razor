@@ -20,7 +20,7 @@
         <button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(!libraryMode?"true":"false")" @onclick="()=>SwitchMode(false)"><AppIcon Name="folder" />Categorías</button>
         <button type="button" class="ds-tab" disabled="@(!ready||busy)" aria-pressed="@(libraryMode?"true":"false")" @onclick="()=>SwitchMode(true)"><AppIcon Name="layers" /><span class="cat-admin__long">Biblioteca reutilizable</span><span class="cat-admin__short" aria-hidden="true">Biblioteca</span></button>
     </nav>
-    @if(message is not null){<div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@message</p></div></div>}
+    @if(message is not null){<div id="category-operation-result" class="ds-alert ds-alert--success" role="status" tabindex="-1"><AppIcon Name="circle-check" /><div><p>@message</p></div></div>}
     @if(error is not null&&!editOpen&&!AuxOpen&&!PrefixError&&tab!=0){<div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div></div>}
     @if(!libraryMode){
         <div class="cat-admin__layout @(showCatalog?"is-choosing":"")">
@@ -39,12 +39,6 @@
                     <h2 id="cat-tree-title">Categorías <span class="cat-tree__count">(@categories.Count)</span></h2>
                     <div class="ds-menu" style="anchor-name:--cat-tree-menu">
                         <button type="button" class="ds-icon-button ds-icon-button--ghost" popovertarget="cat-tree-menu" disabled="@(!ready||busy)" aria-label="Más acciones del catálogo" title="Más acciones"><AppIcon Name="ellipsis-vertical" /></button>
-                        <div id="cat-tree-menu" popover="auto" class="ds-menu__panel" style="position-anchor:--cat-tree-menu">
-                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" disabled="@(!write||!ParentOptions(null).Any())" @onclick="NewSubcategory"><AppIcon Name="folder-tree" />Nueva subcategoría</button>
-                            <div class="ds-menu__separator"></div>
-                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="ExpandAll"><AppIcon Name="folder-open" />Expandir todas</button>
-                            <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="CollapseAll"><AppIcon Name="folder" />Contraer todas</button>
-                        </div>
                     </div>
                 </div>
                 <div class="ds-search cat-tree__search"><AppIcon Name="search" /><label class="sr-only" for="category-search">Buscar categoría</label><input id="category-search" class="ds-input" type="search" placeholder="Buscar categoría…" autocomplete="off" disabled="@(!ready)" @bind="search" @bind:event="oninput" @bind:after="closedInSearch.Clear" /></div>
@@ -176,16 +170,19 @@
                             <div class="cat-editor__actions">
                                 <button type="button" class="btn btn-primary" disabled="@(!write||busy)" @onclick="NewElement"><AppIcon Name="plus" />Añadir característica</button>
                                 <button type="button" class="btn btn-secondary" aria-expanded="@(libraryPicker?"true":"false")" @onclick="()=>libraryPicker=!libraryPicker"><AppIcon Name="library" />Agregar desde biblioteca</button>
+                                @if(roots.Count>1){<button type="button" class="btn btn-secondary" disabled="@(!write||busy)" aria-pressed="@(selectForLibrary?"true":"false")" @onclick="ToggleLibrarySelection"><AppIcon Name="list-checks" />Seleccionar para biblioteca</button>}
                             </div>
                         </div>
                         <p class="ds-section__lead">Lo que se registra para cada activo de «@name», en este orden. <span class="cat-origin-legend"><span class="ds-badge ds-badge--neutral">Propia</span> creada en esta ficha · <span class="ds-badge ds-badge--primary"><AppIcon Name="library" />Biblioteca</span> reutilizada desde la biblioteca.</span></p>
                         @if(libraryPicker){@LibraryPicker()}
+                        @if(selectForLibrary){<div class="cat-export-selection"><label class="ds-check"><input type="checkbox" disabled="@(!write||busy)" checked="@(roots.Count>0&&roots.All(f=>selectedForLibrary.Contains(f.Key)))" @onchange="e=>SelectAllForLibrary(e.Value is true)" /> Seleccionar todas (@roots.Count)</label><div class="cat-export-selection__actions"><button type="button" @ref="libraryExportSelectionButton" class="btn btn-primary" disabled="@(!write||busy||selectedForLibrary.Count==0)" @onclick="()=>OpenLibraryExport(selectedForLibrary.ToArray(),libraryExportSelectionButton)">Guardar en biblioteca (@selectedForLibrary.Count)</button><button type="button" class="btn btn-secondary" @onclick="ToggleLibrarySelection">Cancelar selección</button></div></div>}
                         @if(roots.Count==0){
                             <div class="ds-empty cat-editor__empty"><span class="ds-empty__icon"><AppIcon Name="layers" /></span><strong>La ficha está vacía</strong><p>Añada solo la información que necesite registrar, o reutilice características de la biblioteca o de otra categoría.</p></div>
                         }
                         <ol class="cat-fields">@foreach(var f in roots){var first=roots.First()==f;var last=roots.Last()==f;
                             <li @key="f.Key" class="@(!f.IsActive?"is-inactive":null)">
                                 <div class="cat-fields__text">
+                                    @if(selectForLibrary){<label class="ds-check cat-export-selection__choice"><input type="checkbox" disabled="@(!write||busy)" checked="@selectedForLibrary.Contains(f.Key)" @onchange="e=>SelectForLibrary(f.Key,e.Value is true)" />Seleccionar @f.Label para biblioteca</label>}
                                     <strong>@f.Label</strong>
                                     <span class="cat-fields__badges">
                                         @if(f.LibraryId is not null){<span class="ds-badge ds-badge--primary"><AppIcon Name="library" />Biblioteca</span>}else{<span class="ds-badge ds-badge--neutral">Propia</span>}
@@ -197,6 +194,7 @@
                                 <div class="cat-fields__actions">
                                     @if(f.LibraryId is{} lid&&library.FirstOrDefault(l=>l.IdentityId==lid)is{} latest&&latest.Revision>f.LibraryRevision){<button type="button" class="btn btn-soft" disabled="@busy" @onclick="()=>UpdateFromLibrary(f,latest)"><AppIcon Name="refresh-cw" />Revisar actualización<span class="sr-only"> de @f.Label</span></button>}
                                     <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="()=>EditElement(f)"><AppIcon Name="pencil" />Editar<span class="sr-only"> @f.Label</span></button>
+                                    <button type="button" @ref="libraryExportButtons[f.Key]" class="btn btn-secondary" disabled="@(!write||busy)" @onclick="()=>OpenLibraryExport([f.Key],libraryExportButtons[f.Key])"><AppIcon Name="library" />Guardar en biblioteca<span class="sr-only"> @f.Label</span></button>
                                     <button type="button" class="ds-icon-button" disabled="@(!write||busy||first)" @onclick="()=>Move(f,-1)" aria-label="Subir @f.Label" title="Subir"><AppIcon Name="arrow-up" /></button>
                                     <button type="button" class="ds-icon-button" disabled="@(!write||busy||last)" @onclick="()=>Move(f,1)" aria-label="Bajar @f.Label" title="Bajar"><AppIcon Name="arrow-down" /></button>
                                 </div>
@@ -245,6 +243,15 @@
     }
 </div>
 
+@* WebKit 26 can stall when an ancestor of a native popover changes to display:none.
+   The tree still collapses; its fully functional menu lives outside that container. *@
+<div id="cat-tree-menu" popover="auto" class="ds-menu__panel" style="position-anchor:--cat-tree-menu">
+    <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" disabled="@(!write||!ParentOptions(null).Any())" @onclick="NewSubcategory"><AppIcon Name="folder-tree" />Nueva subcategoría</button>
+    <div class="ds-menu__separator"></div>
+    <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="ExpandAll"><AppIcon Name="folder-open" />Expandir todas</button>
+    <button type="button" class="ds-menu__item" popovertarget="cat-tree-menu" popovertargetaction="hide" @onclick="CollapseAll"><AppIcon Name="folder" />Contraer todas</button>
+</div>
+
 <dialog @ref="auxDialog" class="ds-dialog cat-aux" aria-labelledby="aux-title" @oncancel="CloseAux">
     @if(aux==Aux.Duplicate){
         <form @onsubmit="DuplicateConfirmed" @onsubmit:preventDefault>
@@ -285,6 +292,8 @@
     }
 </dialog>
 
+<LibraryExportDialog @ref="libraryExportDialog" Interaction="ux" Saved="LibraryExported" Completed="LibraryExportCompleted" />
+
 <dialog @ref="elementDialog" class="ds-dialog cat-element-dialog" aria-labelledby="element-title" @oncancel="CancelElement">
     @if(editOpen){<form @onsubmit="SaveElement" @onsubmit:preventDefault @oninput="MarkElement" @onchange="MarkElement"><div class="ds-dialog__head"><h2 id="element-title">@(editingExisting?"Editar característica":"Nueva característica")</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar editor" title="Cerrar" @onclick="CancelElement"><AppIcon Name="x" /></button></div>
         <div class="ds-dialog__body cat-element-dialog__body"><div><FormSpecificationEditor Spec="element" Existing="editingExisting" Changed="ElementChanged" ValidationMessage="error" />@if(error is not null){<div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div></div>}</div><FormSpecificationPreview Spec="element" /></div>
@@ -292,6 +301,17 @@
 </dialog>
 
 @code{
+    private LibraryExportDialog? libraryExportDialog;
+    private ElementReference libraryExportSelectionButton;
+    private readonly Dictionary<string,ElementReference> libraryExportButtons=[];
+    private bool selectForLibrary;
+    private readonly HashSet<string> selectedForLibrary=[];
+    private void ToggleLibrarySelection(){selectForLibrary=!selectForLibrary;selectedForLibrary.Clear();}
+    private void SelectForLibrary(string key,bool value){if(value)selectedForLibrary.Add(key);else selectedForLibrary.Remove(key);}
+    private void SelectAllForLibrary(bool value){selectedForLibrary.Clear();if(value)foreach(var field in roots)selectedForLibrary.Add(field.Key);}
+    private async Task OpenLibraryExport(IEnumerable<string> keys,ElementReference opener){if(!write||busy||libraryExportDialog is null)return;await libraryExportDialog.OpenAsync(id,keys,opener);}
+    private async Task LibraryExportCompleted(){try{if(ux is not null)await ux.InvokeVoidAsync("focus","category-operation-result");}catch(JSException){}catch(JSDisconnectedException){}}
+    private async Task LibraryExported(LibraryExportResult result){await Refresh();selectedForLibrary.Clear();selectForLibrary=false;message=result.Replayed?"El guardado en biblioteca ya se había confirmado. No se crearon duplicados.":$"Biblioteca: {result.Created} {(result.Created==1?"característica guardada":"características guardadas")}{(result.Existing>0?$"; {result.Existing} ya existentes":"")}. La ficha de origen no cambió.";}
     private IReadOnlyList<CategoryItem> categories=[];private IReadOnlyList<LibraryItem> library=[];private IReadOnlyList<CategoryAttributeDefinition> fields=[];private List<CategoryAttributeDefinition> roots=[];
     private IReadOnlyList<InventarioCPR.Application.Assignments.OperationHistoryItem> audit=[];
     private bool ready,loaded,write,busy,libraryMode,exists,editOpen,editingExisting,active=true,libraryActive=true,showCatalog,libraryPicker,categoryDirty,elementDirty,libraryDirty,showElement;
@@ -329,7 +349,7 @@
     private void ExpandAll(){closedInSearch.Clear();foreach(var c in categories.Where(c=>c.IsGroup))opened.Add(c.Id);}
     private void CollapseAll(){opened.Clear();foreach(var c in categories.Where(c=>c.IsGroup))closedInSearch.Add(c.Id);}
     private RenderFragment SubcategoryActions(CategoryItem main)=>@<div class="cat-children__buttons"><button type="button" class="btn btn-soft" disabled="@(!ready||!write||busy||!main.IsActive)" @onclick="()=>NewCategory(main.Id)"><AppIcon Name="plus" />Agregar subcategoría</button>@if(Movable(main.Id).Any()&&main.IsActive){<button type="button" class="btn btn-secondary" disabled="@(!ready||!write||busy)" aria-expanded="@(showMoveIn?"true":"false")" @onclick="()=>showMoveIn=!showMoveIn"><AppIcon Name="folder-input" />Mover categoría existente</button>}</div>;
-    private static string ActionName(string action)=>action switch{"CategorySave"=>"Datos de la categoría guardados","CharacteristicSave"=>"Característica guardada","CharacteristicOrder"=>"Orden de características cambiado","FormBind"=>"Característica agregada o actualizada","CategoryDuplicate"=>"Ficha duplicada","FormImport"=>"Características importadas de otra categoría",_=>action};
+    private static string ActionName(string action)=>action switch{"CategorySave"=>"Datos de la categoría guardados","CharacteristicSave"=>"Característica guardada","CharacteristicOrder"=>"Orden de características cambiado","FormBind"=>"Característica agregada o actualizada","CategoryDuplicate"=>"Ficha duplicada","FormImport"=>"Características importadas de otra categoría","LibraryExport"=>"Características guardadas en biblioteca",_=>action};
     // Secondary actions (duplicate, history, move confirmation) share one native dialog.
     private enum Aux{None,Duplicate,History,Move}
     private Aux aux;private ElementReference auxDialog;private bool showAux,showMoveIn,moveFromForm;
@@ -360,11 +380,11 @@
     private async Task SwitchMode(bool mode){if(mode==libraryMode||!await Leave())return;await Work(async()=>{if(categoryDirty&&exists)await Open(id);else if(categoryDirty){name=code=parent="";description=assetPrefix=null;}if(libraryDirty){if(libraryRevision>0)SetLibrary(library.Single(l=>l.IdentityId==libraryId));else{libraryName=libraryCode="";librarySpec=new();}}categoryDirty=libraryDirty=false;libraryMode=mode;error=null;});}
     private async Task SwitchTab(int next){if(next==tab)return;if(categoryDirty){if(!await Leave())return;await Work(async()=>{await Open(id);tab=next;});}else tab=next;}
     private async Task Refresh(){categories=await Service.ListAsync();library=await Service.LibraryAsync();}
-    private async Task NewCategory(Guid? under=null){if(!await Leave())return;id=Guid.NewGuid();request=Guid.NewGuid();name=code="";description=assetPrefix=null;icon="inventory";profile="General";active=true;revision=tab=0;exists=false;fields=[];roots=[];categoryDirty=false;showCatalog=false;error=message=null;parent=under?.ToString()??"";moving="";asSubcategory=under is not null;focusName=true;}
+    private async Task NewCategory(Guid? under=null){if(!await Leave())return;selectedForLibrary.Clear();selectForLibrary=false;id=Guid.NewGuid();request=Guid.NewGuid();name=code="";description=assetPrefix=null;icon="inventory";profile="General";active=true;revision=tab=0;exists=false;fields=[];roots=[];categoryDirty=false;showCatalog=false;error=message=null;parent=under?.ToString()??"";moving="";asSubcategory=under is not null;focusName=true;}
     // Starts inside the main category being viewed when it can have subcategories; otherwise the user picks it.
     private async Task NewSubcategory(){var main=Current is{} c?c.ParentId??c.Id:(Guid?)null;var options=ParentOptions(null).ToList();await NewCategory(options.Any(p=>p.Id==main)?main:options.Count==1?options[0].Id:null);if(!exists)asSubcategory=true;}
-    private Task OpenSubcategory(Guid sub)=>Work(()=>Open(sub));
-    private async Task SelectCategory(Guid selected){if(!await Leave())return;await Work(async()=>{await Open(selected);if(Current?.IsGroup==true)tab=0;showCatalog=false;});}
+    private Task OpenSubcategory(Guid sub){selectedForLibrary.Clear();selectForLibrary=false;return Work(()=>Open(sub));}
+    private async Task SelectCategory(Guid selected){if(!await Leave())return;selectedForLibrary.Clear();selectForLibrary=false;await Work(async()=>{await Open(selected);if(Current?.IsGroup==true)tab=0;showCatalog=false;});}
     private async Task Open(Guid selected){if(selected!=id){importSource="";importPreview=null;importChosen.Clear();importError=importMessage=null;}var schema=await Service.SchemaAsync(selected);var c=schema.Category;revealTree=true;if(c.Id!=id)showMoveIn=false;if(tab==3&&c.ParentId is not null)tab=0;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);if(importPreview is{} shown)importPreview=await Service.ImportPreviewAsync(id,shown.SourceId);}
     private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch(Exception ex){LogInitializationFailure(ex,"operation");error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
     private Task SaveCategory()=>Work(SaveCategoryCore);

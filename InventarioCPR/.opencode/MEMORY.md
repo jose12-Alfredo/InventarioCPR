@@ -1,5 +1,21 @@
 # MEMORY — InventarioCPR
 
+## Cierre de reutilización autorizado — local,14/12
+
+- Autorización posterior14/12: usuario pidió «subilo» tras recibir resultados/capturas; permite commit/push de esta fase a `main`, excluyendo material ajeno y privado. Sin intervención en Render ni servicios remotos. Las prohibiciones inferiores describen el estado anterior a esa aprobación.
+
+- Usuario pidió corregir WebKit26 y agregar guardado individual/múltiple en biblioteca antes de herencia. Implementados `LibraryExport.cs` y `LibraryExportDialog`; `SaveLibraryCore` compartido con editor, versiones/tablas actuales, sin migraciones. Conservar todo/origen/valores, deduplicación completa e inactivos, conflictos, revisión/recibo/locks/auditoría y atomicidad; RN-143.
+- Causa exacta reproducida: `cat-tree-menu` popover nativo, aun cerrado, era descendiente del árbol que pasa a display:none al elegir. Mover panel fuera del árbol corrige, sin eliminar menú/acciones. Reponer ancestry en navegador corregido reproduce bloqueo. Sesión validada/WSconectado y sin excepción servidor; no falloSQL/_session. Diagnóstico y límites en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`.
+-191aprobadas/0fallidas/10remotasomitidas;35regresiones finales. Recorrido guardar→reutilizar→editarcopia→versionar→aplicarexplícito pasaChrome/WK26táctil.24estados únicos(2×6×2), matrizfinal repetida sin sumarlos;sinincidencias internas/Axe. Recuperación real tras otra pestaña, focoerror/éxito yEscape/retorno albotóntocado enWebKit pasan. `rememberEditorFocus` admiteopeneropcional sin cambiarlosllamadoresanteriores.
+- Nuevas capturas `library-export-*`, guionesR2/finalmatrix/recovery en Temp/opencode/category-proof-20261214. Se conservan12categorías yfixtures/ampliaciones deesta prueba enbase local existente. Sin Render/Neon/Cloudinary/DPpersistente/credenciales, commit o push. **Pendiente aprobación visual; herencia y mejoras globales siguen fuera de alcance.**
+
+## Histórico — comprobación inicial de tres categorías y nueve subcategorías,14/12
+
+- Creación real mediante navegador local con Identity: PRUEBA·Informática (Laptops/Monitores/Impresoras), Mobiliario (Sillas/Escritorios/Estantes) y Audiovisual (Cámaras/Proyectores/Audio).12registros,0activos; conservados en base local identificada en `CATEGORY_REUSE_VALIDATION_20261214.md`.
+-16puntos comprobados: copia Laptops→Sillas/Cámaras, edición independiente, conflictoColor, reimportación bloqueada, biblioteca→Impresoras/Estantes/Audio, versión2 explícita soloEstantes, copiaImpresoras→Proyectores conserva vínculo/v1. No hay herencia automática ni acción subcategoría→biblioteca: son funciones ausentes, no pruebas positivas de esas capacidades.
+- Chromium seis tamaños: selección táctil/panel/conflictos/límites internos sin incidencias. WebKit26 escritorio: copia/biblioteca/recarga correctos. **Bloqueo reproducido en WebKit26 móvil390 al seleccionar Cámaras**, renderer deja de responder; causa pendiente. Anularreveal/anclas no resolvió. Error adicional/_session registrado; relación causal no confirmada. No declarar todoWebKitaprobado. Anfitrión actual usaIdentity; anteriorrediseñono.
+- Evidencia externa `Temp/opencode/category-proof-20261214`, capturas `category-proof-*` ignoradas. Sin cambios a código de aplicación, servicios remotos, migraciones nuevas, commit o push. Se conservan datos locales al detener servicios.
+
 ## Trabajo vigente — preparación para la operación real (en GitHub)
 
 - Commit y push a `main` autorizados por el usuario el 10/12 («Sí, ya lo apagué»), con Auto-Deploy apagado en Render según confirmó. La publicación en Render la hace el usuario a mano.

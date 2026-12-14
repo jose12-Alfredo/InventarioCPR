@@ -35,6 +35,8 @@ Corregido durante la verificación: relleno perdido del formulario, botón de gu
 
 ## Límites
 
+**Verificación posterior autenticada14/12:** la prueba inicial de tres principales y nueve subcategorías encontró un bloqueo de WebKit26 y la ausencia de exportación a biblioteca (`CATEGORY_REUSE_VALIDATION_20261214.md`). **Corregidos en una fase posterior local:** popover fuera del árbol colapsable y «Guardar en biblioteca» individual/múltiple.191/0/10suite,24estados en ambos motores/seis tamaños, recuperación y foco; detalle/capturas en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`. Pendiente de aprobación visual y sin commit/push de esa fase. Herencia automática sigue fuera de alcance. La evidencia anterior sin Identity no valida por sí sola estos casos.
+
 - Emulación de Chromium y WebKit (Playwright); no se probó en iPhone, iPad ni Android físicos, ni con teclado virtual real.
 - Sin Identity en el anfitrión de prueba (actor local); el menú de usuario autenticado se revisó en código y estilos, no en navegador con sesión.
 - Inicio, Inventario, Asignaciones y las páginas de cuenta (`AccountPages.cs`) solo heredan paleta, Inter y botones; su composición queda pendiente de migrar al sistema.

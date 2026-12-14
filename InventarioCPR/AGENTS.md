@@ -1,5 +1,20 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Trabajo vigente — completar reutilización y corregir WebKit26, local14/12
+
+- Autorización posterior14/12: el usuario aprobó la entrega y pidió «subilo». Se autoriza commit/push de esta fase a `main`, con pruebas y Markdown, excluyendo `design_referencias/`, capturas y archivos privados. Supera únicamente la prohibición de publicación de esta fase descrita debajo. Sin Render ni servicios remotos; herencia fuera de alcance.
+
+- Usuario autorizó implementar «Guardar en biblioteca» individual/múltiple, deduplicación/conflictos, conservación completa de configuración y origen y versiones existentes. No comenzar herencia ni mejoras globales. **Sin commit/push ni servicios remotos hasta aprobación visual.**
+- Implementado con `LibraryExport.cs`, escritor compartido `SaveLibraryCore` y `LibraryExportDialog`; RN-143. Bloqueo/revisión/recibo/auditoría, equivalencias completas incluyendo inactivos, lote atómico. No vincular ni editar el origen al exportar.
+- Causa de bloqueo móvil reproducida: popover nativo `cat-tree-menu` dentro del árbol que cambia a display:none. Panel reubicado fuera del contenedor colapsable, sin quitar acciones. Regresión DOM vuelve a bloquear; corrección funciona. No volver a colocar popovers dentro de ese árbol. Detalles y límites en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`.
+-191/0/10suite Release;35/35regresiones finales;24estados de matriz en Chromium/WebKit26 y seis tamaños sin incidencias/Axe; recorrido completo y recuperación/teclado/foco correctos. Datos ficticios locales conservados. No migraciones nuevas. Capturas `library-export-*`.
+
+## Histórico — verificación de categorías y reutilización previa, 14/12/2026
+
+- Pedido de crear3principales×3subcategorías ejecutado en base local nueva con Identity. Copia ficha→ficha, conflictos, edición independiente y biblioteca versionada comprobados; datos conservados, sin servicios remotos. Ver `CATEGORY_REUSE_VALIDATION_20261214.md`.
+- La prueba inicial no incluía exportación ni herencia. La exportación se implementó después, en la fase superior; **herencia sigue sin implementar**.
+- Bloqueo inicialmente sin causa: diagnóstico y corrección posteriores en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`. La prueba usa Identity, a diferencia del anfitrión del rediseño anterior. No atribuir incidencias a red/hardware sin evidencia.
+
 ## Regla permanente — producción y datos reales
 
 Aprobada por el usuario el 10/12/2026. Rige **desde el momento en que se registre el primer activo real** y no admite excepciones por conveniencia:

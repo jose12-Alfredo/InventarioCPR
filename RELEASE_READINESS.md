@@ -1,5 +1,11 @@
 # InventarioCPR — preparación final de publicación
 
+## Estado local14/12 — completar reutilización, pendiente de aprobación visual
+
+Autorización posterior14/12: usuario pidió «subilo» tras la entrega; commit/push a `main` de esta fase autorizados, sin `design_referencias/`, capturas o archivos privados. No intervenir en Render ni servicios remotos. La espera indicada debajo corresponde al estado previo a esta aprobación.
+
+«Guardar en biblioteca» individual/múltiple y bloqueo WebKit26 corregido (panel popover fuera del árbol colapsable), con origen/valores intactos, equivalencias/conflictos y versiones existentes.191/0/10suite Release,35/35regresiones finales,24estados únicos en Chromium/WebKit26 y seis tamaños, recorrido completo y recuperación/foco correctos; detector[]. Informe y capturas `InventarioCPR/LIBRARY_EXPORT_AND_WEBKIT_FIX.md`. No herencia, migraciones nuevas ni acceso a Render/servicios remotos/DPpersistente/credenciales. **No staging/commit/push hasta aprobación del usuario.** Los fixtures se conservan solo localmente.
+
 ## Estado actual07/12 — distribución de Asignaciones aprobada y publicada
 
 Funcionalidad del listado aprobada; ajustes visuales implementados tras aprobación del usuario. Barra global conservada. Impeccable aplicado,24combinaciones habituales/extremas×Chromium/WebKit26×seistamaños,400tarjetas sin incidencias internas/Axe,12comprobaciones de filtros/teclado/tacto,2regresiones Inventario y2recorridos de custodia completos. BuildRelease0errores/0advertencias. Capturas `assignment-density-*` y límites en `InventarioCPR/ASSIGNMENT_ASSET_LIST.md`. Diseño aprobado por el usuario el 07/12 tras revisar las capturas. Después autorizó la publicación autorizada por el usuario el 07/12 (commit/push a `main`); sin deploy manual ni cambios en Render, Neon, Cloudinary, Data Protection o credenciales. El push puede activar el Auto-Deploy existente; no certifica el SHA Live. Sin migraciones nuevas ni cambios remotos/DP/credenciales. Las cifras de suite/Publish siguientes pertenecen a fases anteriores.

@@ -13,6 +13,16 @@ Propuesta en dos fases aprobada por el usuario el 14/12. **Fase 1 implementada, 
 - La importación es una sola operación: o se agregan todas las elegidas o ninguna. Se rechaza si la ficha o el origen cambiaron mientras se elegía, y repetir la misma solicitud no duplica nada. Modelo necesita Marca en la ficha o en la misma importación.
 - No se importa en una principal que agrupa subcategorías. Sin migraciones: usa las tablas existentes.
 
+## Decisión vigente — guardar características en biblioteca,14/12/2026
+### RN-143 — Guardar configuración existente en biblioteca (confirmada14/12/2026)
+
+- Desde una categoría o subcategoría se puede guardar una característica o un conjunto seleccionado como elementos reutilizables de biblioteca.
+- Conservar nombre, tipo, unidad, opciones incluidas las inactivas, ayuda, validaciones, obligatoriedad, actividad, configuración de grupos/campos y bloques especializados. Copiar solo definiciones; nunca valores, activos, fotos, borradores ni custodias. No eliminar, editar ni vincular automáticamente la característica de origen.
+- Reutilizar biblioteca y versiones actuales. Una configuración equivalente ya existente (también si no está disponible) se informa y no se duplica. El mismo nombre con otra configuración da conflicto y no se sobrescribe. Las claves internas y la posición de la raíz en su ficha no bastan para crear otra identidad.
+- Confirmación explícita sobre disponibles elegidas. Revisión de origen, actor autorizado, recibo idempotente, bloqueo común de biblioteca y una transacción para todo el lote. Conflicto nuevo o fallo revierte el lote; solicitudes concurrentes/repetidas no duplican entradas.
+- Las fichas que usan la biblioteca siguen decidiendo cuándo aplicar una versión. Esta capacidad no implementa herencia ni actualizaciones automáticas entre principal e hijas. Evidencia local: `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`.
+
+
 ## Decisión vigente — área efectiva única, 07/12/2026
 
 El usuario aprobó manejar **una sola área por activo**: la del responsable mientras está ocupado y la propia del activo (opcional) mientras está libre. Al devolver, el activo queda sin área. Sustituye la RN-119 anterior. Detalle e impacto en `EFFECTIVE_AREA.md`. Implementación local, sin commit/push.

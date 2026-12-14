@@ -3,7 +3,7 @@ export function focus(id) {
     if (element) { element.scrollIntoView({block: "center"}); element.focus({preventScroll: true}); }
 }
 export function confirmDiscard() { return window.confirm("Hay cambios sin guardar. ¿Quiere descartarlos?"); }
-export function rememberEditorFocus(dialog) { dialog.pendingReturnFocus = document.activeElement; }
+export function rememberEditorFocus(dialog, opener) { dialog.pendingReturnFocus = opener || document.activeElement; }
 export function showEditor(dialog) {
     // Razor does not support :preventDefault for oncancel. Emitting that
     // directive literally is rejected by strict DOM implementations (iOS).

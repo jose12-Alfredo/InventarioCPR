@@ -1,0 +1,149 @@
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@implements IAsyncDisposable
+@inject CategoryService Service
+@inject ILogger<LibraryExportDialog> Logger
+
+@if (outsideError is not null)
+{
+    <div class="ds-alert ds-alert--danger" role="alert"><p>@outsideError</p><button type="button" class="btn btn-secondary" @onclick="RetryOpenAsync">Reintentar biblioteca</button></div>
+}
+<dialog @ref="dialog" class="ds-dialog library-export" aria-labelledby="library-export-title" @oncancel="CloseAsync">
+    @if (open)
+    {
+        <div class="ds-dialog__head"><h2 id="library-export-title">Guardar en biblioteca</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar guardado en biblioteca" title="Cerrar" disabled="@saving" @onclick="CloseAsync"><AppIcon Name="x" /></button></div>
+        <div class="ds-dialog__body">
+            <p>Se copia solo la configuración. La ficha de origen no cambia y no se copian valores de activos.</p>
+            @if (loading) { <p role="status">Revisando características y biblioteca…</p> }
+            else if (preview is not null)
+            {
+                <p class="ds-help">Origen: <strong>@preview.SourcePath</strong></p>
+                <ul class="library-export__list">
+                    @foreach (var item in Candidates)
+                    {
+                        var available = item.Status == ImportStatus.Available;
+                        <li @key="item.Key">
+                            <label class="library-export__choice"><input type="checkbox" disabled="@(!available || saving)" checked="@chosen.Contains(item.Key)" @onchange="e => Choose(item.Key, e.Value is true)" /><span><strong>@item.Specification.Label</strong><small>@Summary(item.Specification)</small></span></label>
+                            <StatusBadge Tone="@(item.Status switch { ImportStatus.Available => "accent", ImportStatus.Conflict => "progress", _ => "neutral" })">@(item.Status switch { ImportStatus.Available => "Disponible", ImportStatus.Conflict => "Conflicto", _ => "Ya existe en biblioteca" })</StatusBadge>
+                            @if (item.Note is not null) { <p class="library-export__note">@item.Note</p> }
+                            <details class="library-export__details"><summary>Ver configuración<span class="sr-only"> de @item.Specification.Label</span></summary>@Configuration(item.Specification)</details>
+                        </li>
+                    }
+                </ul>
+                @if (!Candidates.Any()) { <p role="status">Las características elegidas ya no están en la ficha. Cierre esta ventana y vuelva a seleccionarlas.</p> }
+                @if (Candidates.Any(i => i.Status != ImportStatus.Available)) { <p class="ds-help">Solo se guardarán las disponibles que seleccione. Las existentes y los conflictos no se sobrescriben.</p> }
+            }
+        </div>
+        <div class="ds-dialog__foot library-export__foot">
+            @if (error is not null) { <div class="library-export__feedback"><p class="ds-error-text" role="alert" tabindex="-1" @ref="feedback">@error</p><button type="button" class="btn btn-secondary" disabled="@(saving || loading)" @onclick="ReviewAsync">Revisar de nuevo</button></div> }
+            <button type="button" class="btn btn-secondary" disabled="@saving" @onclick="CloseAsync">Cancelar</button>
+            <button type="button" class="btn btn-primary" disabled="@(saving || loading || chosen.Count == 0)" @onclick="SaveAsync"><AppIcon Name="save" />@(saving ? "Guardando…" : $"Guardar {chosen.Count} {(chosen.Count == 1 ? "característica" : "características")}")</button>
+        </div>
+    }
+</dialog>
+
+@code {
+    [Parameter] public IJSObjectReference? Interaction { get; set; }
+    [Parameter] public EventCallback<LibraryExportResult> Saved { get; set; }
+    [Parameter] public EventCallback Completed { get; set; }
+    private readonly CancellationTokenSource lifetime = new();
+    private Guid source, request;
+    private HashSet<string> requested = [], chosen = [];
+    private LibraryExportPreview? preview;
+    private bool open, loading, saving, showPending, focusError, disposed;
+    private int reviewGeneration;
+    private string? error, outsideError;
+    private ElementReference dialog, feedback;
+    private ElementReference? returnTarget;
+    private IEnumerable<LibraryExportCandidate> Candidates => preview?.Items.Where(i => requested.Contains(i.Key)) ?? [];
+
+    public async Task OpenAsync(Guid category, IEnumerable<string> keys, ElementReference? opener = null)
+    {
+        if (open || saving || disposed) return;
+        source = category; requested = keys.ToHashSet(); chosen.Clear(); preview = null; error = outsideError = null;
+        returnTarget = opener;
+        open = showPending = true;
+        try { if (Interaction is not null) await Interaction.InvokeVoidAsync("rememberEditorFocus", dialog, opener); }
+        catch (JSException) { open = showPending = false; outsideError = "No se pudo preparar el guardado en biblioteca. Reintente la apertura."; StateHasChanged(); return; }
+        catch (JSDisconnectedException) { open = showPending = false; outsideError = "Se interrumpió la conexión. Reintente al recuperarla."; StateHasChanged(); return; }
+        await ReviewAsync();
+    }
+
+    private Task RetryOpenAsync() => OpenAsync(source, requested.ToArray(), returnTarget);
+    private async Task ReviewAsync()
+    {
+        if (saving || disposed) return;
+        var generation = ++reviewGeneration;
+        var category = source;
+        loading = true; error = null; StateHasChanged();
+        try
+        {
+            var reviewed = await Service.LibraryExportPreviewAsync(category, lifetime.Token);
+            if (disposed || !open || generation != reviewGeneration) return;
+            preview = reviewed;
+            chosen = Candidates.Where(i => i.Status == ImportStatus.Available).Select(i => i.Key).ToHashSet();
+            request = Guid.NewGuid();
+        }
+        catch (OperationCanceledException) when (disposed) { }
+        catch (Exception ex) { if (open && generation == reviewGeneration) ShowError(ex, "No se pudo revisar la biblioteca. Puede reintentarlo sin cambiar la ficha."); }
+        finally { if (generation == reviewGeneration) { loading = false; if (!disposed) StateHasChanged(); } }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (saving || loading || chosen.Count == 0 || preview is null) return;
+        saving = true; error = null;
+        try
+        {
+            var keys = Candidates.Where(i => chosen.Contains(i.Key)).Select(i => i.Key).ToList();
+            var result = await Service.ExportToLibraryAsync(request, source, preview.SourceRevision, keys, lifetime.Token);
+            await Saved.InvokeAsync(result);
+            saving = false;
+            await CloseAsync();
+            await Completed.InvokeAsync();
+        }
+        catch (OperationCanceledException) when (disposed) { }
+        catch (Exception ex) { ShowError(ex, "No se pudo confirmar el guardado. Reintente la misma selección; no se crearán duplicados."); }
+        finally { saving = false; }
+    }
+
+    private void Choose(string key, bool value) { if (value) chosen.Add(key); else chosen.Remove(key); }
+    private void ShowError(Exception ex, string fallback)
+    {
+        error = ex is InventoryValidationException ? ex.Message : ex is UnauthorizedAccessException ? "Su sesión no permite guardar en biblioteca." : fallback;
+        if (ex is not (InventoryValidationException or UnauthorizedAccessException)) Logger.LogError(new EventId(4103, "LibraryExportFailed"), "Falló el guardado en biblioteca. Tipo: {Type}; traza: {StackTrace}", ex.GetType().FullName, ex.StackTrace);
+        focusError = true;
+    }
+    private async Task CloseAsync()
+    {
+        if (saving) return;
+        reviewGeneration++;
+        loading = false;
+        try { if (Interaction is not null) await Interaction.InvokeVoidAsync("closeEditor", dialog); }
+        catch (JSDisconnectedException) { }
+        open = showPending = false;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (showPending && Interaction is not null)
+        {
+            showPending = false;
+            try { await Interaction.InvokeVoidAsync("showEditor", dialog); }
+            catch (JSException) { open = false; outsideError = "No se pudo abrir el guardado en biblioteca. Reintente la apertura."; StateHasChanged(); }
+            catch (JSDisconnectedException) { open = false; outsideError = "Se interrumpió la conexión. Reintente al recuperarla."; StateHasChanged(); }
+        }
+        if (focusError && error is not null) { focusError = false; try { await feedback.FocusAsync(); } catch (JSException) { } catch (JSDisconnectedException) { } }
+    }
+
+    private static string Summary(FormSpecification s) => (s.Kind == FormKinds.Simple ? FormSpecificationEditor.TypeName(s.ValueKind) : FormKinds.Label(s.Kind)) + (s.Unit is null ? "" : " · " + s.Unit) + (s.Required ? " · Obligatoria" : " · Opcional") + (s.Active ? "" : " · Inactiva");
+    private RenderFragment Configuration(FormSpecification s) => @<div class="library-export__configuration">
+        <p>@Summary(s)</p>
+        @if (s.Help is not null) { <p>Ayuda: @s.Help</p> }
+        @if (s.Minimum is not null || s.Maximum is not null) { <p>Mínimo: @(s.Minimum?.ToString() ?? "Sin límite") · Máximo: @(s.Maximum?.ToString() ?? "Sin límite")</p> }
+        @if (s.MaxLength is not null) { <p>Longitud máxima: @s.MaxLength</p> }
+        @if (s.Options.Count > 0) { <ul>@foreach (var o in s.Options) { <li>@o.Label @(!o.IsActive ? "(no disponible)" : "")</li> }</ul> }
+        @if (s.Kind == FormKinds.Group) { <p>@(s.Repeatable ? "Grupo repetible" : "Grupo de una fila") · Filas: @s.MinItems–@s.MaxItems</p><ul>@foreach (var child in s.Children) { <li><strong>@child.Label</strong>@Configuration(child)</li> }</ul> }
+    </div>;
+
+    public async ValueTask DisposeAsync() { disposed = true; await lifetime.CancelAsync(); lifetime.Dispose(); }
+}

@@ -1,5 +1,7 @@
 # Categorías y subcategorías
 
+Prueba posterior14/12 de tres principales y nueve hijas creada desde la interfaz local: `CATEGORY_REUSE_VALIDATION_20261214.md`. Padres y persistencia correctos. Cada hija conserva una ficha independiente; no hay herencia automática. El bloqueo móvil detectado se diagnosticó y corrigió después (popover fuera del árbol colapsable); nueva exportación a biblioteca y validación Chromium/WebKit26/seis tamaños en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`. Fase local sin publicar, pendiente de aprobación visual.
+
 Pedido del usuario del 10/12/2026 («el sistema tiene que tener categorías y subcategorías») y diseño aprobado el mismo día («Sí, implementar»). **Implementado y verificado en local; migración `20261210151642_CategoryParents` aplicada en Neon `test-migracion-inicial` el 10/12/2026** con autorización del usuario («Sí, aplicar en Neon»). No repetirla. Publicación a `main` autorizada por el usuario el 10/12 («Sí, súbelo»), sin deploy manual ni cambios Render/Cloudinary/DP/credenciales; el push puede activar el Auto-Deploy existente.
 
 ## Regla (RN-130)

@@ -43,8 +43,15 @@ public sealed partial class CategoryService
     }
     public async Task SaveLibraryAsync(LibraryEdit input,CancellationToken ct=default)
     {
-        var actor=await ActorAsync();var command=Json(input);input=input with{Specification=JsonSerializer.Deserialize<FormSpecification>(Json(input.Specification))!};var code=input.Code.Trim().ToUpperInvariant();Require(input.IdentityId!=Guid.Empty&&!string.IsNullOrWhiteSpace(input.Name)&&input.Name.Length<=160,"Indique un nombre de biblioteca de hasta 160 caracteres.");
+        var actor=await ActorAsync();var command=Json(input);
         await using var db=await contexts.CreateDbContextAsync(ct);await using var tx=await db.Database.BeginTransactionAsync(ct);if(await Receipt(db,input.RequestId,command,actor,ct))return;
+        await SaveLibraryCore(db,input,actor,ct);
+        Audit(db,input.RequestId,command,actor,"Library",input.IdentityId,"LibrarySave",input.ExpectedRevision==0?null:new{Revision=input.ExpectedRevision},new{Revision=input.ExpectedRevision+1});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
+    }
+    // Shared writer for the library editor and exports. The caller owns the transaction and receipt/audit.
+    private static async Task SaveLibraryCore(InventoryDbContext db,LibraryEdit input,InventarioCPR.Application.Security.InventoryActor actor,CancellationToken ct)
+    {
+        input=input with{Specification=JsonSerializer.Deserialize<FormSpecification>(Json(input.Specification))!};var code=input.Code.Trim().ToUpperInvariant();Require(input.IdentityId!=Guid.Empty&&!string.IsNullOrWhiteSpace(input.Name)&&input.Name.Length<=160,"Indique un nombre de biblioteca de hasta 160 caracteres.");
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7721002)",ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({input.IdentityId.ToString()},3))",ct);
         var old=await db.CharacteristicLibrary.Where(x=>x.IdentityId==input.IdentityId).OrderByDescending(x=>x.Revision).FirstOrDefaultAsync(ct);Require((old?.Revision??0)==input.ExpectedRevision,"La biblioteca cambió; recargue antes de editar.");
@@ -56,7 +63,6 @@ public sealed partial class CategoryService
         Require(!await db.CharacteristicLibrary.AnyAsync(x=>x.Code==code&&x.IdentityId!=input.IdentityId,ct),"Ya existe ese código en la biblioteca.");
         if(old is not null){var prior=JsonSerializer.Deserialize<FormSpecification>(old.SpecificationJson)!;Require(old.Code==code&&prior.Kind==input.Specification.Kind&&prior.ValueKind==input.Specification.ValueKind&&prior.Unit==input.Specification.Unit,"Código, tipo y unidad son estables; cree otra característica.");}
         db.CharacteristicLibrary.Add(new(){Id=Guid.NewGuid(),IdentityId=input.IdentityId,Revision=input.ExpectedRevision+1,Code=code,Name=input.Name.Trim(),SpecificationJson=Json(input.Specification),IsActive=input.IsActive,ActorId=actor.Id,ActorName=actor.Name,RecordedAtUtc=DateTimeOffset.UtcNow});
-        Audit(db,input.RequestId,command,actor,"Library",input.IdentityId,"LibrarySave",old is null?null:new{old.Revision},new{Revision=input.ExpectedRevision+1});await db.SaveChangesAsync(ct);await tx.CommitAsync(ct);
     }
     private static CategoryAttributeDefinition Definition(FormSpecification s,Guid category,int revision,string? group,Guid? library,int? libraryRevision)=>new()
     {

@@ -25,6 +25,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Verificación final
 
+Extensión local14/12/2026: conservar el sistema C&P vigente de `DESIGN.md` (supera la identidad histórica del contrato anterior). Exportación individual/múltiple con diálogo de revisión, equivalentes/conflictos, configuración completa y foco/error locales; árbol móvil conserva su cierre, con panel popover fuera del contenedor colapsable para WebKit26.191/0/10suite,35regresiones y24estados en seis tamaños/ambos motores, recorridos y recuperación. Revisión visual/fuente y detector final[]; capturas `library-export-*` y límites en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`. Sin herencia, migraciones, servicios remotos ni commit/push hasta aprobación visual.
+
 Validación real posterior 2026-11-27: cuatro categorías configuradas desde UI, host HTTPS local con Neon/Cloudinary reales.162checks de estado/viewport en los seis tamaños, Axe0/overflow0/pageErrors0. Dos nombres accesibles corregidos (foto durante carga y tarjetas con metadata), revisor independiente ship/ambos resueltos; documentador ajustó solo prosa DESIGN. Fuente de resultados reales y límites `DYNAMIC_CATEGORIES_NEON_VALIDATION.md`; capturas categories-neon-* y categories-neon-final-results.json ignoradas. No prueba de Render, contraseña real o cámara física. Los párrafos siguientes conservan la evidencia local inicial.
 
 Impeccable context/craft-floor/Operate consultados; detector sin hallazgos. Revisión independiente de fuentes/capturas disposition ship. Se corrigió después la habilitación prematura de controles antes de conexión Blazor; el mismo revisor calificó el delta resuelto/ship. Documentador actualizó solo prosa de DESIGN.md y etiquetas generales, sin cambiar tokens.

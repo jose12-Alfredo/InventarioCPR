@@ -1,5 +1,13 @@
 # Importar características desde otra categoría o subcategoría (Fase 1)
 
+## Extensión actual local — Guardar en biblioteca
+
+Ya se puede exportar una característica o varias desde la ficha hacia la biblioteca, conservando la configuración completa sin editar/vincular el origen ni copiar valores. Revisión de disponibles/equivalentes/conflictos y guardado atómico con las versiones existentes. El bloqueo de WebKit26 móvil también está corregido; RN-143, evidencia y capturas en `LIBRARY_EXPORT_AND_WEBKIT_FIX.md`.191/0/10suite y matriz24estados Chromium/WebKit26/seis tamaños. **Sin commit/push hasta aprobación visual. Herencia no implementada.**
+
+## Histórico — comprobación posterior al rediseño, anterior a la extensión
+
+Pedido de tres principales con tres hijas cada una ejecutado localmente con Identity. Copia entre subcategorías, bloqueo de conflictos y vínculo/versiones de biblioteca comprobados en escritorio. **No existe herencia automática ni exportación de una característica de subcategoría a la biblioteca**; importar desde otra ficha no equivale a guardarla en Biblioteca. Se reprodujo además un bloqueo de selección en WebKit26 móvil, pendiente de diagnóstico. Evidencia y límites: `CATEGORY_REUSE_VALIDATION_20261214.md`. Esta comprobación no autoriza implementar Fase2 ni publicar en Render.
+
 Propuesta de reutilización y herencia en dos fases aprobada por el usuario el 14/12/2026 («APRUEBO la propuesta…»). Autorizó **solo la Fase 1**, en local, y la **aprobó visualmente el 14/12/2026** («Sí, apruebo») tras revisar las capturas finales. Commit y push a `main` autorizados por el usuario el 14/12 («Sí, prepáralo»), solo con esta fase y separada del rediseño en curso; sin publicar en Render. No hay migraciones, no se tocó Neon, Render ni Cloudinary y no se cambiaron otras funcionalidades. La Fase 2 (herencia administrada desde la principal) está aprobada solo como concepto y espera la revisión de esta fase. Regla: RN-142 en `BUSINESS_RULES.md`.
 
 ## Qué ve el usuario
