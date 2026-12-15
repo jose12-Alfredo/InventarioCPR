@@ -65,6 +65,7 @@
     --ds-font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
     --ds-font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
     --ds-fs-xs: .75rem;
+    --ds-fs-dense: .8125rem; /* celdas de tablas densas (Inventario) */
     --ds-fs-sm: .875rem;
     --ds-fs-md: .9375rem;
     --ds-fs-base: 1rem;

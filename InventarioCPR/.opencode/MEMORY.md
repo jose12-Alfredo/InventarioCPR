@@ -1,5 +1,12 @@
 # MEMORY — InventarioCPR
 
+## Rediseño del listado de Inventario — aprobado y subido a `main`, 15/12/2026
+
+- Autorización posterior 15/12: el usuario pidió «aber desplegalo» tras revisar las capturas; commit/push a `main` autorizados, sin Render, Neon ni servicios remotos (Render lo publica el usuario). Las prohibiciones inferiores describen el estado previo.
+- Brief del usuario con maqueta: Inventario con sistema C&P. Prohibidos commit, push, Render, Neon y servicios remotos hasta su aprobación visual. Sin Exportar ni Notificaciones; sin cambios de datos ni reglas.
+- Código: `TechnicalFormPreview` (listado nuevo `inv-*`, filtros compactos por `ResizeObserver` → `SetCompactFilters`, menú ⋮ fuera de tabla/tarjetas, `EditFromListAsync`), `InventoryAssetCard Detailed`/`Menu` (Asignaciones conserva la variante de botón), `AssetAvailabilityBadge` con colores C&P, `Inventory.razor` sin encabezado propio. «Registrar equipo» sustituye a «Nuevo activo».
+- Verificación local con datos ficticios en `inventariocpr_inventory_ui` (PostgreSQL 55443, anfitrión del scratchpad en 7602): Release 0/0, suite 191/0/10, 80/80 estados × Chromium y WebKit (320–1920), Axe 0, detector 0 en código nuevo. Token nuevo `--ds-fs-dense` (13 px) para tablas densas. Resultados y límites: `INVENTORY_REDESIGN.md`.
+
 ## Cierre de reutilización autorizado — local,14/12
 
 - Autorización posterior14/12: usuario pidió «subilo» tras recibir resultados/capturas; permite commit/push de esta fase a `main`, excluyendo material ajeno y privado. Sin intervención en Render ni servicios remotos. Las prohibiciones inferiores describen el estado anterior a esa aprobación.

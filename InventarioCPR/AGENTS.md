@@ -1,6 +1,19 @@
 # Instrucciones permanentes de InventarioCPR
 
-## Trabajo vigente — completar reutilización y corregir WebKit26, local14/12
+## Rediseño del listado de Inventario — aprobado y en GitHub, 15/12/2026
+
+- Autorización posterior 15/12: tras revisar las capturas, el usuario pidió «aber desplegalo». Se autoriza commit/push de esta fase a `main`, excluyendo `design_referencias/`, capturas y archivos privados. Supera solo la prohibición de commit/push descrita debajo. **No intervenir en Render ni Neon**: la publicación en Render la hace el usuario a mano.
+- El usuario pidió rediseñar Inventario según su maqueta (computadora, tablet y celular) con el sistema C&P. **No hacer commit ni push, no intervenir en Render ni Neon y no modificar servicios remotos. Esperar su aprobación visual.** Sin Exportar ni Notificaciones. Sin cambios de base de datos ni de reglas de negocio.
+- Implementado en `TechnicalFormPreview` y `InventoryAssetCard Detailed`:
+  - un solo bloque de filtros con «Más filtros» y contador; en modo compacto, «Filtros», con el ancho decidido por `ResizeObserver`;
+  - cápsulas rápidas y enlace aparte «Gestionar asignaciones»;
+  - tabla de diez columnas; tabla priorizada por debajo de 67rem; tarjetas por debajo de 40rem;
+  - menú ⋮ de fila;
+  - el botón y el título del formulario se llaman «Registrar equipo».
+- Los campos cerrados se retiran del DOM, sin `display:none`. Los menús de fila se renderizan fuera de la tabla y de las tarjetas (WebKit 26). Las filas ya no reciben foco: el teclado usa el ojo o el menú.
+- Evidencia y límites en `INVENTORY_REDESIGN.md`.
+
+## Histórico — completar reutilización y corregir WebKit26, local14/12
 
 - Autorización posterior14/12: el usuario aprobó la entrega y pidió «subilo». Se autoriza commit/push de esta fase a `main`, con pruebas y Markdown, excluyendo `design_referencias/`, capturas y archivos privados. Supera únicamente la prohibición de publicación de esta fase descrita debajo. Sin Render ni servicios remotos; herencia fuera de alcance.
 

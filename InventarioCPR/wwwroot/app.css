@@ -492,20 +492,6 @@ p {
     font-weight: 680;
 }
 
-.inventory-heading h1 {
-    font-size: 2rem;
-}
-
-.inventory-heading.page-heading { margin-bottom: 1.5rem; }
-
-@media (min-width: 48.01rem) {
-    /* The repeated class outranks MainLayout's isolated padding without affecting other pages. */
-    .main-content.main-content:has(.inventory-heading) {
-        padding-top: clamp(1.5rem, 2vw, 2rem);
-        padding-inline: clamp(1.5rem, 2vw, 2rem);
-    }
-}
-
 .inventory-toolbar,
 .inventory-surface {
     border: 1px solid var(--cpr-border);

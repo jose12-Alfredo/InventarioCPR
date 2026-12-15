@@ -5,12 +5,4 @@
 
 <PageTitle>Inventario | InventarioCPR</PageTitle>
 
-<div class="page-heading inventory-heading">
-    <div>
-        <h1>Inventario</h1>
-        <p>Consulte expedientes y registre activos de cualquier categoría.</p>
-    </div>
-    @if (!DatabaseEnvironment.Production(Configuration)) { <StatusBadge Tone="progress">Datos ficticios · entorno de pruebas</StatusBadge> }
-</div>
-
-<TechnicalFormPreview @rendermode="InteractiveServer" />
+<TechnicalFormPreview @rendermode="InteractiveServer" TestEnvironment="@(!DatabaseEnvironment.Production(Configuration))" />

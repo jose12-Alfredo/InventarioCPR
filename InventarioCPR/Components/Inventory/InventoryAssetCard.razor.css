@@ -14,3 +14,26 @@
 .inventory-workbench__card-footer,.inventory-workbench__card-badges { align-items:center; }
 .inventory-workbench__card-action { display:inline-flex; align-items:center; gap:.35rem; min-width:0; max-width:100%; margin-inline-start:auto; color:var(--cpr-violet-dark); font-size:.875rem; font-weight:650; line-height:1.35; }
 .inventory-workbench__card-action ::deep .app-icon { flex:none; width:1rem; height:1rem; }
+
+/* ---------- Inventario: tarjeta detallada (sistema de diseño C&P) ---------- */
+.asset-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-3); min-width: 0; padding: var(--ds-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow-sm); color: var(--ds-text); cursor: pointer; }
+@media (hover: hover) { .asset-card:hover { border-color: var(--ds-border-strong); } }
+.asset-card__head { display: flex; align-items: flex-start; gap: var(--ds-3); min-width: 0; }
+.asset-card__head ::deep .asset-thumbnail { width: 56px; height: 56px; border-color: var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-selected); color: var(--ds-primary-hover); }
+.asset-card__identity { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.asset-card__code { color: var(--ds-primary-hover); font-size: var(--ds-fs-xs); font-weight: 650; font-variant-numeric: tabular-nums; }
+.asset-card__name { font-size: var(--ds-fs-md); font-weight: 650; line-height: 1.35; }
+.asset-card__model, .asset-card__category { color: var(--ds-text-secondary); font-size: var(--ds-fs-sm); line-height: 1.4; }
+.asset-card__head ::deep .ds-menu { flex: none; margin-top: -4px; }
+.asset-card__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-2) var(--ds-4); margin: 0; padding-top: var(--ds-3); border-top: 1px solid var(--ds-border); }
+.asset-card__facts div { min-width: 0; }
+.asset-card__facts dt { color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); font-weight: 500; }
+.asset-card__facts dd { margin: 0; font-size: var(--ds-fs-sm); font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
+.asset-card__facts dd.is-empty { color: var(--ds-text-secondary); font-weight: 400; }
+.asset-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-2); min-width: 0; }
+.asset-card__badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); min-width: 0; }
+.asset-card__open { display: inline-flex; align-items: center; gap: var(--ds-1); min-height: var(--ds-control); margin-inline-start: auto; padding: 0 var(--ds-1) 0 var(--ds-2); border: 0; border-radius: var(--ds-radius-sm); background: transparent; color: var(--ds-primary-hover); font: inherit; font-size: var(--ds-fs-sm); font-weight: 600; cursor: pointer; }
+.asset-card__open ::deep .app-icon { width: 18px; height: 18px; }
+.asset-card__open:disabled { color: var(--ds-text-disabled); cursor: not-allowed; }
+@media (hover: hover) { .asset-card__open:hover:not(:disabled) { background: var(--ds-selected); } }
+@container (max-width: 17rem) { .asset-card__facts { grid-template-columns: minmax(0, 1fr); } }

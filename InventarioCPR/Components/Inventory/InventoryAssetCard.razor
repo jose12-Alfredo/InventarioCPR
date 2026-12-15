@@ -1,5 +1,34 @@
 @using InventarioCPR.Application.Inventory
 
+@if (Detailed)
+{
+    @* Inventario: tarjeta con identidad, datos y pie. La tarjeta responde al clic o toque; el teclado usa el botón
+       del pie y el menú, así que no hay controles anidados dentro de otro control. *@
+    <article class="asset-card" @onclick="Open">
+        <div class="asset-card__head">
+            <AssetThumbnail Row="Row" Icon="@PhotoIcon" />
+            <div class="asset-card__identity">
+                <span class="asset-card__code">@Row.Code</span>
+                <strong class="asset-card__name">@Row.Name</strong>
+                @if (Model.Length > 0) { <span class="asset-card__model">@Model</span> }
+                <span class="asset-card__category">@Row.CategoryPath</span>
+            </div>
+            @Menu
+        </div>
+        <dl class="asset-card__facts">
+            <div><dt>Propietaria</dt><dd class="@Muted(Row.OwnerCompany)">@(Row.OwnerCompany ?? "Sin registrar")</dd></div>
+            <div><dt>Usuaria</dt><dd class="@Muted(Row.UsingCompany)">@(Row.UsingCompany ?? "Sin registrar")</dd></div>
+            <div><dt>Área</dt><dd class="@Muted(Row.Area)">@(Row.Area ?? "Sin área")</dd></div>
+            <div><dt>Responsable</dt><dd class="@Muted(Row.Responsible)">@(Row.Responsible ?? "Sin asignar")</dd></div>
+        </dl>
+        <div class="asset-card__foot">
+            <span class="asset-card__badges">@Condition @if (!Draft) { <AssetAvailabilityBadge Occupied="Row.IsOccupied" /> }</span>
+            <button type="button" class="asset-card__open" data-equipment-id="@Row.Id" disabled="@Disabled" @onclick:stopPropagation="true" @onclick="Open">@Action<span class="sr-only"> de @Row.Code</span><AppIcon Name="chevron-right" /></button>
+        </div>
+    </article>
+}
+else
+{
 <button type="button" tabindex="0" data-equipment-id="@Row.Id" class="inventory-workbench__card" disabled="@Disabled" @onclick="() => Selected.InvokeAsync(Row.Id)">
     <span class="sr-only">@Action de </span>
     <span class="inventory-workbench__card-header">
@@ -23,6 +52,7 @@
         <span class="inventory-workbench__card-action" aria-hidden="true"><span>@Action</span><AppIcon Name="arrow" /></span>
     </span>
 </button>
+}
 
 @code {
     [Parameter, EditorRequired] public EquipmentRow Row { get; set; } = null!;
@@ -33,4 +63,17 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public RenderFragment? Condition { get; set; }
     [Parameter] public EventCallback<Guid> Selected { get; set; }
+    /// <summary>Inventario: tarjeta completa con empresas, área, responsable, pie y menú opcional.</summary>
+    [Parameter] public bool Detailed { get; set; }
+    [Parameter] public RenderFragment? Menu { get; set; }
+
+    private string Model => (Row.Brand, Row.Model) switch
+    {
+        ({ } brand, { } model) => $"{brand} · {model}",
+        ({ } brand, null) => brand,
+        (null, { } model) => model,
+        _ => ""
+    };
+    private static string? Muted(string? value) => string.IsNullOrWhiteSpace(value) ? "is-empty" : null;
+    private Task Open() => Disabled ? Task.CompletedTask : Selected.InvokeAsync(Row.Id);
 }

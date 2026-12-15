@@ -80,6 +80,11 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.4
+  table-dense:
+    fontFamily: "Inter, Segoe UI, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.4
   mono:
     fontFamily: "ui-monospace, Cascadia Mono, Consolas, monospace"
     fontSize: "0.875rem"
@@ -177,6 +182,7 @@ Una herramienta de oficina sobria y precisa. El grafito estructura la navegació
 - **Título de página** 28 px/700 (24 px en celular), interlineado 1.2.
 - **Título del editor** 20 px/700; **sección** 18 px/650.
 - **Cuerpo** 15 px/400, 1.5; **etiquetas y botones** 14 px/600; **metadatos** 12–14 px en gris secundario.
+- **Tabla densa** 13 px/400, 1.4 (`--ds-fs-dense`): solo celdas de tablas de muchas columnas, como la de Inventario.
 - **Monoespaciada** solo para códigos internos de solo lectura.
 
 **The One Voice Rule.** Una sola familia; la jerarquía sale de tamaño, peso y espacio.
@@ -189,7 +195,7 @@ Una herramienta de oficina sobria y precisa. El grafito estructura la navegació
 - **Contenedores:** los módulos usan consultas de contenedor (`container-type: inline-size`) para decidir su distribución por el ancho real disponible, no por el del navegador.
 - El encabezado no usa `backdrop-filter`: crearía un bloque contenedor y el panel fijo del menú móvil quedaría limitado a la altura del encabezado.
 
-La tabla de Inventario conserva nueve columnas: Foto, Codigo, Activo, Categoria, Area, Responsable, Condicion, Disponibilidad y Acciones. Cambia a tarjetas cuando el contenedor del listado mide como maximo 61.99rem; las tarjetas usan dos columnas entre 42rem y 61.99rem y una por debajo de 42rem. Las celdas muestran su contenido completo, sin elipsis, nowrap ni overflow oculto (`INVENTORY_TABLE_CONTAINMENT.md`). Las tarjetas usan tres regiones dentro de un solo boton (cabecera con miniatura e identidad, datos a ancho completo y pie con etiquetas y Ver expediente); detalle en `INVENTORY_CARDS_RESPONSIVE_REVIEW.md`.
+**Listado de Inventario (rediseño C&P, 15/12/2026, local sin publicar).** Tres composiciones según el ancho real del listado (consulta de contenedor `inv-list`): **≥67rem** tabla de diez columnas en este orden: Código, Activo (foto o icono de categoría, nombre y marca · modelo), Empresa propietaria, Empresa usuaria, Categoría, Área, Responsable, Condición, Disponibilidad y Acciones (ojo para el expediente y menú ⋮). **40–67rem**, tabla priorizada: Categoría, área y responsable pasan bajo el nombre del activo. **Por debajo de 52rem**, además, el código sube encima del nombre y Acciones deja solo el menú, que incluye «Ver expediente». **<40rem**, tarjetas en una columna. Las celdas cortan líneas en los espacios; solo una palabra más larga que su celda se guiona o se parte. Sin elipsis, nowrap ni overflow oculto. Las etiquetas de estado nunca se guionan. Los menús de fila son popovers fuera de la tabla y de las tarjetas (regla de WebKit 26). Evidencia en `INVENTORY_REDESIGN.md`.
 
 Los dialogos de registro rapido/completo y edicion usan altura intrinseca segun el contenido, limitada al viewport; cabecera y pie no encogen y solo el cuerpo desplaza (`REGISTRATION_LAYOUT_REVIEW.md`).
 
@@ -211,10 +217,12 @@ Radio de 8 px (`--ds-radius`) en controles, tarjetas, menús y diálogos; 6 px (
 
 ## Components
 
-### Indicadores y filtros de inventario
-- Exactamente tres indicadores compactos e interactivos: Total de activos, Activos libres y Activos ocupados. Mantienen tres columnas en celular con etiqueta y cifra apiladas dentro del control; numeros tabulares y seleccion violeta explicita. La accion de alta completa se llama Nuevo activo y la columna general, Activo.
-- Valores de PostgreSQL sobre definitivos, segun empresa/filtros y antes de paginar. Libres + Ocupados = Total; la disponibilidad se aplica a las filas despues del desglose. Conciliacion pendiente se comunica aparte, no como cuarto indicador o tercer estado.
-- Empresa propietaria en filtros principales; empresa usuaria, area del activo, responsable y disponibilidad en filtros desplegables. Empresa y area no sustituyen la custodia.
+### Inventario: encabezado, filtros y accesos rápidos
+- Encabezado `PageHeader` «Inventario» con «Registro rápido» (secundario) y **«Registrar equipo»** (primario, sustituye a «Nuevo activo»). Debajo, la insignia «Datos ficticios · entorno de pruebas» cuando la base es de pruebas.
+- **Un solo bloque de filtros.** Amplio: buscador, Empresa propietaria, Categoría, Condición y «Más filtros» en una fila; «Más filtros» despliega Empresa usuaria, Área, Responsable actual, Disponibilidad y Limpiar. Con el área de trabajo por debajo de 66rem el buscador ocupa su propia fila. Compacto (bloque <56rem, lo informa un `ResizeObserver`): buscador con «Filtros» y «Limpiar» en la misma fila mientras quepan, y un panel con todos los filtros. El botón muestra el número real de filtros activos (en amplio solo los de la segunda fila; en compacto todos) y los valores se conservan al contraer. Los campos cerrados se retiran del DOM, nunca con `display:none` (popover de `CategoryPicker` y WebKit 26).
+- **Accesos rápidos:** cápsulas de filtro «Todos los equipos», «Libres», «Ocupados» (con su cifra, punto verde o morado) y «Libres y funcionales», con `aria-pressed`. Separado y sin borde, el enlace de navegación «Gestionar asignaciones ›». Las cifras salen de PostgreSQL sobre definitivos, según empresa y filtros, antes de paginar. Libres + Ocupados = Total. La conciliación pendiente se comunica en un aviso aparte.
+- **Barra del listado:** pestañas Definitivos y Borradores, contador «Mostrando a–b de N equipos» (`role=status`) y «Ordenados por código». Vacío con «Limpiar filtros» cuando hay criterios; error con «Reintentar».
+- **Disponibilidad:** solo Libre (verde suave) u Ocupado (morado suave), separada de la condición.
 
 ### Modulo Asignaciones
 - Refinamiento07/12: título operativo2rem como Inventario; sin introducción que retrase los activos. Regreso secundario junto al título, navegación de dos vistas con selección subrayada y44px táctiles. Buscador con lupa toma el ancho disponible y comparte fila con Filtros; opciones desplegadas en flujo normal. Total/Libres/Ocupados de tamaño uniforme. Solo en Asignaciones, tarjetas con relleno reducido y centro flexible para alinear pies por fila; nombres completos. Tabla con más ancho para identidad. La barra global queda fuera de esta fase. Evidencia y capturas habituales/extremas: `ASSIGNMENT_ASSET_LIST.md`.
@@ -292,7 +300,7 @@ Radio de 8 px (`--ds-radius`) en controles, tarjetas, menús y diálogos; 6 px (
 
 ### Cards / Containers
 - `.ds-card`: superficie blanca, borde #E2E5EA, radio 8 px, `--ds-shadow-sm`. Relleno de 16 a 24 px según densidad. Sin tarjetas dentro de tarjetas: las subsecciones se separan con borde superior o espacio.
-- **Tarjetas de inventario en celular:** el boton obtiene su nombre accesible del contenido visible y antepone «Ver expediente de» solo para lectores de pantalla.
+- **Tarjetas de inventario en celular (`InventoryAssetCard Detailed`):** cabecera con foto o icono, código, nombre, marca · modelo, categoría y menú ⋮; datos en dos columnas (Propietaria, Usuaria, Área, Responsable); pie con condición, disponibilidad y «Ver expediente». La tarjeta entera abre el expediente con clic o toque; el teclado usa el botón del pie, sin controles anidados. Asignaciones conserva la variante de botón único.
 
 ### Inputs / Fields
 - `.ds-input`, `.ds-select` (chevron Lucide propio, sin flecha nativa), `.ds-textarea`: 44 px, fondo blanco, borde #E2E5EA, hover #C9CED6, foco con borde morado y halo `--ds-focus`. Etiqueta encima en 14 px/600; obligatorio con asterisco rojo (`aria-hidden`) y `required`; ayuda en 14 px gris; error en rojo junto al control con `role="alert"` y `aria-invalid`.

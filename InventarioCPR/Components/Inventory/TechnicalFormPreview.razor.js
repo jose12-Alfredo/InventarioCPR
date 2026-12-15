@@ -52,16 +52,6 @@ export function closeForm(dialog) {
     formPreviousFocus?.focus?.();
 }
 
-export function bindInventoryKeys(list) {
-    if (!list) return;
-    if (!list.dataset.keyboardBound) {
-        list.addEventListener('keydown', event => {
-            if (event.key === ' ' && event.target.matches('.inventory-workbench__table tbody tr')) event.preventDefault();
-        });
-        list.dataset.keyboardBound = 'true';
-    }
-
-}
 
 export function disposeInventoryLayout(list) {
     if (detailState?.list === list) closeDetail(detailState.panel, list);
@@ -78,7 +68,7 @@ export function openDetail(panel, list, callback) {
         list,
         callback,
         previousFocus: selectedTrigger || document.activeElement,
-        equipmentId: selectedTrigger?.dataset.equipmentId,
+        equipmentId: selectedTrigger?.dataset.equipmentId ?? selectedTrigger?.dataset.equipmentMenu,
         previousOverflow: document.body.style.overflow
     };
     detailState.onKeyDown = event => {
@@ -126,7 +116,7 @@ export function openDetail(panel, list, callback) {
 }
 
 function findSelectedTrigger(list) {
-    return [...list.querySelectorAll('tbody tr.is-selected, .inventory-workbench__cards li.is-selected .inventory-workbench__card')]
+    return [...list.querySelectorAll('tbody tr.is-selected .inv-open, tbody tr.is-selected .inv-menu-button, .inventory-workbench__cards li.is-selected [data-equipment-id]')]
         .find(element => element.getClientRects().length);
 }
 
@@ -138,8 +128,11 @@ export function closeDetail(panel, list) {
     panel.removeEventListener('click', detailState.onClick);
     if (panel.open) panel.close();
     document.body.style.overflow = detailState.previousOverflow ?? '';
-    const currentTrigger = [...list.querySelectorAll('[data-equipment-id]')]
-        .find(element => element.dataset.equipmentId === detailState.equipmentId && element.getClientRects().length);
+    // The visible "open" control of the same equipment; in the prioritized table only its menu button is shown.
+    const id = detailState.equipmentId;
+    const visible = element => element.getClientRects().length;
+    const currentTrigger = [...list.querySelectorAll('[data-equipment-id]')].find(element => element.dataset.equipmentId === id && visible(element))
+        ?? [...list.querySelectorAll('[data-equipment-menu]')].find(element => element.dataset.equipmentMenu === id && visible(element));
     const previousFocus = currentTrigger || detailState.previousFocus;
     detailState = undefined;
     if (previousFocus?.isConnected && previousFocus.getClientRects().length) requestAnimationFrame(() => previousFocus.focus?.());
@@ -162,4 +155,25 @@ export function focusError(dialog) {
 
 export function focusCode(dialog) {
     dialog?.querySelector('#asset-code-mode, #asset-code, #technical-category')?.focus({ preventScroll: false });
+}
+
+// The inventory filter block switches between its wide two-row layout and the compact "Filtros" layout by its
+// own width (56rem). Blazor re-renders the fields; CSS never hides them (see SetCompactFilters).
+export function observeFilters(element, callback) {
+    if (!element || element._inventoryObserver) return;
+    let compact;
+    const observer = new ResizeObserver(([entry]) => {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const next = entry.contentRect.width < 56 * rem;
+        if (next === compact) return;
+        compact = next;
+        callback.invokeMethodAsync('SetCompactFilters', next);
+    });
+    observer.observe(element);
+    element._inventoryObserver = observer;
+}
+
+export function unobserveFilters(element) {
+    element?._inventoryObserver?.disconnect();
+    if (element) delete element._inventoryObserver;
 }
