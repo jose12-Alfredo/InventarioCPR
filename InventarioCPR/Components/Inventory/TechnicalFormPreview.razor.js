@@ -170,9 +170,42 @@ export function observeFilters(element, callback) {
     if (!element || element._inventoryObserver) return;
     const list = element.closest('.inventory-workbench').querySelector('.inv-list');
     const bar = document.querySelector('.topbar');
+    const columns = list.querySelector('#inventory-columns');
+    const trigger = list.querySelector('.inv-columns');
+    // Native popovers otherwise default to the viewport center on short displays.
+    function positionColumns() {
+        const rect = trigger.getBoundingClientRect();
+        const gap = 6, edge = 10;
+        const top = Math.max(0, bar?.getBoundingClientRect().bottom ?? 0);
+        const below = innerHeight - rect.bottom - gap - edge;
+        const above = rect.top - top - gap - edge;
+        if (rect.bottom <= top || rect.top >= innerHeight) {
+            if (columns.matches(':popover-open')) columns.hidePopover();
+            return;
+        }
+        // Use the full mobile panel if there isn't room for the heading and options.
+        if (Math.max(above, below) < 180) {
+            columns.removeAttribute('data-anchored');
+            return;
+        }
+        columns.style.setProperty('--columns-right', (document.documentElement.clientWidth - rect.right) + 'px');
+        columns.style.setProperty('--columns-top', below >= above ? (rect.bottom + gap) + 'px' : 'auto');
+        columns.style.setProperty('--columns-bottom', below < above ? (innerHeight - rect.top + gap) + 'px' : 'auto');
+        columns.style.setProperty('--columns-space', Math.max(above, below) + 'px');
+        columns.toggleAttribute('data-anchored', true);
+    }
+    function opening(event) {
+        if (event.newState === 'open') positionColumns();
+    }
+    function opened(event) {
+        if (event.newState === 'open') columns.scrollTop = 0;
+    }
+    columns.addEventListener('beforetoggle', opening);
+    columns.addEventListener('toggle', opened);
     let previous, frame;
     function update() {
         frame = null;
+        if (columns.matches(':popover-open')) positionColumns();
         const table = list.querySelector('.inv-table');
         if (!table || !table.offsetWidth) return;
         const box = table.getBoundingClientRect();
@@ -191,11 +224,16 @@ export function observeFilters(element, callback) {
         schedule();
     });
     observer.observe(list);
+    observer.observe(trigger);
+    window.addEventListener('resize', schedule);
     observer.observe(element);
     if (bar) observer.observe(bar);
     window.addEventListener('scroll', schedule, {passive:true});
     element._inventoryObserver = () => {
         observer.disconnect();
+        columns.removeEventListener('beforetoggle', opening);
+        columns.removeEventListener('toggle', opened);
+        window.removeEventListener('resize', schedule);
         window.removeEventListener('scroll', schedule);
         cancelAnimationFrame(frame);
     };

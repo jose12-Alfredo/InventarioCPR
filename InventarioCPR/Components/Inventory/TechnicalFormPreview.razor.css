@@ -696,14 +696,16 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
 .inv-table thead { position:relative; z-index:1; background:var(--ds-surface-subtle); box-shadow:0 1px var(--ds-border); transform:translateY(var(--header-offset,0px)); }
 .inv-table :is(th,td) { overflow-wrap:anywhere; }
 .inv-match { color:var(--ds-primary-hover); font-size:var(--ds-fs-xs); overflow-wrap:anywhere; }
-.inv-columns { margin-block:var(--ds-2); anchor-name:--column-button; }
+.inv-columns { margin-block:var(--ds-2); }
 .inv-columns-panel { width:min(21rem,calc(100vw - 2rem)); max-height:min(34rem,90dvh); padding:0 var(--ds-4) var(--ds-3); overflow-y:auto; overscroll-behavior:contain; border:1px solid var(--ds-border); border-radius:var(--ds-radius); background:var(--ds-surface); color:var(--ds-ink); box-shadow:var(--ds-shadow-md); }
 .inv-columns-head { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; background:var(--ds-surface); padding-block:var(--ds-2); }
 .inv-columns-panel .ds-check { display:flex; min-height:2.75rem; overflow-wrap:anywhere; }
-@supports (anchor-name:--column-button) {
-    @media (min-width:45rem) and (min-height:42rem) {
-        .inv-columns-panel { position-anchor:--column-button; position-area:block-end span-inline-start; margin:4px 0; max-height:min(34rem,calc(100% - 12px)); position-try-fallbacks:flip-block; position-try-order:most-block-size; }
-    }
+.inv-columns-panel[data-anchored] {
+    position:fixed;
+    inset:var(--columns-top) auto var(--columns-bottom) auto;
+    right:clamp(1rem, var(--columns-right), 100% - 22rem);
+    margin:0;
+    max-height:min(34rem, var(--columns-space));
 }
 .inv-table :is(.inv-open, .inv-menu-button) { width: 36px; height: 36px; }
 /* Status labels are short words: they wrap only between words, never hyphenated. */
