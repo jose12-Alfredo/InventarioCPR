@@ -8,6 +8,7 @@
     <button type="button" id="@Id" class="category-picker__trigger" popovertarget="@PanelId" disabled="@Disabled"
             aria-labelledby="@($"{LabelId} {ValueId}")" aria-describedby="@DescribedBy" aria-invalid="@(Invalid ? "true" : null)" data-category-picker>
         @* A new element per choice: WebKit 26 does not resize the button when only its text changes. *@
+        @if (ShownIcon is {} icon) { <AppIcon Name="@icon" Class="cp-symbol" /> }
         <span @key="Shown" id="@ValueId" title="@Shown" class="category-picker__value @(Mode == CategoryPickerMode.Filter ? "is-short" : null) @(Shown is null ? "is-placeholder" : null)">@(Shown ?? "Seleccione una categoría")</span>
         <AppIcon Name="chevron" />
     </button>
@@ -103,6 +104,9 @@
     private bool Searching => !string.IsNullOrWhiteSpace(search);
     private string? Shown => Mode == CategoryPickerMode.Filter && Items.FirstOrDefault(x => x.Id.ToString() == Value) is {} item
         ? item.Name : CategoryPickerTree.Display(Items, Mode, Value);
+    // Same symbol as the chosen option; "all categories" only when a filter is empty.
+    private string? ShownIcon => Items.FirstOrDefault(x => x.Id.ToString() == Value) is {} chosen ? CategoryIcons.Resolve(chosen)
+        : Mode == CategoryPickerMode.Filter && string.IsNullOrEmpty(Value) ? "grid-categories" : null;
     private int Direct(CategoryItem item) => Drafts ? item.Drafts : item.Definitives;
     private int Count(CategoryItem? item) => item is null ? Items.Sum(Direct) :
         Direct(item) + (item.IsGroup ? Items.Where(c => c.ParentId == item.Id).Sum(Direct) : 0);
