@@ -1,5 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Arranque de Inventario — commit local, sin push, 18/12/2026
+
+- El usuario informó botones desactivados con doble carga y un cuelgue al elegir una categoría principal. Autorizó corregirlo en local («Sí, hacelos»). Commit autorizado por el usuario el 18/12 («Haz commit de los cambios del árbol de trabajo»). **Sin push, Render ni Neon** hasta otra autorización.
+- La vista previa del servidor no consulta datos (`RendererInfo.IsInteractive`); la versión en vivo los lee una vez. Los controles se activan solo con la conexión y los datos listos. No volver a pasar datos con `PersistentComponentState`: con 25 filas y las listas supera los 32 KB de SignalR y cierra la conexión.
+- El cuelgue no se reprodujo: no presentarlo como resuelto. Evidencia y límites en `INVENTORY_STARTUP_FIX.md`.
+
 ## Rediseño del listado de Inventario — aprobado y en GitHub, 15/12/2026
 
 - Autorización posterior 15/12: tras revisar las capturas, el usuario pidió «aber desplegalo». Se autoriza commit/push de esta fase a `main`, excluyendo `design_referencias/`, capturas y archivos privados. Supera solo la prohibición de commit/push descrita debajo. **No intervenir en Render ni Neon**: la publicación en Render la hace el usuario a mano.

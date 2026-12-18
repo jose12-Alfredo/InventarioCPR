@@ -1,5 +1,7 @@
 # Rediseño del listado de Inventario — sistema C&P (15/12/2026)
 
+Corrección posterior del arranque (una sola carga y controles listos, 18/12): `INVENTORY_STARTUP_FIX.md`.
+
 Estado: **implementado en local, sin commit ni push, pendiente de la aprobación visual del usuario.** Sin Render, Neon, Cloudinary ni servicios remotos. Sin cambios de base de datos, migraciones ni reglas de negocio.
 
 ## Qué se pidió

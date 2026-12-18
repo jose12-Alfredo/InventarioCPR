@@ -631,6 +631,11 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
     .inv-filters:not(.is-compact) { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
     .inv-filters:not(.is-compact) .inv-filters__search { grid-column: 1 / -1; }
 }
+/* Until the page's script measures the block and switches to "Filtros" (the first instant on a phone or
+   tablet), the wide fields stack instead of squeezing into unreadable columns. */
+@container inv-workbench (max-width: 55.99rem) {
+    .inv-filters:not(.is-compact) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+}
 .inv-filters.is-compact .inv-filters__head { display: flex; flex-wrap: wrap; gap: var(--ds-3); min-width: 0; }
 .inv-filters.is-compact .inv-filters__search { flex: 999 1 16rem; }
 .inv-filters__bar { display: flex; flex-wrap: wrap; flex: 1 1 auto; gap: var(--ds-2); min-width: 0; }

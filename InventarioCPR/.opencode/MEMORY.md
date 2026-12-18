@@ -1,5 +1,10 @@
 # MEMORY — InventarioCPR
 
+## Arranque de Inventario — commit local, sin push, 18/12/2026
+
+- Corregida la doble carga (vista previa sin datos, una sola lectura en vivo) y la activación de los controles antes de tener datos. Además, los filtros ya no se aprietan en el primer instante en celular. Suite 191/0/10. 12 combinaciones de arranque y 96 comprobaciones del selector, sin defectos.
+- El cuelgue de «Equipos de Computación» no se reprodujo, ni con la base lenta: causa sin confirmar. Detalle en `INVENTORY_STARTUP_FIX.md`. Commit autorizado por el usuario el 18/12; push y Render necesitan su propia autorización.
+
 ## Rediseño del listado de Inventario — aprobado y subido a `main`, 15/12/2026
 
 - Autorización posterior 15/12: el usuario pidió «aber desplegalo» tras revisar las capturas; commit/push a `main` autorizados, sin Render, Neon ni servicios remotos (Render lo publica el usuario). Las prohibiciones inferiores describen el estado previo.

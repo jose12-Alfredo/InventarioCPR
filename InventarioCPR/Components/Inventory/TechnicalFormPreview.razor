@@ -436,7 +436,10 @@
     private EquipmentPhotoViewer? principalViewer;
     private readonly HashSet<string> loadedPrincipalPhotos = [];
     private bool canWrite;
-    private bool interactiveReady;
+    // Controls work only once the live connection is up AND the first data has arrived: before, a choice could
+    // run against half-loaded lists (the slower the database, the longer that window was).
+    private bool circuitReady, startupLoaded;
+    private bool interactiveReady => circuitReady && startupLoaded;
     private IJSObjectReference? uiModule;
     private DotNetObjectReference<TechnicalFormPreview>? dotNetRef;
     private bool openRequested;
@@ -513,21 +516,27 @@
     private static string SpecialCaption(params string[] states) => states.Count(x => x != "unrecorded") is var count && count > 0 ? $"{count} marcados" : "Opcional";
     private decimal? RamTotalEditor { get => Current.EffectiveRam; set { Current.TotalRamGb = value; MarkTechnicalDirty(); } }
 
+    // The page is drawn twice: a quick server preview, then the live version. The preview only shows the frame
+    // and «Cargando equipos…»; the data is read once, by the live version. Before, the preview read everything,
+    // showed it with every control disabled, and the live version cleared the list and read it all again.
+    // Handing the preview's data over is not viable: with 25 rows and the lists it exceeds SignalR's 32 KB limit.
     protected override async Task OnInitializedAsync()
     {
+        if (!RendererInfo.IsInteractive) return;
         canWrite = await Inventory.CanWriteAsync();
         try{categoryOptions=await CategoryCatalog.ListAsync();}catch{ /* List feedback reports migration/connection failure. */ }
         await RefreshAsync();
         try { companyOptions = await Assignments.OptionsAsync(DirectoryKind.Company, true);areaOptions = await Assignments.OptionsAsync(DirectoryKind.Area, true);workerOptions = await Assignments.OptionsAsync(DirectoryKind.Worker, true); } catch { /* Query feedback reports unavailable migration/connection. */ }
         try { conditionOptions = await Inventory.GetConditionOptionsAsync(); }
         catch { /* The list still works with its general filters if options are temporarily unavailable. */ }
+        startupLoaded = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            interactiveReady = true;
+            circuitReady = true;
             uiModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Inventory/TechnicalFormPreview.razor.js");
             dotNetRef ??= DotNetObjectReference.Create(this);
             await uiModule.InvokeVoidAsync("observeFilters", filterPanel, dotNetRef);
