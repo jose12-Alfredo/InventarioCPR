@@ -100,7 +100,10 @@
                                 <span class="ds-label">Icono</span>
                                 <div class="cat-symbol">
                                     <span class="cat-editor__icon"><AppIcon Name="@PreviewIcon" /></span>
-                                    <span>@CategoryIcons.Catalog.First(x => x.Key == PreviewIcon).Name</span>
+                                    <span class="cat-symbol__label" aria-live="polite">
+                                        @CategoryIcons.Catalog.First(x => x.Key == PreviewIcon).Name
+                                        <small class="ds-help">Violeta corporativo</small>
+                                    </span>
                                     <button type="button" id="category-icon" class="btn btn-secondary" @onclick="PickIcon">@(manualIcon ? "Cambiar" : "Elegir icono")</button>
                                     <button type="button" class="btn btn-ghost" @onclick="ResetIcon">Restablecer</button>
                                 </div>
@@ -261,17 +264,23 @@
     @if(aux==Aux.Icons){
         <div class="ds-dialog__head"><h2 id="aux-title">Elegir icono</h2><button type="button" class="ds-icon-button" aria-label="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
         <div class="ds-dialog__body">
-            <label class="ds-label" for="icon-query">Buscar icono</label>
-            <input class="ds-input" id="icon-query" type="search" autofocus placeholder="Monitor, silla, plancha…" @bind="iconQuery" @bind:event="oninput" />
-            <div class="cat-gallery">
-                @foreach (var item in IconMatches)
+            <div class="cat-gallery-search">
+                <label class="ds-label" for="icon-query">Buscar icono</label>
+                <input class="ds-input" id="icon-query" type="search" autofocus placeholder="Impresora, muebles, plancha…" @bind="iconQuery" @bind:event="oninput" />
+            </div>
+            @foreach (var group in IconMatches.GroupBy(x => x.Group))
+            {
+                <h3 class="cat-gallery-title">@group.Key</h3>
+                <div class="cat-gallery">
+                @foreach (var item in group)
                 {
                     <button type="button" @key="item.Key" aria-pressed="@(pickedIcon == item.Key ? "true" : "false")" @onclick="() => pickedIcon = item.Key">
                         <AppIcon Name="@item.Key" />@item.Name
                         @if (pickedIcon == item.Key) { <AppIcon Name="check" Class="cat-check" /> }
                     </button>
                 }
-            </div>
+                </div>
+            }
             @if (!IconMatches.Any()) { <p role="status">No hay iconos con ese nombre.</p> }
         </div>
         <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CloseAux">Cancelar</button><button type="button" class="btn btn-primary" @onclick="ApplyIcon">Aplicar</button></div>
@@ -383,8 +392,7 @@
     private bool manualIcon;
     private string PreviewIcon => (icon == "inventory" || !CategoryService.Icons.Contains(icon))
         ? Current?.IsGroup == true ? "folder" : "inventory" : icon;
-    private IEnumerable<CategoryIcon> IconMatches => CategoryIcons.Catalog.Where(item =>
-        item.Synonyms.Prepend(item.Name).Any(word => CategoryPickerTree.Matches(word, iconQuery)));
+    private IEnumerable<CategoryIcon> IconMatches => CategoryIcons.Search(iconQuery);
     private void SuggestIcon() { if (!manualIcon) icon = CategoryIcons.Suggest(name); }
     private void PickIcon() { pickedIcon = PreviewIcon; iconQuery = ""; OpenAux(Aux.Icons); }
     private void ResetIcon() { manualIcon = false; categoryDirty = true; SuggestIcon(); }

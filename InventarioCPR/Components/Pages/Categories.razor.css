@@ -239,8 +239,16 @@
 @media (prefers-reduced-motion: reduce) { .cat-switcher ::deep .cat-switcher__chevron, .cat-tree__toggle ::deep .app-icon { transition: none; } }
 
 .cat-symbol { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ds-2); }
-.cat-gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr)); gap:var(--ds-2); margin-top:var(--ds-3); }
-.cat-gallery button { position:relative; display:grid; justify-items:center; align-content:center; gap:var(--ds-2); padding:var(--ds-3); border:1px solid var(--ds-border); border-radius:var(--ds-radius); background:var(--ds-surface); color:var(--ds-ink); font:inherit; font-size:var(--ds-fs-sm); cursor:pointer; overflow-wrap:anywhere; }
+.cat-aux:has(.cat-gallery-search) { width:min(41rem, calc(100vw - 2rem)); }
+@media (max-width:40rem) {
+    .cat-aux:has(.cat-gallery-search) { width:100%; }
+}
+.cat-symbol .cat-editor__icon { display:grid; }
+.cat-symbol__label { display:grid; gap:var(--ds-1); }
+.cat-gallery-search { position:sticky; top:0; z-index:1; background:var(--ds-surface); padding-bottom:var(--ds-2); }
+.cat-gallery-title { margin:var(--ds-4) 0 0; font-size:var(--ds-fs-sm); color:var(--ds-text-secondary); }
+.cat-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,8.5rem),1fr)); gap:var(--ds-2); margin-top:var(--ds-2); }
+.cat-gallery button { scroll-margin-top:5.5rem; position:relative; display:grid; justify-items:center; align-content:center; gap:var(--ds-2); padding:var(--ds-3); border:1px solid var(--ds-border); border-radius:var(--ds-radius); background:var(--ds-surface); color:var(--ds-ink); font:inherit; font-size:var(--ds-fs-sm); cursor:pointer; overflow-wrap:anywhere; }
 .cat-gallery button ::deep svg { width:24px; height:24px; color:var(--ds-primary-hover); }
 .cat-gallery button ::deep .cat-check { position:absolute; right:6px; top:6px; width:16px; height:16px; }
 .cat-gallery button:hover, .cat-gallery button[aria-pressed=true] { background:var(--ds-selected); border-color:var(--ds-primary); color:var(--ds-primary-hover); }
