@@ -1,0 +1,181 @@
+@using InventarioCPR.Application.Inventory
+@using System.Globalization
+@using System.Text
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* A filter field that accepts free typing and also lists the values already recorded, to pick one with a click.
+   ARIA 1.2 combobox: focus stays in the input; the list is announced through aria-activedescendant. *@
+<div class="fvi" @onfocusout="FocusLeftAsync" @onfocusin="() => focusGeneration++">
+    <input id="@Id" class="ds-input" type="text" role="combobox" autocomplete="off" spellcheck="false"
+           inputmode="@(Numeric ? "decimal" : null)" placeholder="@Placeholder" value="@Value" disabled="@Disabled"
+           aria-autocomplete="list" aria-expanded="@(Expanded ? "true" : "false")" aria-controls="@ListId"
+           aria-activedescendant="@(Expanded && active >= 0 ? OptionId(active) : null)" aria-invalid="@(Invalid ? "true" : null)"
+           @onfocus="OpenAsync" @onclick="OpenAsync" @oninput="InputAsync" @onchange="ChangedAsync" @onkeydown="KeyAsync" />
+    @if (open && (Shown.Count > 0 || (status != null && !typed)))
+    {
+        <div class="fvi__popup">
+            @if (status != null) { <p class="fvi__status" role="status">@status</p> }
+            @if (Shown.Count > 0)
+            {
+                <ul id="@ListId" class="fvi__list" role="listbox" aria-label="@($"Valores registrados de {Label}")">
+                    @for (var i = 0; i < Shown.Count; i++)
+                    {
+                        var index = i;
+                        var item = Shown[i];
+                        <li id="@OptionId(index)" role="option" class="fvi__option" aria-selected="@(index == active ? "true" : "false")"
+                            @onmousedown:preventDefault="true" @onclick="() => ChooseAsync(item.Value)">
+                            <span class="fvi__value">@item.Value</span><span class="fvi__count">@item.Count<span class="sr-only"> @(item.Count == 1 ? "equipo" : "equipos")</span></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public bool Numeric { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Reads the recorded values when the list opens, so it reflects the current category and list.</summary>
+    [Parameter, EditorRequired] public Func<Task<IReadOnlyList<FilterValue>>> Load { get; set; } = default!;
+    /// <summary>Each keystroke.</summary>
+    [Parameter] public EventCallback<string> Typed { get; set; }
+    /// <summary>A chosen suggestion, or the typed value when the field is left.</summary>
+    [Parameter] public EventCallback<string> Committed { get; set; }
+
+    private IReadOnlyList<FilterValue> values = [];
+    private bool open, typed, loaded, chose;
+    private int active = -1, loadRequest, focusGeneration;
+    private string? status;
+    private string current = "";
+    private IJSObjectReference? module;
+
+    private string ListId => $"{Id}-values";
+    private string OptionId(int index) => $"{Id}-value-{index}";
+    private bool Expanded => open && Shown.Count > 0;
+
+    // Before typing, all values; after typing, those that contain the text, ignoring case and accents.
+    private IReadOnlyList<FilterValue> Shown => !typed || string.IsNullOrWhiteSpace(current) ? values
+        : values.Where(v => Fold(v.Value).Contains(Fold(current), StringComparison.Ordinal)).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (!open) current = Value;
+    }
+
+    private async Task OpenAsync()
+    {
+        if (open || Disabled) return;
+        open = true;
+        typed = false;
+        current = Value;
+        active = -1;
+        var request = ++loadRequest;
+        status = loaded ? null : "Cargando valores…";
+        try
+        {
+            var result = await Load();
+            if (request != loadRequest) return;
+            values = result;
+            loaded = true;
+            status = result.Count == 0 ? "Aún no hay valores registrados en esta categoría. Puede escribir para filtrar." : null;
+        }
+        catch (Exception)
+        {
+            if (request != loadRequest) return;
+            status = loaded ? null : "No se pudieron cargar los valores. Puede escribir para filtrar.";
+        }
+    }
+
+    private async Task InputAsync(ChangeEventArgs e)
+    {
+        current = e.Value?.ToString() ?? "";
+        typed = true;
+        chose = false;
+        active = -1;
+        if (!open) await OpenAsync();
+        await Typed.InvokeAsync(current);
+    }
+
+    // Enter also raises "change" with the text still in the field; after a choice that stale text must not win.
+    private Task ChangedAsync(ChangeEventArgs e)
+    {
+        if (chose) { chose = false; return Task.CompletedTask; }
+        current = e.Value?.ToString() ?? "";
+        return Committed.InvokeAsync(current);
+    }
+
+    private async Task ChooseAsync(string value)
+    {
+        current = value;
+        chose = true;
+        Close();
+        await Committed.InvokeAsync(value);
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        var count = Shown.Count;
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                if (!open) { await OpenAsync(); return; }
+                if (count > 0) { active = (active + 1) % count; await RevealAsync(); }
+                break;
+            case "ArrowUp":
+                if (open && count > 0) { active = active <= 0 ? count - 1 : active - 1; await RevealAsync(); }
+                break;
+            case "Enter":
+                if (open && active >= 0 && active < count) await ChooseAsync(Shown[active].Value);
+                break;
+            case "Escape":
+                Close();
+                break;
+            case "Tab":
+                Close();
+                break;
+        }
+    }
+
+    // Touch browsers may blur the field before the tap reaches the option: close only if focus did not come back.
+    private async Task FocusLeftAsync()
+    {
+        var generation = focusGeneration;
+        await Task.Delay(200);
+        if (generation == focusGeneration) Close();
+    }
+
+    private void Close()
+    {
+        open = false;
+        active = -1;
+        ++loadRequest;
+        status = null;
+    }
+
+    private async Task RevealAsync()
+    {
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Inventory/FilterValueInput.razor.js");
+            await module.InvokeVoidAsync("reveal", OptionId(active));
+        }
+        catch (Exception) { /* Scrolling the active option into view is a convenience. */ }
+    }
+
+    private static string Fold(string text) => string.Concat(text.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD)
+        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null) return;
+        try { await module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

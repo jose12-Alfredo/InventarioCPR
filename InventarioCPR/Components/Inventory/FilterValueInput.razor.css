@@ -1,0 +1,60 @@
+/* The list hangs under the field, as wide as it, above the fields that follow. Its own scroll is deliberate:
+   a category can hold many brands. No ancestor in the filter block clips it. */
+.fvi { position: relative; min-width: 0; }
+.fvi .ds-input { width: 100%; }
+.fvi__popup {
+    position: absolute;
+    top: calc(100% + var(--ds-1));
+    left: 0;
+    right: 0;
+    z-index: 30;
+    min-width: 0;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius);
+    background: var(--ds-surface);
+    box-shadow: var(--ds-shadow-lg);
+}
+.fvi__status { margin: 0; padding: var(--ds-2) var(--ds-3); color: var(--ds-text-secondary); font-size: var(--ds-fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.fvi__list {
+    display: grid;
+    gap: 2px;
+    max-height: min(18rem, 45dvh);
+    margin: 0;
+    padding: var(--ds-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+}
+.fvi__option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-2);
+    min-height: 2.25rem;
+    padding: var(--ds-1) var(--ds-2);
+    border-radius: var(--ds-radius-sm);
+    color: var(--ds-text);
+    font-size: var(--ds-fs-sm);
+    line-height: 1.35;
+    cursor: pointer;
+}
+.fvi__value { min-width: 0; overflow-wrap: anywhere; }
+.fvi__count {
+    flex: none;
+    min-width: 1.55rem;
+    padding: .12rem .38rem;
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-info-soft);
+    color: var(--ds-text-secondary);
+    font-size: var(--ds-fs-xs);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.fvi__option[aria-selected="true"] { background: var(--ds-selected); color: var(--ds-primary-pressed); }
+.fvi__option[aria-selected="true"] .fvi__count { background: var(--ds-surface); color: inherit; }
+@media (hover: hover) and (pointer: fine) {
+    .fvi__option:not([aria-selected="true"]):hover { background: var(--ds-surface-subtle); }
+}
+@media (pointer: coarse) {
+    .fvi__option { min-height: 2.75rem; }
+}

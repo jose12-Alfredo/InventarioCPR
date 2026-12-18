@@ -70,14 +70,21 @@
                         {
                             <div class="inv-number">
                                 <select class="ds-select" aria-label="Comparar @field.Label" @bind="prop.Minimum" @bind:after="ApplyFiltersAsync"><option value="false">Exacto</option><option value="true">Desde</option></select>
-                                <input id="@control" class="ds-input" type="number" step="@(field.Kind == TechnicalValueKind.Integer ? "1" : "any")" min="@field.Min?.ToString(CultureInfo.InvariantCulture)" max="@field.Max?.ToString(CultureInfo.InvariantCulture)" placeholder="@field.Unit" value="@prop.Value" @onchange="async e => { prop.Value=e.Value?.ToString()??string.Empty; await ApplyFiltersAsync(); }" aria-invalid="@(!prop.Valid ? "true" : null)" />
+                                <FilterValueInput Id="@control" Label="@field.Label" Numeric="true" Placeholder="@field.Unit" Value="@prop.Value" Invalid="@(!prop.Valid)" Load="ValuesOf(field)" Typed="v => TypedFilter(prop, v)" Committed="v => CommittedFilter(prop, v)" />
                             </div>
                             @if (field.Min != null || field.Max != null) { <small class="ds-help">Mín. @(field.Min?.ToString("0.####") ?? "sin límite") · Máx. @(field.Max?.ToString("0.####") ?? "sin límite")</small> }
                             @if (!prop.Valid) { <small role="alert" class="ds-error-text">Valor fuera del rango permitido.</small> }
                         }
                         else
                         {
-                            <input id="@control" class="ds-input" type="@(field.Kind==TechnicalValueKind.Date?"date":"text")" value="@prop.Value" @oninput="async e => { prop.Value=e.Value?.ToString()??string.Empty; await DebouncedRefreshAsync(); }" />
+                            @if (field.Kind == TechnicalValueKind.Date)
+                            {
+                                <input id="@control" class="ds-input" type="date" value="@prop.Value" @oninput="async e => { prop.Value=e.Value?.ToString()??string.Empty; await DebouncedRefreshAsync(); }" />
+                            }
+                            else
+                            {
+                                <FilterValueInput Id="@control" Label="@field.Label" Placeholder="Escriba o elija" Value="@prop.Value" Load="ValuesOf(field)" Typed="v => TypedFilter(prop, v)" Committed="v => CommittedFilter(prop, v)" />
+                            }
                         }
                     </div>
                 }

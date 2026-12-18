@@ -57,6 +57,16 @@ Con autorización del usuario se verificaron TLS, el servidor, la rama `test-mig
 - Para la persistencia se probó la misma cuenta desde Chrome y WebKit con almacenamiento independiente. Se comprobó la recuperación de columnas generales y de RAM en Laptops, una selección distinta para tablet y el aislamiento de una cuenta de Consulta. Se comprobaron también la importación inicial, las preferencias vacías y la protección frente a una importación antigua concurrente.
 - Las capturas se entregan por separado, fuera del repositorio, junto con los registros de la suite y las mediciones de navegador.
 
+## Valores existentes en los filtros · 18 de diciembre de 2026
+
+Pedido del usuario: poder escribir en los filtros, pero también ver los valores que ya existen para elegirlos con un clic, en todos los filtros.
+
+- Los filtros de texto y número de la ficha (Marca, Modelo, Procesador, RAM y cualquier característica propia) muestran, al tocarlos, los valores registrados en la categoría elegida y sus subcategorías, con cuántos equipos tienen cada uno. Se puede seguir escribiendo: la lista se reduce sin distinguir mayúsculas ni acentos. Las fechas conservan su selector; los filtros de lista ya mostraban sus opciones.
+- Los valores salen de las mismas celdas que usan los filtros, así que elegir uno siempre encuentra sus equipos. Se respeta la pestaña (definitivos o borradores). Las variantes que solo difieren en mayúsculas o espacios se muestran una vez, con la escritura más usada. Máximo 200 valores, los más frecuentes primero. Los números aceptan coma decimal.
+- Campo combinado accesible (ARIA 1.2): flechas, Enter, Escape y Tab; clic o toque; se cierra al tocar fuera. Sin valores se avisa y se puede escribir igual.
+- Archivos: `Application/Inventory/InventoryFilterValues.cs`, `Components/Inventory/FilterValueInput.razor` (+ `.css`, `.js`), `Components/Inventory/TechnicalFormPreview.Suggestions.cs` y las dos etiquetas del bloque de filtros en `TechnicalFormPreview.razor`. Sin migraciones ni cambios de reglas.
+- Verificación local con datos ficticios: suite 210/0/10 con PostgreSQL local, prueba nueva `InventoryFilterValueTests`; Chromium y WebKit en 320, 360, 390, 768, 1024, 1440 y 1920 px: lista dentro de la pantalla, sin solapes ni desplazamiento horizontal, teclado, clic, toque y cierre correctos; Axe sin infracciones con la lista abierta; detector Impeccable sin hallazgos. Límite: emulación, no un teléfono físico; los filtros no se reducen según los demás filtros activos, solo por categoría.
+
 ## Límites y comprobaciones pendientes
 
 - WebKit en Windows no cubre un iPhone o iPad físico. La ampliación de texto difiere del zoom nativo del navegador. Queda pendiente una revisión manual con lector de pantalla.
