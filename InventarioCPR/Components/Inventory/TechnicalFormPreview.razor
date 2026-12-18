@@ -125,18 +125,25 @@
                     <button type="button" class="ds-tab" aria-pressed="@(showDrafts ? "true" : "false")" disabled="@(!interactiveReady)" @onclick="() => SwitchRegistrationListAsync(true)">Borradores</button>
                 </nav>
                 <p class="inv-list__count" role="status">@CountText</p>
-                <button type="button" class="btn btn-secondary inv-columns" popovertarget="inventory-columns" disabled="@(!interactiveReady)"><AppIcon Name="columns" />Columnas</button>
-                <div popover="auto" id="inventory-columns" class="inv-columns-panel" role="dialog" aria-label="Columnas visibles">
-                    <div class="inv-columns-head"><strong>Columnas visibles</strong><button type="button" class="ds-icon-button" popovertarget="inventory-columns" popovertargetaction="hide" aria-label="Cerrar columnas"><AppIcon Name="close" /></button></div>
-                    <p class="ds-help">Código, activo y serie siempre visibles.</p>
-                    @if (userKey != null)
-                    {
-                        <p class="ds-help">Se guarda en su cuenta por categoría y tipo de vista.</p>
-                    }
-                    @foreach (var column in AvailableColumns())
-                    {
-                        <label class="ds-check"><input type="checkbox" disabled="@(!ColumnsReady)" checked="@visible.Contains(column.Key)" @onchange="() => ToggleColumn(column.Key)" />@column.Value</label>
-                    }
+                <button type="button" class="btn btn-secondary inv-columns" popovertarget="inventory-columns" disabled="@(!interactiveReady)" @onclick="OpenColumns"><AppIcon Name="columns" />Columnas</button>
+                @* Side panel from the right edge, full height, over a dimmed page. Choices are a draft until «Aplicar»;
+                   closing with ×, Escape or a click outside discards them. *@
+                <div popover="auto" id="inventory-columns" class="inv-columns-panel" role="dialog" aria-labelledby="inventory-columns-title">
+                    <div class="inv-columns-head"><h2 id="inventory-columns-title">Columnas visibles</h2><button type="button" class="ds-icon-button inv-columns-close" autofocus popovertarget="inventory-columns" popovertargetaction="hide" aria-label="Cerrar sin aplicar" title="Cerrar"><AppIcon Name="close" /></button></div>
+                    <div class="inv-columns-body">
+                        <p class="ds-help">Código, activo y serie siempre visibles.</p>
+                        @if (userKey != null)
+                        {
+                            <p class="ds-help">Se guarda en su cuenta por categoría y tipo de vista.</p>
+                        }
+                        <div class="inv-columns-list" role="group" aria-labelledby="inventory-columns-title">
+                            @foreach (var column in AvailableColumns())
+                            {
+                                <label class="ds-check"><input type="checkbox" disabled="@(!ColumnsReady)" checked="@ColumnChecked(column.Key)" @onchange="e => DraftColumn(column.Key, e.Value is true)" />@column.Value</label>
+                            }
+                        </div>
+                    </div>
+                    <div class="inv-columns-foot"><button type="button" class="btn btn-primary" popovertarget="inventory-columns" popovertargetaction="hide" disabled="@(!ColumnsReady)" @onclick="ApplyColumns">Aplicar</button></div>
                 </div>
             </div>
 

@@ -158,6 +158,7 @@ public partial class TechnicalFormPreview
         requestedScope = scope;
         loadedScope = null;
         columnError = null;
+        columnDraft = null;
         visible = DefaultColumns(view);
         var legacyKey = $"inventory.columns.v1:{userKey}:{categoryFilter}:{view}";
         await columnOperations.WaitAsync();
@@ -197,10 +198,22 @@ public partial class TechnicalFormPreview
         return LoadColumns();
     }
 
-    private Task ToggleColumn(string key)
+    // The panel edits a draft; the table changes and the account saves only on «Aplicar».
+    private HashSet<string>? columnDraft;
+    private bool ColumnChecked(string key) => (columnDraft ?? visible).Contains(key);
+    private void OpenColumns() => columnDraft = null;
+    private void DraftColumn(string key, bool show)
     {
-        if (!ColumnsReady || !AvailableColumns().ContainsKey(key)) return Task.CompletedTask;
-        if (!visible.Remove(key)) visible.Add(key);
+        if (!ColumnsReady || !AvailableColumns().ContainsKey(key)) return;
+        columnDraft ??= [.. visible];
+        if (show) columnDraft.Add(key); else columnDraft.Remove(key);
+    }
+    private Task ApplyColumns()
+    {
+        var draft = columnDraft;
+        columnDraft = null;
+        if (draft == null || !ColumnsReady || draft.SetEquals(visible)) return Task.CompletedTask;
+        visible = AvailableColumns().Keys.Where(draft.Contains).ToHashSet();
         return SaveColumns();
     }
 

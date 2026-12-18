@@ -1,5 +1,10 @@
 # MEMORY — InventarioCPR
 
+## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
+
+- El usuario envió una foto de cómo quiere el panel: lateral derecho, alto completo, página oscurecida, casillas y botón «Aplicar». Tras ver las capturas, el usuario autorizó subirlo («Sí, subilo», 18/12): commit y push a `main`. **Sin Render ni Neon**: la publicación en Render la hace el usuario.
+- Las casillas son un borrador: la tabla cambia y la cuenta guarda solo con «Aplicar»; ×, Escape o clic fuera descartan. Sigue siendo un popover nativo; el foco entra al abrir y vuelve a «Columnas» al cerrar (Safari no enfoca botones al hacer clic). Evidencia en `INVENTORY_COLUMNS_PANEL.md`.
+
 ## Arranque de Inventario — en GitHub, 18/12/2026
 
 - Corregida la doble carga (vista previa sin datos, una sola lectura en vivo) y la activación de los controles antes de tener datos. Además, los filtros ya no se aprietan en el primer instante en celular. Suite 191/0/10. 12 combinaciones de arranque y 96 comprobaciones del selector, sin defectos.

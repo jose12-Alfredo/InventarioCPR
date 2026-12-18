@@ -1,5 +1,10 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
+
+- El usuario envió una foto de cómo quiere el panel: lateral derecho, alto completo, página oscurecida, casillas y botón «Aplicar». Tras ver las capturas, el usuario autorizó subirlo («Sí, subilo», 18/12): commit y push a `main`. **Sin Render ni Neon**: la publicación en Render la hace el usuario.
+- Las casillas son un borrador: la tabla cambia y la cuenta guarda solo con «Aplicar»; ×, Escape o clic fuera descartan. Sigue siendo un popover nativo; el foco entra al abrir y vuelve a «Columnas» al cerrar (Safari no enfoca botones al hacer clic). Evidencia en `INVENTORY_COLUMNS_PANEL.md`.
+
 ## Arranque de Inventario — en GitHub, 18/12/2026
 
 - El usuario informó botones desactivados con doble carga y un cuelgue al elegir una categoría principal. Autorizó corregirlo en local («Sí, hacelos»). Commit y push a `main` autorizados por el usuario el 18/12 («Haz commit…», «Sí, subilo»). **Sin Render ni Neon**: la publicación en Render la hace el usuario.
