@@ -1,6 +1,6 @@
 # Arranque de Inventario: una sola carga y controles listos (18/12/2026)
 
-Estado: **commit local autorizado por el usuario el 18/12/2026, sin push.** Sin Render, Neon, Cloudinary ni servicios remotos. Sin cambios de base de datos, migraciones ni reglas de negocio.
+Estado: **en GitHub (`main`), con commit y push autorizados por el usuario el 18/12/2026 («Sí, subilo»).** Sin publicar en Render. Sin Render, Neon, Cloudinary ni servicios remotos. Sin cambios de base de datos, migraciones ni reglas de negocio.
 
 ## Qué informó el usuario
 
