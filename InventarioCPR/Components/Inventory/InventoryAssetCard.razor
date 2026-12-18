@@ -12,17 +12,19 @@
                 <strong class="asset-card__name">@Row.Name</strong>
                 @if (Model.Length > 0) { <span class="asset-card__model">@Model</span> }
                 <span class="asset-card__category">@Row.CategoryPath</span>
+                @if (Row.Match != null) { <small class="asset-match">@Row.Match</small> }
             </div>
             @Menu
         </div>
         <dl class="asset-card__facts">
-            <div><dt>Propietaria</dt><dd class="@Muted(Row.OwnerCompany)">@(Row.OwnerCompany ?? "Sin registrar")</dd></div>
-            <div><dt>Usuaria</dt><dd class="@Muted(Row.UsingCompany)">@(Row.UsingCompany ?? "Sin registrar")</dd></div>
-            <div><dt>Área</dt><dd class="@Muted(Row.Area)">@(Row.Area ?? "Sin área")</dd></div>
-            <div><dt>Responsable</dt><dd class="@Muted(Row.Responsible)">@(Row.Responsible ?? "Sin asignar")</dd></div>
+            <div><dt>N.º de serie</dt><dd>@Row.SerialDisplay</dd></div>
+            @foreach (var col in Columns.Where(c => c.Key is not ("categoryPath" or "condition" or "availability")))
+            {
+                <div><dt>@col.Value</dt><dd>@(Row.Fields.GetValueOrDefault(col.Key) ?? (col.Key == "worker" ? "Sin asignar" : "Sin registrar"))</dd></div>
+            }
         </dl>
         <div class="asset-card__foot">
-            <span class="asset-card__badges">@Condition @if (!Draft) { <AssetAvailabilityBadge Occupied="Row.IsOccupied" /> }</span>
+            <span class="asset-card__badges">@if (Columns.ContainsKey("condition")) { @Condition } @if (!Draft && Columns.ContainsKey("availability")) { <AssetAvailabilityBadge Occupied="Row.IsOccupied" /> }</span>
             <button type="button" class="asset-card__open" data-equipment-id="@Row.Id" disabled="@Disabled" @onclick:stopPropagation="true" @onclick="Open">@Action<span class="sr-only"> de @Row.Code</span><AppIcon Name="chevron-right" /></button>
         </div>
     </article>
@@ -64,6 +66,7 @@ else
     [Parameter] public RenderFragment? Condition { get; set; }
     [Parameter] public EventCallback<Guid> Selected { get; set; }
     /// <summary>Inventario: tarjeta completa con empresas, área, responsable, pie y menú opcional.</summary>
+    [Parameter] public IReadOnlyDictionary<string,string> Columns { get; set; } = new Dictionary<string,string>();
     [Parameter] public bool Detailed { get; set; }
     [Parameter] public RenderFragment? Menu { get; set; }
 

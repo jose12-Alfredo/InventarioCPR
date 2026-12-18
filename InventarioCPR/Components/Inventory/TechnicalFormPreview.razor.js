@@ -157,23 +157,51 @@ export function focusCode(dialog) {
     dialog?.querySelector('#asset-code-mode, #asset-code, #technical-category')?.focus({ preventScroll: false });
 }
 
-// The inventory filter block switches between its wide two-row layout and the compact "Filtros" layout by its
-// own width (56rem). Blazor re-renders the fields; CSS never hides them (see SetCompactFilters).
+export function readLegacyColumns(key) {
+    try {
+        const result = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(result) && result.every(v => typeof v === 'string') ? result : null;
+    } catch { return null; }
+}
+
+// Move the actual header inside the horizontal scrollport. It keeps the table's
+// column widths and scrollLeft, while the document owns vertical scrolling.
 export function observeFilters(element, callback) {
     if (!element || element._inventoryObserver) return;
-    let compact;
-    const observer = new ResizeObserver(([entry]) => {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const next = entry.contentRect.width < 56 * rem;
-        if (next === compact) return;
-        compact = next;
-        callback.invokeMethodAsync('SetCompactFilters', next);
+    const list = element.closest('.inventory-workbench').querySelector('.inv-list');
+    const bar = document.querySelector('.topbar');
+    let previous, frame;
+    function update() {
+        frame = null;
+        const table = list.querySelector('.inv-table');
+        if (!table || !table.offsetWidth) return;
+        const box = table.getBoundingClientRect();
+        const offset = (bar?.getBoundingClientRect().bottom ?? 0) - box.top;
+        const limit = box.height - table.tHead.getBoundingClientRect().height;
+        table.tHead.style.setProperty('--header-offset', Math.max(0,Math.min(offset,limit)) + 'px');
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const observer = new ResizeObserver(() => {
+        const width = list.clientWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+        const view = width < 40 ? 'cards' : width < 62 ? 'tablet' : 'desktop';
+        if (view !== previous) {
+            previous = view;
+            callback.invokeMethodAsync('SetInventoryView', view);
+        }
+        schedule();
     });
+    observer.observe(list);
     observer.observe(element);
-    element._inventoryObserver = observer;
+    if (bar) observer.observe(bar);
+    window.addEventListener('scroll', schedule, {passive:true});
+    element._inventoryObserver = () => {
+        observer.disconnect();
+        window.removeEventListener('scroll', schedule);
+        cancelAnimationFrame(frame);
+    };
 }
 
 export function unobserveFilters(element) {
-    element?._inventoryObserver?.disconnect();
+    element?._inventoryObserver?.();
     if (element) delete element._inventoryObserver;
 }

@@ -47,7 +47,7 @@ public sealed partial class InventoryService
         // A draft can be incomplete or inconsistent; it cannot be unbounded. No inspection/verification facts
         // are emitted until strict validation succeeds at finalization.
         var json = JsonSerializer.Serialize(input);
-        if (json.Length > 65536 || input.Code.Length > 80 || input.Name.Length > 200 || input.Category.Length > 40 ||
+        if (json.Length > 65536 || input.Serial?.Length > 160 || input.Code.Length > 80 || input.Name.Length > 200 || input.Category.Length > 40 ||
             input.RamModules.Count > 32 || input.StorageUnits.Count > 32 || input.Characteristics.Count>100 || input.Characteristics.Any(v=>v.Options.Count>100))
             throw new InventoryValidationException("El borrador supera el tamaño permitido. Revise los campos y componentes.");
         await using var db = await contexts.CreateDbContextAsync(ct);

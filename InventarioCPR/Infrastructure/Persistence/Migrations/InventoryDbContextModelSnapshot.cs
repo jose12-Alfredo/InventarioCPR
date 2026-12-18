@@ -17,7 +17,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -686,7 +686,7 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_equipment_registration", "\"RegistrationState\" IN ('Draft','Definitive') AND \"RegistrationRevision\" >= 0 AND (\"RegistrationState\" <> 'Definitive' OR (\"DraftPayload\" IS NULL AND (NOT \"RequiresRegistrationPhoto\" OR \"FinalizedAtUtc\" IS NOT NULL)))");
 
-                            t.HasCheckConstraint("CK_equipment_serial", "(\"SerialAvailability\" = 'Recorded' AND nullif(btrim(\"SerialNumber\"), '') IS NOT NULL) OR (\"SerialAvailability\" IN ('NotRecorded', 'NotApplicable') AND \"SerialNumber\" IS NULL) OR \"SerialAvailability\" = 'PendingVerification'");
+                            t.HasCheckConstraint("CK_equipment_serial", "(\"SerialAvailability\" = 'Recorded' AND nullif(btrim(\"SerialNumber\"), '') IS NOT NULL) OR (\"SerialAvailability\" IN ('NotRecorded', 'NotApplicable', 'Illegible') AND \"SerialNumber\" IS NULL) OR \"SerialAvailability\" = 'PendingVerification'");
                         });
                 });
 
@@ -1097,6 +1097,29 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.HasIndex("EntityType", "EntityId", "RecordedAtUtc");
 
                     b.ToTable("equipment_operations", (string)null);
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.InventoryColumnPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryScope")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("View")
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<string[]>("Columns")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("UserId", "CategoryScope", "View");
+
+                    b.ToTable("inventory_column_preferences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_inventory_columns_view", "\"View\" IN ('desktop','tablet','cards')");
+                        });
                 });
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.Location", b =>

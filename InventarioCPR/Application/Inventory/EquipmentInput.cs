@@ -65,9 +65,14 @@ public sealed record EquipmentRow(Guid Id, string Code, string Name, string Cate
     string? Area = null, string? Responsible = null, bool IsOccupied = false,
     string? OwnerCompany = null, string? UsingCompany = null, Guid? CategoryId = null, string? ParentCategory = null)
 {
+    public string? Serial { get; init; }
+    public string SerialState { get; init; } = "Pendiente";
+    public string SerialDisplay => Serial is null ? SerialState : SerialState == "Pendiente" ? $"{Serial} · Pendiente" : Serial;
+    public string? Match { get; init; }
+    public IReadOnlyDictionary<string,string> Fields { get; init; } = new Dictionary<string,string>();
     public string CategoryPath => Categories.CategoryPath.Of(ParentCategory, Category);
 }
-public sealed record EquipmentPage(IReadOnlyList<EquipmentRow> Rows, int Total, InventoryStatistics? Statistics = null);
+public sealed record EquipmentPage(IReadOnlyList<EquipmentRow> Rows, int Total, InventoryStatistics? Statistics = null, int Hidden = 0);
 public sealed record ConditionOption(string Value, string Label);
 
 public sealed class InventoryValidationException(string message,string? field=null) : Exception(message)

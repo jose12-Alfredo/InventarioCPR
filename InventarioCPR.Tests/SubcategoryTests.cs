@@ -154,7 +154,10 @@ public sealed class SubcategoryTests
         var root = AppContext.BaseDirectory; while (!File.Exists(Path.Combine(root, "InventarioCPR.csproj")) && !Directory.Exists(Path.Combine(root, "InventarioCPR", "Infrastructure"))) root = Directory.GetParent(root)!.FullName;
         var script = await File.ReadAllTextAsync(Path.Combine(root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "CategoryParents.review.sql"));
         await db.Database.ExecuteSqlRawAsync(script); await db.Database.ExecuteSqlRawAsync(script);
-        Assert.EndsWith("_OperationalReadiness", Assert.Single(await db.Database.GetPendingMigrationsAsync())); await migrator.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
+            x => Assert.EndsWith("_OperationalReadiness", x), x => Assert.EndsWith("_SerialIllegible", x),
+            x => Assert.EndsWith("_InventoryColumnPreferences", x));
+        await migrator.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges());
         var row = await db.Categories.SingleAsync(); Assert.Equal((id, "Laptop", "ANTERIOR", 4, (Guid?)null), (row.Id, row.Name, row.Code, row.Revision, row.ParentId));
         var main = await Create(f, "Equipos"); await Edit(f, id, c => c with { ParentId = main });
         await Assert.ThrowsAnyAsync<Exception>(() => migrator.MigrateAsync("20261201210110_ContextualAssignments"));

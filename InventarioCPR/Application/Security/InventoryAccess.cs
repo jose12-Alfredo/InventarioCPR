@@ -33,6 +33,7 @@ public interface IInventoryAccess
     Task<bool> CanWriteAsync();
     Task EnsureReadAsync();
     Task EnsureWriteAsync();
+    Task<InventoryActor> RequireReadActorAsync() => throw new UnauthorizedAccessException("Se requiere una cuenta para las preferencias personales.");
     Task<InventoryActor> RequireWriteActorAsync() => throw new UnauthorizedAccessException("Se requiere una cuenta Identity autorizada para registrar operaciones.");
 }
 
@@ -82,6 +83,9 @@ public sealed class IdentityInventoryAccess(
     }
 
     private async Task<bool> AllowedAsync(string policy) => await AllowedActorAsync(policy) is not null;
+    public async Task<InventoryActor> RequireReadActorAsync() => await AllowedActorAsync(InventoryPolicies.Read)
+        ?? throw new UnauthorizedAccessException("Su sesión no permite consultar el inventario.");
+
     public async Task<InventoryActor> RequireWriteActorAsync() => await AllowedActorAsync(InventoryPolicies.Write)
         ?? throw new UnauthorizedAccessException("Su sesión no permite registrar operaciones de inventario.");
 

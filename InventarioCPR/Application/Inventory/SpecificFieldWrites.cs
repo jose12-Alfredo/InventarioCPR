@@ -14,6 +14,8 @@ public sealed partial class InventoryService
         var current=e.TechnicalConfigurations.SingleOrDefault(t=>t.EffectiveToUtc==null);
         var brand=e.BrandId is{} bid?await db.Brands.Where(b=>b.Id==bid).Select(b=>b.Name).SingleAsync(ct):null;
         var model=e.CommercialModelId is{} mid?await db.CommercialModels.Where(m=>m.Id==mid).Select(m=>m.Name).SingleAsync(ct):null;
+        // Serial is now general. Partial edits still restore any untouched value under the asset lock.
+        allowed.Add(FormKinds.Serial);
         var specified=input.ExplicitSpecificWrites?input.SpecificWrites.ToHashSet():allowed;
         CategoryService.Require(specified.All(allowed.Contains)&&input.SpecificWrites.Distinct().Count()==input.SpecificWrites.Count,"La captura intenta modificar un campo/bloque no habilitado en la ficha.");
         // Finalization materializes the saved draft, including fields entered before it was reopened.
@@ -23,7 +25,7 @@ public sealed partial class InventoryService
         void Keep(string kind,bool same,Action restore){if(writes.Contains(kind))return;if(!input.ExplicitSpecificWrites)CategoryService.Require(same,$"{FormKinds.Label(kind)} no está habilitado en esta ficha.");restore();}
         Keep(FormKinds.Brand,Clean(input.Brand)==brand,()=>input.Brand=brand);
         Keep(FormKinds.Model,Clean(input.Model)==model,()=>input.Model=model);
-        Keep(FormKinds.Serial,Clean(input.Serial)==e.SerialNumber,()=>{input.Serial=e.SerialNumber;input.SerialStatus=e.SerialAvailability switch{DataAvailability.NotApplicable=>"not-applicable",DataAvailability.PendingVerification=>"pending",_=>"unrecorded"};});
+        Keep(FormKinds.Serial,Clean(input.Serial)==e.SerialNumber,()=>{input.Serial=e.SerialNumber;input.SerialStatus=e.SerialAvailability switch{DataAvailability.Illegible=>"illegible",DataAvailability.NotApplicable=>"not-applicable",DataAvailability.PendingVerification=>"pending",_=>"unrecorded"};});
         Keep(FormKinds.Processor,Clean(input.ProcessorManufacturer)==current?.ProcessorManufacturer&&Clean(input.ProcessorModel)==current?.ProcessorModel&&Clean(input.ProcessorName)==current?.ProcessorDesignation,()=>{input.ProcessorManufacturer=current?.ProcessorManufacturer;input.ProcessorModel=current?.ProcessorModel;input.ProcessorName=current?.ProcessorDesignation;});
         Keep(FormKinds.Ram,input.TotalRamGb==current?.TotalRamGb&&input.RamModules.Count==(current?.RamModules.Count??0),()=>{input.TotalRamGb=current?.TotalRamGb;input.RamModulesComplete=current?.RamModulesComplete??false;input.RamModules=current?.RamModules.Select(m=>new RamInput{OriginalId=m.Id,CapacityGb=m.CapacityGb}).ToList()??[];});
         Keep(FormKinds.Storage,input.StorageUnits.Count==(current?.StorageUnits.Count??0),()=>input.StorageUnits=current?.StorageUnits.Select(s=>new StorageInput{OriginalId=s.Id,Capacity=s.Capacity,Unit=s.CapacityUnit,Technology=s.Technology,Interface=s.Interface}).ToList()??[]);

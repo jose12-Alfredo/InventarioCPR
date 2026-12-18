@@ -24,7 +24,7 @@
 @supports (anchor-name: --category-picker) {
     @media (min-width:40.01rem) {
         /* Below the field, or above it when there is more room there; never taller than the space it gets. */
-        .category-picker__panel { inset:0; position-area:block-end span-inline-end; margin:.35rem 0; width:20rem; width:max(anchor-size(width), 20rem); max-width:calc(100vw - 2rem); max-height:min(26rem, calc(100% - .7rem)); position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline; position-try-order:most-block-size; }
+        .category-picker__panel { inset:0; position-area:block-end span-inline-end; margin:.35rem 0; width:20rem; width:max(anchor-size(width), 24rem); max-width:calc(100vw - 2rem); max-height:min(32rem, calc(100% - .7rem)); position-try-fallbacks:flip-block, flip-inline, flip-block flip-inline; position-try-order:most-block-size; }
     }
 }
 @media (max-width:40rem) {
@@ -51,16 +51,17 @@
 .category-picker__sublist[hidden] { display:none; }
 .category-picker__group-head { display:grid; grid-template-columns:minmax(0,1fr) 2.75rem; gap:.15rem; }
 .category-picker__option, .category-picker__toggle { min-height:2.75rem; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--cpr-text); font:inherit; cursor:pointer; }
-.category-picker__option { display:flex; align-items:center; justify-content:space-between; gap:.75rem; width:100%; padding:.45rem .75rem; text-align:start; }
+.category-picker__option { display:flex; align-items:center; justify-content:space-between; gap:.6rem; width:100%; padding:.45rem .75rem; text-align:start; }
 .category-picker__option--group { font-weight:650; }
-.category-picker__name { display:grid; min-width:0; overflow-wrap:anywhere; }
+.category-picker__name { display:grid; flex:1; min-width:0; overflow-wrap:anywhere; }
 .category-picker__name small { color:var(--cpr-muted); font-size:.8rem; font-weight:400; }
 .category-picker__option[aria-pressed="true"] { background:var(--cpr-violet-soft); color:var(--cpr-violet-dark); font-weight:650; }
 .category-picker__option[aria-pressed="true"] small { color:var(--cpr-violet-dark); }
 .category-picker__option ::deep .app-icon { flex:none; width:1.1rem; height:1.1rem; color:var(--cpr-violet); }
 .category-picker__toggle { display:grid; place-items:center; width:2.75rem; padding:0; color:var(--cpr-violet-dark); }
 .category-picker__toggle ::deep .app-icon, .category-picker__option[aria-expanded] ::deep .app-icon { width:1.1rem; height:1.1rem; color:var(--cpr-violet-dark); transition:transform 160ms cubic-bezier(.22,1,.36,1); }
-:is(.category-picker__toggle, .category-picker__option)[aria-expanded="true"] ::deep .app-icon { transform:rotate(90deg); }
+:is(.category-picker__toggle, .category-picker__option)[aria-expanded="false"] ::deep .app-icon:not(.cp-symbol) { transform:rotate(90deg); }
+:is(.category-picker__toggle, .category-picker__option)[aria-expanded="true"] ::deep .app-icon:not(.cp-symbol) { transform:rotate(-90deg); }
 .category-picker__panel :is(button, input):focus-visible { outline:2px solid var(--cpr-violet); outline-offset:-2px; }
 @media (hover:hover) and (pointer:fine) {
     .category-picker__trigger:not(:disabled):hover ::deep .app-icon, .category-picker__clear:hover { color:var(--cpr-violet); }
@@ -69,4 +70,16 @@
 .category-picker__empty { margin:0; padding:.25rem 1rem 1rem; color:var(--cpr-muted); font-size:.9rem; overflow-wrap:anywhere; }
 @media (prefers-reduced-motion:reduce) {
     .category-picker ::deep .app-icon { transition:none; }
+}
+
+.category-picker__value.is-short { white-space:nowrap; overflow-x:auto; scrollbar-width:none; }
+.category-picker__scope { padding:.45rem .9rem 0; color:var(--ds-text-secondary); font-size:var(--ds-fs-xs); }
+.category-picker__list { font-size:.875rem; }
+.category-picker__name small { font-size:.75rem; }
+.category-picker__option ::deep .cp-symbol { color:var(--ds-primary-hover); stroke-width:1.75; }
+.category-picker__count { min-width:1.55rem; padding:.12rem .38rem; background:var(--ds-info-soft); color:var(--ds-text-strong); border-radius:var(--ds-radius-sm); font-size:.75rem; font-variant-numeric:tabular-nums; font-weight:500; text-align:center; }
+.category-picker__option[aria-pressed=true] .category-picker__count { background:var(--ds-surface); color:inherit; }
+@media(max-height:30rem) {
+    .category-picker__panel { position-area:none; inset:0; margin:auto; max-height:94dvh; overflow-y:auto; }
+    .category-picker__list { min-height:6rem; }
 }

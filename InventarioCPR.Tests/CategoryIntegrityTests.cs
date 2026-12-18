@@ -139,9 +139,18 @@ public sealed class CategoryIntegrityTests
         var main = await Category(f, "Muebles"); var chairs = await Category(f, "Sillas", main); var asset = await Asset(f, chairs); var bad = await Category(f, "Tercer nivel", chairs);
         var script = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "OperationalReadiness.review.sql"));
         await Assert.ThrowsAsync<PostgresException>(() => Sql(f, script)); // Reported, not repaired.
-        Assert.Single(await db.Database.GetPendingMigrationsAsync());
+        Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
+            x => Assert.EndsWith("_OperationalReadiness", x), x => Assert.EndsWith("_SerialIllegible", x),
+            x => Assert.EndsWith("_InventoryColumnPreferences", x));
         await Move(f, bad, null); await Sql(f, "INSERT INTO asset_characteristic_revisions(\"Id\",\"EquipmentId\",\"CategoryId\",\"Revision\",\"RecordedAtUtc\",\"ActorId\",\"ActorName\") VALUES($1,$2,$3,1,now(),$1,'Anterior')", Guid.NewGuid(), asset, chairs);
         await Sql(f, script); await Sql(f, script);
+        Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
+            x => Assert.EndsWith("_SerialIllegible", x), x => Assert.EndsWith("_InventoryColumnPreferences", x));
+        var serial = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "SerialIllegible.review.sql"));
+        await Sql(f, serial); await Sql(f, serial);
+        Assert.EndsWith("_InventoryColumnPreferences", Assert.Single(await db.Database.GetPendingMigrationsAsync()));
+        var columns = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "InventoryColumnPreferences.review.sql"));
+        await Sql(f, columns); await Sql(f, columns);
         Assert.Empty(await db.Database.GetPendingMigrationsAsync()); Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(main, (await db.Categories.SingleAsync(x => x.Id == chairs)).ParentId); Assert.Equal(chairs, (await db.Equipment.SingleAsync()).CategoryId);
         Assert.Null((await db.CharacteristicRevisions.SingleAsync()).CategoryName); // History is not invented.

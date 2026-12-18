@@ -52,7 +52,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         string? search = null, string? category = null, string? condition = null,
         int page = 0,
         CancellationToken cancellationToken = default, bool draftsOnly = false, InventoryScope? scope = null,
-        bool searchAssignmentRelations = false)
+        bool searchAssignmentRelations = false, IReadOnlyList<FieldCriterion>? criteria = null)
     {
         await access.EnsureReadAsync();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
@@ -60,7 +60,21 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         scope ??= new InventoryScope();
         if (scope.Availability is { } availability && !Enum.IsDefined(availability)) throw new InventoryValidationException("Disponibilidad inválida.");
         var equipment = db.Equipment.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(search))
+        var hits = new Dictionary<Guid,Hit>();
+        var unfiltered = 0;
+        if (!searchAssignmentRelations && (!string.IsNullOrWhiteSpace(search) || criteria?.Count > 0))
+        {
+            hits = (await FindAsync(db, search, criteria ?? [], cancellationToken)).ToDictionary(x => x.Id);
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var found = hits.Keys.ToArray();
+                var state = draftsOnly ? EquipmentRegistrationState.Draft : EquipmentRegistrationState.Definitive;
+                unfiltered = await equipment.CountAsync(x => x.RegistrationState == state && found.Contains(x.Id), cancellationToken);
+            }
+            var matching = hits.Values.Where(x => x.Pass).Select(x => x.Id).ToArray();
+            equipment = equipment.Where(x => matching.Contains(x.Id));
+        }
+        else if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLowerInvariant();
             equipment = equipment.Where(x => x.Code.ToLower().Contains(term) || x.Name.ToLower().Contains(term) ||
@@ -119,35 +133,39 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         var total = await equipment.CountAsync(cancellationToken);
         var photosEnabled = configuration.GetValue<bool>("Inventory:PhotosEnabled") &&
             configuration.GetValue("Security:EnableIdentity", true) && !(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any();
-        var rowData = await equipment.OrderBy(x => x.CodeNormalized).Skip(Math.Max(0, page) * PageSize).Take(PageSize)
+        var exact = hits.Values.Where(x => x.Exact).Select(x => x.Id).ToArray();
+        var ordered = exact.Length == 0 ? equipment.OrderBy(x => x.CodeNormalized)
+            : equipment.OrderByDescending(x => exact.Contains(x.Id)).ThenBy(x => x.CodeNormalized);
+        var rowData = await ordered.Skip(Math.Max(0, page) * PageSize).Take(PageSize)
             .Select(x => new
             {
                 x.Id,
                 x.Code,
                 x.Name,
-                OwnerArea = x.OwnerArea != null ? x.OwnerArea.Name : null,
-                WorkerArea = db.Custodies.Where(c => c.EquipmentId == x.Id && c.EndedAtUtc == null).Select(c => c.Worker.Area != null ? c.Worker.Area.Name : null).FirstOrDefault(),
-                OwnerCompany = x.OwnerCompany != null ? x.OwnerCompany.Name : null,
-                UsingCompany = x.UsingCompany != null ? x.UsingCompany.Name : null,
-                Responsible = db.Custodies.Where(c => c.EquipmentId == x.Id && c.EndedAtUtc == null).Select(c => c.Worker.Name).FirstOrDefault(),
-                Occupied = db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null),
                 x.CategoryId,
+                Occupied = db.Custodies.Any(c => c.EquipmentId == x.Id && c.EndedAtUtc == null),
                 Category = x.Category.Name,
                 ParentCategory = x.Category.Parent != null ? x.Category.Parent.Name : null,
-                Brand = x.Brand != null ? x.Brand.Name : null,
-                Model = x.CommercialModel != null ? x.CommercialModel.Name : null,
-                PhysicalCondition = x.Inspections.OrderByDescending(i => i.InspectedAtUtc).ThenByDescending(i => i.Id).Select(i => i.PhysicalCondition).FirstOrDefault(),
-                OperationalCondition = x.Inspections.OrderByDescending(i => i.InspectedAtUtc).ThenByDescending(i => i.Id).Select(i => i.OperationalCondition).FirstOrDefault(),
                 PhotoId = photosEnabled ? db.PhotoPrincipalPeriods.Where(p => p.EquipmentId == x.Id && p.ToUtc == null)
                     .Select(p => (Guid?)p.PhotoId).FirstOrDefault() : null
             })
             .ToListAsync(cancellationToken);
-        var rows = rowData.Select(x => new EquipmentRow(x.Id,
-            draftsOnly && x.Code == $"~BORRADOR-{x.Id:N}" ? "Código pendiente" : x.Code, x.Name, x.Category, x.Brand, x.Model,
-            x.PhysicalCondition, x.OperationalCondition, x.PhotoId is Guid photo ? PhotoRules.ContentUrl(x.Id, photo, true) : null,
-            x.Occupied ? x.WorkerArea : x.OwnerArea, x.Responsible, x.Occupied, x.OwnerCompany, x.UsingCompany, x.CategoryId, x.ParentCategory)).ToList();
+        var cells = (await ReadCells(db, rowData.Select(x => x.Id).ToArray(), cancellationToken)).ToLookup(c => c.Id);
+        var rows = rowData.Select(x =>
+        {
+            var fields = cells[x.Id].GroupBy(c => c.Key).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(c => c.Value).Distinct()));
+            return new EquipmentRow(x.Id,
+                draftsOnly && x.Code == $"~BORRADOR-{x.Id:N}" ? "Código pendiente" : x.Code, x.Name, x.Category, fields.GetValueOrDefault("Brand"), fields.GetValueOrDefault("Model"),
+                fields.GetValueOrDefault("physical"), fields.GetValueOrDefault("operational"), x.PhotoId is Guid photo ? PhotoRules.ContentUrl(x.Id, photo, true) : null,
+                fields.GetValueOrDefault("area"), fields.GetValueOrDefault("worker"), x.Occupied,
+                fields.GetValueOrDefault("owner"), fields.GetValueOrDefault("user"), x.CategoryId, x.ParentCategory)
+            {
+                Fields = fields, Match = hits.GetValueOrDefault(x.Id)?.Reason,
+                Serial = fields.GetValueOrDefault("Serial"), SerialState = fields.GetValueOrDefault("serialState") ?? "Pendiente"
+            };
+        }).ToList();
         await snapshot.CommitAsync(cancellationToken);
-        return new EquipmentPage(rows, total, new InventoryStatistics(statsTotal, statsTotal - statsOccupied, statsOccupied, reconcile));
+        return new EquipmentPage(rows, total, new InventoryStatistics(statsTotal, statsTotal - statsOccupied, statsOccupied, reconcile), Math.Max(0, unfiltered - total));
     }
 
     public async Task<EquipmentDetails?> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -190,6 +208,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
             Serial = equipment.SerialNumber,
             SerialStatus = equipment.SerialAvailability switch
             {
+                DataAvailability.Illegible => "illegible",
                 DataAvailability.NotApplicable => "not-applicable",
                 DataAvailability.PendingVerification => "pending",
                 _ => "unrecorded"
@@ -301,6 +320,7 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
                 input.SerialStatus switch
                 {
                     "pending" => DataAvailability.PendingVerification,
+                    "illegible" => DataAvailability.Illegible,
                     "not-applicable" => DataAvailability.NotApplicable,
                     _ => DataAvailability.NotRecorded
                 };
@@ -549,9 +569,9 @@ public sealed partial class InventoryService(IDbContextFactory<InventoryDbContex
         Length(x.Inspector, 200, "Inspector"); Length(x.Verifier, 200, "Verificador");
         if (Clean(x.Model) is not null && Clean(x.Brand) is null)
             throw new InventoryValidationException("Indique una marca al registrar un modelo.");
-        if (Clean(x.Serial) is not null && x.SerialStatus == "not-applicable")
-            throw new InventoryValidationException("Una serie informada no puede marcarse «No aplica».");
-        if (x.SerialStatus is not ("unrecorded" or "pending" or "not-applicable"))
+        if (Clean(x.Serial) is not null && x.SerialStatus is "not-applicable" or "illegible")
+            throw new InventoryValidationException("Quite el número de serie antes de seleccionar Sin serie o Ilegible.");
+        if (x.SerialStatus is not ("unrecorded" or "pending" or "not-applicable" or "illegible"))
             throw new InventoryValidationException("Estado del número de serie no válido.");
         if ((Clean(x.Site) is null) != (Clean(x.Location) is null))
             throw new InventoryValidationException("Para registrar ubicación indique sede y lugar juntos.");

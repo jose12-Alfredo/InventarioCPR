@@ -80,6 +80,13 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
         ConfigureCategories(modelBuilder);
         ConfigureForms(modelBuilder);
         ConfigureAssetCodes(modelBuilder);
+        modelBuilder.Entity<InventoryColumnPreference>(e =>
+        {
+            e.ToTable("inventory_column_preferences", table =>
+                table.HasCheckConstraint("CK_inventory_columns_view", "\"View\" IN ('desktop','tablet','cards')"));
+            e.HasKey(x => new { x.UserId, x.CategoryScope, x.View });
+            e.Property(x => x.Columns).HasColumnType("text[]").IsRequired();
+        });
         modelBuilder.Entity<EquipmentCategory>(e =>
         {
             e.ToTable("equipment_categories", t =>
@@ -156,7 +163,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
                 t.HasCheckConstraint("CK_equipment_code", "length(btrim(\"Code\")) > 0");
                 t.HasCheckConstraint("CK_equipment_name", "length(btrim(\"Name\")) > 0");
                 t.HasCheckConstraint("CK_equipment_model_brand", "\"CommercialModelId\" IS NULL OR \"BrandId\" IS NOT NULL");
-                t.HasCheckConstraint("CK_equipment_serial", "(\"SerialAvailability\" = 'Recorded' AND nullif(btrim(\"SerialNumber\"), '') IS NOT NULL) OR (\"SerialAvailability\" IN ('NotRecorded', 'NotApplicable') AND \"SerialNumber\" IS NULL) OR \"SerialAvailability\" = 'PendingVerification'");
+                t.HasCheckConstraint("CK_equipment_serial", "(\"SerialAvailability\" = 'Recorded' AND nullif(btrim(\"SerialNumber\"), '') IS NOT NULL) OR (\"SerialAvailability\" IN ('NotRecorded', 'NotApplicable', 'Illegible') AND \"SerialNumber\" IS NULL) OR \"SerialAvailability\" = 'PendingVerification'");
                 t.HasCheckConstraint("CK_equipment_registration", "\"RegistrationState\" IN ('Draft','Definitive') AND \"RegistrationRevision\" >= 0 AND (\"RegistrationState\" <> 'Definitive' OR (\"DraftPayload\" IS NULL AND (NOT \"RequiresRegistrationPhoto\" OR \"FinalizedAtUtc\" IS NOT NULL)))");
                 t.HasCheckConstraint("CK_equipment_draft_size", "\"DraftPayload\" IS NULL OR length(\"DraftPayload\") <= 65536");
             });

@@ -65,7 +65,7 @@
                     @foreach (var row in desktopRows)
                     {
                         <tr @key="row.Id">
-                            <td><AssetThumbnail Row="row" /></td>
+                            <td><AssetThumbnail Row="row" Icon="@RowIcon(row)" /></td>
                             <td class="assignment-assets__code">@row.Code</td><th scope="row">@row.Name</th><td>@row.CategoryPath</td>
                             <td>@(row.OwnerCompany ?? "Sin registrar")</td><td>@(row.Responsible ?? "Sin asignar")</td>
                             <td><AssetAvailabilityBadge Occupied="row.IsOccupied" /></td>
@@ -77,7 +77,7 @@
             <ul class="assignment-assets__cards">
                 @foreach (var row in rows)
                 {
-                    <li @key="row.Id"><InventoryAssetCard Row="row" Action="@Action(row)" Selected="SelectAsync" Disabled="@(!Ready || error is not null)" /></li>
+                    <li @key="row.Id"><InventoryAssetCard Row="row" PhotoIcon="@RowIcon(row)" Action="@Action(row)" Selected="SelectAsync" Disabled="@(!Ready || error is not null)" /></li>
                 }
             </ul>
             @if (total > InventoryService.PageSize)
@@ -110,6 +110,7 @@
 
     private string search = "", category = "", company = "";
     private EquipmentAvailability? availability;
+    private string RowIcon(EquipmentRow row) => CategoryIcons.Resolve(categories.FirstOrDefault(x => x.Id == row.CategoryId));
     private IReadOnlyList<CategoryItem> categories = [];
     private IReadOnlyList<DirectoryOption> companies = [];
     private IReadOnlyList<EquipmentRow> rows = [], desktopRows = [];

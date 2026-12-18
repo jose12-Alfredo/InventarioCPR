@@ -1,6 +1,6 @@
 namespace InventarioCPR.Infrastructure.Persistence.Models;
 
-public enum DataAvailability { NotRecorded, Recorded, NotApplicable, PendingVerification }
+public enum DataAvailability { NotRecorded, Recorded, NotApplicable, PendingVerification, Illegible }
 public enum TechnicalValueKind { Text, Number, Boolean, LongText, Integer, Date, Select, MultiSelect }
 
 // Each revision is a complete snapshot. Do not update previous revisions when components change.

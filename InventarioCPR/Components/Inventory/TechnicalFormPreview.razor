@@ -5,6 +5,7 @@
 @using InventarioCPR.Application.Categories
 @using InventarioCPR.Components.Categories
 @using System.Globalization
+@using InventarioCPR.Infrastructure.Persistence.Models
 @using Microsoft.JSInterop
 @inject InventoryService Inventory
 @inject AssignmentService Assignments
@@ -25,38 +26,81 @@
         </div>
     }
 
-    @* Wide: one grid — search, owner, category, condition, "Más filtros"; the second row opens below.
-       Compact (<56rem, reported by ResizeObserver): search + Filtros/Limpiar, then one panel with every filter.
-       Closed filters are removed from the DOM, never hidden with display:none (WebKit 26 popover hang). *@
-    <div class="inv-filters ds-card @(compactFilters ? "is-compact" : null) @(filtersOpen ? "is-open" : null)" role="search" aria-label="Filtrar equipos" @ref="filterPanel">
-        <div class="inv-filters__head">
-            <div class="ds-field inv-filters__search">
-                <label class="sr-only" for="inventory-search">Buscar equipo</label>
-                <div class="ds-search"><AppIcon Name="search" /><input id="inventory-search" class="ds-input" type="search" placeholder="@(showDrafts ? "Código o nombre del borrador…" : "Código, equipo, marca o modelo…")" disabled="@(!interactiveReady)" @bind="search" @bind:event="oninput" @bind:after="DebouncedRefreshAsync" /></div>
-            </div>
-            @if (compactFilters)
-            {
-                <div class="inv-filters__bar">
-                    @FilterToggle("Filtros", AllActiveFilters)
-                    @ClearButton
-                </div>
-            }
+    <div class="inv-filters ds-card" role="search" aria-label="Filtrar equipos" @ref="filterPanel">
+        <div class="ds-field inv-filters__search">
+            <label class="sr-only" for="inventory-search">Buscar equipo</label>
+            <div class="ds-search"><AppIcon Name="search" /><input id="inventory-search" class="ds-input" type="search" maxlength="220" placeholder="@(view == "cards" ? "Equipo, serie o persona…" : "Buscar por equipo, serie, persona o característica…")" disabled="@(!interactiveReady)" @bind="search" @bind:event="oninput" @bind:after="DebouncedRefreshAsync" /></div>
         </div>
-        @if (!compactFilters)
-        {
-            @PrimaryFilters
-            <div class="inv-filters__toggle-cell">@FilterToggle("Más filtros", MoreActiveFilters)</div>
-        }
+        @PrimaryFilters
+        <div class="inv-filters__toggle-cell">@FilterToggle("Más filtros", view=="cards" ? AllActiveFilters - (categoryFilter=="" ? 0 : 1) : MoreActiveFilters)</div>
         @if (filtersOpen)
         {
             <div id="inventory-filters" class="inv-filters__panel">
-                @if (compactFilters) { @PrimaryFilters }
+
                 <div class="ds-field"><label class="ds-label" for="inventory-using-company">Empresa usuaria</label><select id="inventory-using-company" class="ds-select" disabled="@(!interactiveReady)" @bind="usingCompanyFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas</option><option value="none">Sin registrar</option>@foreach (var company in companyOptions) { <option value="@company.Id">@company.Name</option> }</select></div>
                 <div class="ds-field"><label class="ds-label" for="inventory-area">Área</label><select id="inventory-area" class="ds-select" disabled="@(!interactiveReady)" @bind="areaFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas</option>@foreach (var area in areaOptions) { <option value="@area.Id">@area.Name · @area.Context</option> }</select></div>
                 <div class="ds-field"><label class="ds-label" for="inventory-worker">Responsable actual</label><select id="inventory-worker" class="ds-select" disabled="@(!interactiveReady || showDrafts)" @bind="workerFilter" @bind:after="ApplyFiltersAsync"><option value="">Todos</option>@foreach (var worker in workerOptions) { <option value="@worker.Id">@worker.Name · @worker.Context</option> }</select></div>
                 <div class="ds-field"><label class="ds-label" for="inventory-availability">Disponibilidad</label><select id="inventory-availability" class="ds-select" disabled="@(!interactiveReady || showDrafts)" @bind="availabilityFilter" @bind:after="AvailabilityChangedAsync"><option value="">Todos</option><option value="Free">Libres</option><option value="Occupied">Ocupados</option></select></div>
-                @if (!compactFilters) { <div class="inv-filters__clear-cell">@ClearButton</div> }
+                <div class="ds-field">
+                    <label class="ds-label" for="inventory-serial">Estado de serie</label>
+                    <select id="inventory-serial" class="ds-select" @bind="serialFilter" @bind:after="ApplyFiltersAsync">
+                        <option value="">Todos</option><option>Registrado</option><option>Sin serie</option><option>Ilegible</option><option>Pendiente</option>
+                    </select>
+                </div>
             </div>
+        }
+        @if (properties.Count > 0)
+        {
+            <div class="inv-properties" role="group" aria-label="Características de @FilterCategory?.Name">
+                @foreach (var prop in properties)
+                {
+                    var field = prop.Field;
+                    var control = $"filter-{field.Key}";
+                    <div class="ds-field" @key="prop">
+                        <label class="ds-label" for="@control">@field.Title</label>
+                        @if (field.Choice || field.Kind == TechnicalValueKind.Boolean)
+                        {
+                            <select id="@control" class="ds-select" @bind="prop.Value" @bind:after="ApplyFiltersAsync">
+                                <option value="">Todos</option>
+                                @if (field.Choice) { @foreach (var option in field.Options) { <option value="@option.Key">@option.Label</option> } }
+                                else { <option>Sí</option><option>No</option> }
+                            </select>
+                        }
+                        else if (field.Numeric)
+                        {
+                            <div class="inv-number">
+                                <select class="ds-select" aria-label="Comparar @field.Label" @bind="prop.Minimum" @bind:after="ApplyFiltersAsync"><option value="false">Exacto</option><option value="true">Desde</option></select>
+                                <input id="@control" class="ds-input" type="number" step="@(field.Kind == TechnicalValueKind.Integer ? "1" : "any")" min="@field.Min?.ToString(CultureInfo.InvariantCulture)" max="@field.Max?.ToString(CultureInfo.InvariantCulture)" placeholder="@field.Unit" value="@prop.Value" @onchange="async e => { prop.Value=e.Value?.ToString()??string.Empty; await ApplyFiltersAsync(); }" aria-invalid="@(!prop.Valid ? "true" : null)" />
+                            </div>
+                            @if (field.Min != null || field.Max != null) { <small class="ds-help">Mín. @(field.Min?.ToString("0.####") ?? "sin límite") · Máx. @(field.Max?.ToString("0.####") ?? "sin límite")</small> }
+                            @if (!prop.Valid) { <small role="alert" class="ds-error-text">Valor fuera del rango permitido.</small> }
+                        }
+                        else
+                        {
+                            <input id="@control" class="ds-input" type="@(field.Kind==TechnicalValueKind.Date?"date":"text")" value="@prop.Value" @oninput="async e => { prop.Value=e.Value?.ToString()??string.Empty; await DebouncedRefreshAsync(); }" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (AnyFilterActive)
+        {
+            <div class="inv-applied">
+                @if (FilterCategory is {} branch)
+                {
+                    <button type="button" class="btn btn-soft" aria-label="Quitar categoría @branch.Path" @onclick="() => ChooseCategory(string.Empty)"><AppIcon Name="@CategoryIcons.Resolve(branch)" />@branch.Path<AppIcon Name="x" /></button>
+                }
+                @foreach (var chip in Chips())
+                {
+                    <button type="button" class="btn btn-soft" aria-label="Quitar @chip.Text" @onclick="() => RemoveChip(chip)">@chip.Text<AppIcon Name="x" /></button>
+                }
+                @ClearButton
+            </div>
+        }
+        @if (filterNotice != null) { <p role="status" class="inv-notice">@filterNotice</p> }
+        @if (hiddenMatches > 0 && !loading)
+        {
+            <div class="inv-notice" role="status">Coincidencias ocultas por filtros · @hiddenMatches <button type="button" class="btn btn-ghost" @onclick="RevealAll">Ver todas</button></div>
         }
     </div>
 
@@ -81,9 +125,25 @@
                     <button type="button" class="ds-tab" aria-pressed="@(showDrafts ? "true" : "false")" disabled="@(!interactiveReady)" @onclick="() => SwitchRegistrationListAsync(true)">Borradores</button>
                 </nav>
                 <p class="inv-list__count" role="status">@CountText</p>
-                <p class="inv-list__sort"><AppIcon Name="arrow-up-down" />Ordenados por código</p>
+                <button type="button" class="btn btn-secondary inv-columns" popovertarget="inventory-columns" disabled="@(!interactiveReady)"><AppIcon Name="columns" />Columnas</button>
+                <div popover="auto" id="inventory-columns" class="inv-columns-panel" role="dialog" aria-label="Columnas visibles">
+                    <div class="inv-columns-head"><strong>Columnas visibles</strong><button type="button" class="ds-icon-button" popovertarget="inventory-columns" popovertargetaction="hide" aria-label="Cerrar columnas"><AppIcon Name="close" /></button></div>
+                    <p class="ds-help">Código, activo y serie siempre visibles.</p>
+                    @if (userKey != null)
+                    {
+                        <p class="ds-help">Se guarda en su cuenta por categoría y tipo de vista.</p>
+                    }
+                    @foreach (var column in AvailableColumns())
+                    {
+                        <label class="ds-check"><input type="checkbox" disabled="@(!ColumnsReady)" checked="@visible.Contains(column.Key)" @onchange="() => ToggleColumn(column.Key)" />@column.Value</label>
+                    }
+                </div>
             </div>
 
+            @if (columnError != null)
+            {
+                <div role="alert" class="inv-notice">@columnError <button type="button" class="btn btn-secondary" @onclick="RetryColumns">Reintentar</button></div>
+            }
             @if (error is not null)
             {
                 <div class="ds-alert ds-alert--danger inv-list__alert" role="alert"><AppIcon Name="circle-alert" /><span>@error</span>@if (rows.Count == 0 && !loading) { <button type="button" class="btn btn-secondary" disabled="@(!interactiveReady)" @onclick="RefreshAsync"><AppIcon Name="refresh-cw" />Reintentar</button> }</div>
@@ -113,10 +173,17 @@
             }
             else if (rows.Count > 0)
             {
-                <div class="inv-table-scroll">
-                    <table class="inv-table">
+                var columns = Columns;
+                <div class="inv-table-scroll" tabindex="0" role="region" aria-label="Tabla de inventario">
+                    <table class="inv-table" style="@($"--additional:{columns.Count}")">
                         <caption class="sr-only">@(showDrafts ? "Borradores" : "Equipos definitivos") · @CountText</caption>
-                        <thead><tr><th scope="col" class="inv-col-code">Código</th><th scope="col" class="inv-col-asset">Activo</th><th scope="col" class="inv-col-company">Empresa propietaria</th><th scope="col" class="inv-col-company">Empresa usuaria</th><th scope="col" class="inv-col-extra">Categoría</th><th scope="col" class="inv-col-extra">Área</th><th scope="col" class="inv-col-extra">Responsable</th><th scope="col" class="inv-col-state">Condición</th><th scope="col" class="inv-col-state">Disponibilidad</th><th scope="col" class="inv-col-actions"><span class="sr-only">Acciones</span><span aria-hidden="true">Acciones</span></th></tr></thead>
+                        <thead><tr>
+                            <th scope="col" class="inv-col-code" aria-sort="@(string.IsNullOrWhiteSpace(search)?"ascending":null)">Código <AppIcon Name="arrow-up" /></th>
+                            <th scope="col" class="inv-col-asset">Activo</th>
+                            <th scope="col" class="inv-col-serial">N.º de serie</th>
+                            @foreach (var column in columns) { <th scope="col">@column.Value</th> }
+                            <th scope="col" class="inv-col-actions">Acciones</th>
+                        </tr></thead>
                         <tbody>
                             @for (var i = 0; i < rows.Count; i++)
                             {
@@ -134,17 +201,22 @@
                                                 <span class="inv-asset__code">@row.Code</span>
                                                 <strong class="inv-asset__name">@row.Name</strong>
                                                 @if (model.Length > 0) { <span class="inv-asset__model">@model</span> }
-                                                <span class="inv-asset__extra"><span>@row.CategoryPath</span><span>Área: @(row.Area ?? "sin registrar")</span><span>Responsable: @(row.Responsible ?? "sin asignar")</span></span>
+                                                @if (!visible.Contains("categoryPath")) { <span class="inv-asset__model">@row.CategoryPath</span> }
+                                                <span class="inv-asset__extra">Serie · @row.SerialDisplay</span>
+                                                @if (row.Match != null) { <small class="inv-match">@row.Match</small> }
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="inv-col-company">@Value(row.OwnerCompany, "Sin registrar")</td>
-                                    <td class="inv-col-company">@Value(row.UsingCompany, "Sin registrar")</td>
-                                    <td class="inv-col-extra">@row.CategoryPath</td>
-                                    <td class="inv-col-extra">@Value(row.Area, "Sin área")</td>
-                                    <td class="inv-col-extra">@Value(row.Responsible, "Sin asignar")</td>
-                                    <td class="inv-col-state">@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)</td>
-                                    <td class="inv-col-state">@if (!showDrafts) { <AssetAvailabilityBadge Occupied="row.IsOccupied" /> } else { <span class="inv-muted">No aplica</span> }</td>
+                                    <td class="inv-col-serial">@row.SerialDisplay</td>
+                                    @foreach (var column in columns)
+                                    {
+                                        <td>
+                                            @if (column.Key=="condition") { @PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition) }
+                                            else if (column.Key=="availability" && !showDrafts) { <AssetAvailabilityBadge Occupied="row.IsOccupied" /> }
+                                            else if (column.Key=="availability") { <span class="inv-muted">No aplica</span> }
+                                            else { @ColumnValue(row,column.Key) }
+                                        </td>
+                                    }
                                     <td class="inv-col-actions">
                                         <div class="inv-actions">
                                             <button type="button" class="ds-icon-button inv-open" data-equipment-id="@row.Id" disabled="@(!interactiveReady)" title="@(showDrafts ? "Retomar borrador" : "Ver expediente")" @onclick:stopPropagation="true" @onclick="() => OpenAsync(row.Id)"><AppIcon Name="@(showDrafts ? "pencil" : "eye")" /><span class="sr-only">@(showDrafts ? "Retomar borrador" : "Ver expediente") de @row.Code</span></button>
@@ -162,7 +234,7 @@
                         var row = rows[i];
                         var index = i;
                         <li @key="row.Id" class="@(details?.Id == row.Id ? "is-selected" : null)">
-                            <InventoryAssetCard Row="row" Detailed="true" Action="@(showDrafts ? "Retomar borrador" : "Ver expediente")"
+                            <InventoryAssetCard Row="row" Detailed="true" Columns="columns" Action="@(showDrafts ? "Retomar borrador" : "Ver expediente")"
                                 PhotoIcon="@CategoryIconFor(row)" Draft="showDrafts" Disabled="@(!interactiveReady)" Selected="OpenAsync"
                                 Condition="@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)"
                                 Menu="@(showDrafts ? null : MenuButton(row, index))" />
@@ -176,7 +248,7 @@
                     @for (var i = 0; i < rows.Count; i++)
                     {
                         var row = rows[i];
-                        <div @key="row.Id" id="@($"inv-menu-{row.Id}")" popover="auto" class="ds-menu__panel inv-row-menu" style="@($"position-anchor:--inv-row-{i}")">
+                        <div @key="row.Id" id="@($"inv-menu-{row.Id}")" popover="auto" class="ds-menu__panel inv-row-menu" style="@($"--menu-anchor:--inv-row-{i}")">
                             <button type="button" class="ds-menu__item" popovertarget="@($"inv-menu-{row.Id}")" popovertargetaction="hide" disabled="@(!interactiveReady)" @onclick="() => OpenAsync(row.Id)"><AppIcon Name="eye" />Ver expediente</button>
                             <a class="ds-menu__item" href="@($"asignaciones?equipo={row.Id}")"><AppIcon Name="assignment" />Gestionar asignación</a>
                             @if (canWrite) { <button type="button" class="ds-menu__item" popovertarget="@($"inv-menu-{row.Id}")" popovertargetaction="hide" disabled="@(!interactiveReady)" @onclick="() => EditFromListAsync(row.Id)"><AppIcon Name="pencil" />Editar expediente</button> }
@@ -207,7 +279,7 @@
                         else
                         {
                             <div class="inventory-workbench__detail-photo inventory-workbench__detail-photo--empty">
-                                <AppIcon Name="@(categorySchema?.Category.Icon??CategoryIcon(selectedCategory))" />
+                                <AppIcon Name="@(CategoryIcons.Resolve(categorySchema?.Category))" />
                                 <span>@(string.IsNullOrWhiteSpace(details.PhotoUrl) ? "Sin fotografía registrada" : "Fotografía no disponible")</span>
                                 @if (!string.IsNullOrWhiteSpace(details.PhotoUrl)) { <button type="button" class="btn btn-secondary" @onclick="RetryPrincipalPhoto">Reintentar foto</button> }
                             </div>
@@ -215,7 +287,7 @@
                         <div class="inventory-workbench__detail-identity">
                             <h3 id="equipment-detail-title">@details.Input.Name</h3>
                             <p class="inventory-workbench__detail-code"><span>Código</span><strong>@details.Input.Code</strong></p>
-                            <p class="inventory-workbench__detail-category">@CategoryLabel</p>
+                            <p class="inventory-workbench__detail-category"><AppIcon Name="@CategoryIcons.Resolve(categorySchema?.Category)" /> @CategoryLabel</p>
                             <div class="inventory-workbench__condition-summary"><div><span>Condición física</span>@ConditionBadge(null, details.Input.PhysicalCondition)</div><div><span>Condición operativa</span>@ConditionBadge(null, details.Input.OperationalCondition)</div></div>
                         </div>
                     </div>
@@ -224,7 +296,8 @@
                     @if (detailTab == 0)
                     {
                         <h3>Identificación</h3>
-                        <dl class="inventory-workbench__summary-facts">@if(HasKind(FormKinds.Brand)||details.Input.Brand is not null){<div><dt>Marca</dt><dd>@(details.Input.Brand??"No registrada")</dd></div>}@if(HasKind(FormKinds.Model)||details.Input.Model is not null){<div><dt>Modelo</dt><dd>@(details.Input.Model??"No registrado")</dd></div>}@if(HasKind(FormKinds.Serial)||details.Input.Serial is not null){<div><dt>Número de serie</dt><dd>@(details.Input.Serial??"No registrado")</dd></div>}</dl>
+                        @if (SerialCandidates.Any()) { <p class="ds-alert ds-alert--info">Posible serie en características · @string.Join(", ", SerialCandidates). Los valores se conservan por separado.</p> }
+                        <dl class="inventory-workbench__summary-facts">@if(HasKind(FormKinds.Brand)||details.Input.Brand is not null){<div><dt>Marca</dt><dd>@(details.Input.Brand??"No registrada")</dd></div>}@if(HasKind(FormKinds.Model)||details.Input.Model is not null){<div><dt>Modelo</dt><dd>@(details.Input.Model??"No registrado")</dd></div>}<div><dt>N.º de serie</dt><dd>@AssetSerial.Display(details.Input.Serial,details.Input.SerialStatus)</dd></div></dl>
                         @if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />}
                     }
                     else if (detailTab == 1) {
@@ -302,6 +375,22 @@
                     <label for="asset-name">Nombre descriptivo <span class="technical-preview__required" aria-hidden="true">*</span><span class="sr-only"> requerido para finalizar</span></label>
                     <input id="asset-name" type="text" autocomplete="off" maxlength="200" @bind="assetName" @bind:event="oninput" />
                 </div>
+                <div class="field">
+                    <label for="asset-serial">N.º de serie @(categorySchema?.Fields.Any(d=>d.ControlKind==FormKinds.Serial && d.IsRequired && d.IsActive)==true ? "(obligatorio)" : "")</label>
+                    <input id="asset-serial" type="text" maxlength="160" autocomplete="off" @bind="common.Serial" @bind:event="oninput" @bind:after="SerialChanged" @onblur="CheckSerialAsync" />
+                    @if (serialWarning != null) { <small role="status">@serialWarning</small> }
+                    @if (SerialCandidates.Any()) { <small>Posible serie en características · @string.Join(", ", SerialCandidates). Revise antes de guardar.</small> }
+                </div>
+                <div class="field">
+                    <label for="asset-serial-state">Estado de serie</label>
+                    <select id="asset-serial-state" value="@SerialSelection" @onchange="SetSerialState">
+                        <option value="unrecorded" disabled="@string.IsNullOrWhiteSpace(common.Serial)">Registrado</option>
+                        <option value="pending">Pendiente</option>
+                        <option value="not-applicable" disabled="@(!string.IsNullOrWhiteSpace(common.Serial))">Sin serie</option>
+                        <option value="illegible" disabled="@(!string.IsNullOrWhiteSpace(common.Serial))">Ilegible</option>
+                    </select>
+                    @if (!string.IsNullOrWhiteSpace(common.Serial)) { <small>Vacíe el número para marcar Sin serie o Ilegible.</small> }
+                </div>
             </div>
         </fieldset>
         }
@@ -353,7 +442,7 @@
                 </fieldset>
                 }
 
-                @if(activeTab==1){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
+                @if(activeTab==1){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields.Where(d => d.ControlKind != FormKinds.Serial).ToArray() ?? [])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
 
                 @if (activeTab == 2)
                 {
@@ -379,7 +468,7 @@
                 }
             </div>
         }
-        @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields??[])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
+        @if(quick&&selectedCategory!=""){<ConfiguredAssetFields Definitions="@(categorySchema?.Fields.Where(d => d.ControlKind != FormKinds.Serial).ToArray() ?? [])" Input="specificInput" Changed="SpecificChanged" ValidationMessage="error" />}
         else if (selectedCategory == "" && activeTab != 0 && !quick)
         {
             <p class="technical-preview__hint">Seleccione una categoría en Identificación para completar esta sección.</p>
@@ -475,7 +564,7 @@
     private int characteristicRevision;
     private EquipmentInput specificInput=new(){ExplicitSpecificWrites=true};
     private bool HasKind(string kind)=>categorySchema?.Fields.Any(f=>f.IsActive&&f.ControlKind==kind)==true;
-    private string CategoryIconFor(EquipmentRow row)=>categoryOptions.FirstOrDefault(c=>c.Id==row.CategoryId)?.Icon??CategoryIcon(CategoryKey(row.Category));
+    private string CategoryIconFor(EquipmentRow row)=>CategoryIcons.Resolve(categoryOptions.FirstOrDefault(c=>c.Id==row.CategoryId));
     private string mainCategory="";
     private CategoryItem? MainCategory=>categoryOptions.FirstOrDefault(c=>c.Id.ToString()==mainCategory);
     // Assets go in a final category: a draft kept in a main category that later gained subcategories must choose one.
@@ -523,6 +612,7 @@
     protected override async Task OnInitializedAsync()
     {
         if (!RendererInfo.IsInteractive) return;
+        if (Authentication != null) userKey = (await Authentication).User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         canWrite = await Inventory.CanWriteAsync();
         try{categoryOptions=await CategoryCatalog.ListAsync();}catch{ /* List feedback reports migration/connection failure. */ }
         await RefreshAsync();
@@ -542,6 +632,7 @@
             await uiModule.InvokeVoidAsync("observeFilters", filterPanel, dotNetRef);
             await InvokeAsync(StateHasChanged);
         }
+        await LoadColumns();
         if (detailCloseRequested && uiModule is not null)
         {
             await uiModule.InvokeVoidAsync("closeDetail", detailPanel, listPanel);
@@ -580,14 +671,17 @@
 
     private async Task RefreshAsync()
     {
+        searchDelay?.Cancel();
         listQuery?.Cancel();listQuery?.Dispose();listQuery = new CancellationTokenSource();
         var token = listQuery.Token;var sequence = ++listSequence;
         loading = true;
+        hiddenMatches = 0;
         try
         {
             var scope = new InventoryScope(Guid.TryParse(ownerCompanyFilter,out var owner) ? owner : null,ownerCompanyFilter=="none",Guid.TryParse(usingCompanyFilter,out var user) ? user : null,usingCompanyFilter=="none",areaFilter,workerFilter,availabilityFilter,freeFunctional);
-            var result = await Inventory.ListAsync(search, categoryFilter, conditionFilter, currentPage, token, showDrafts, scope);
+            var result = await Inventory.ListAsync(search, categoryFilter, conditionFilter, currentPage, token, showDrafts, scope, criteria: Criteria());
             if (sequence != listSequence) return;
+            hiddenMatches = result.Hidden;
             rows = result.Rows;
             total = result.Total;
             statistics = result.Statistics;
@@ -600,10 +694,11 @@
 
     private async Task DebouncedRefreshAsync()
     {
+        ++listSequence; listQuery?.Cancel(); loading = true; hiddenMatches = 0;
         searchDelay?.Cancel();
         searchDelay?.Dispose();
         var delay = searchDelay = new CancellationTokenSource();
-        try { await Task.Delay(250, delay.Token); currentPage = 0; await RefreshAsync(); }
+        try { await Task.Delay(250, delay.Token); if (delay.IsCancellationRequested) return; currentPage = 0; await RefreshAsync(); }
         catch (OperationCanceledException) { }
     }
 
@@ -617,6 +712,7 @@
     {
         showDrafts = draftsOnly;
         if (draftsOnly) { workerFilter = null;availabilityFilter = null;freeFunctional = false; }
+        ResetProperties();
         search = categoryFilter = conditionFilter = "";
         currentPage = 0;
         BackToList();
@@ -629,13 +725,14 @@
         await RefreshAsync();
     }
 
-    private async Task ClearFiltersAsync()
+    private void ResetFilters()
     {
+        ResetProperties();
         search = categoryFilter = conditionFilter = "";
         ownerCompanyFilter = usingCompanyFilter = "";areaFilter = workerFilter = null;availabilityFilter = null;freeFunctional = false;
-        currentPage = 0;
-        await RefreshAsync();
     }
+
+    private async Task ClearFiltersAsync() { ResetFilters(); await ApplyFiltersAsync(); }
 
     private async Task SetAvailabilityAsync(EquipmentAvailability? value) { showDrafts = false;availabilityFilter = value;freeFunctional = false;currentPage = 0;await RefreshAsync(); }
     private async Task AvailabilityChangedAsync() { freeFunctional = false;await ApplyFiltersAsync(); }
@@ -788,22 +885,21 @@
     // ---- Listado: filtros, accesos rápidos y acciones por fila ----
     [Parameter] public bool TestEnvironment { get; set; }
     private ElementReference filterPanel;
-    private bool compactFilters, filtersOpen;
-    private int MoreActiveFilters => (usingCompanyFilter != "" ? 1 : 0) + (areaFilter is null ? 0 : 1) + (workerFilter is null ? 0 : 1) + (availabilityFilter is null ? 0 : 1);
+    private bool filtersOpen;
+    private int MoreActiveFilters => (serialFilter != "" ? 1 : 0) + (usingCompanyFilter != "" ? 1 : 0) + (areaFilter is null ? 0 : 1) + (workerFilter is null ? 0 : 1) + (availabilityFilter is null ? 0 : 1);
     private int AllActiveFilters => MoreActiveFilters + (ownerCompanyFilter != "" ? 1 : 0) + (categoryFilter != "" ? 1 : 0) + (conditionFilter != "" ? 1 : 0);
     private bool AnyFilterActive => AllActiveFilters > 0 || !string.IsNullOrWhiteSpace(search) || freeFunctional;
     private string CountText => loading && statistics is null && rows.Count == 0 ? "Consultando equipos…"
         : total > InventoryService.PageSize ? $"Mostrando {currentPage * InventoryService.PageSize + 1}–{currentPage * InventoryService.PageSize + rows.Count} de {total} {CountLabel(total)}"
         : $"{total} {CountLabel(total)}";
 
-    // The filter block collapses by width, not by CSS: hiding an ancestor of CategoryPicker's native popover
-    // blocks WebKit 26, so the fields are removed and re-created instead. Their values stay in these fields.
     [JSInvokable]
-    public Task SetCompactFilters(bool compact)
+    public async Task SetInventoryView(string mode)
     {
-        if (compactFilters == compact) return Task.CompletedTask;
-        compactFilters = compact;
-        return InvokeAsync(StateHasChanged);
+        if (mode is not ("desktop" or "tablet" or "cards")) return;
+        viewKnown = true;
+        view = mode;
+        await LoadColumns();
     }
 
     private RenderFragment FilterToggle(string label, int count) =>
@@ -814,14 +910,19 @@
         </button>;
 
     private RenderFragment PrimaryFilters => @<div class="inv-filters__primary">
+        @if (view != "cards" || filtersOpen)
+        {
         <div class="ds-field">
             <label class="ds-label" for="inventory-company">Empresa propietaria</label>
             <select id="inventory-company" class="ds-select" disabled="@(!interactiveReady)" @bind="ownerCompanyFilter" @bind:after="ApplyFiltersAsync"><option value="">Todas, incluida sin registrar</option><option value="none">Sin empresa registrada</option>@foreach (var company in companyOptions) { <option value="@company.Id">@company.Name @(company.Active ? "" : "(inactiva)")</option> }</select>
         </div>
-        <div class="ds-field">
+        }
+        <div class="ds-field inv-category">
             <label class="ds-label" id="inventory-category-label" for="inventory-category">Categoría</label>
-            <CategoryPicker Id="inventory-category" LabelId="inventory-category-label" Items="categoryOptions" Mode="CategoryPickerMode.Filter" Disabled="@(!interactiveReady)" @bind-Value="categoryFilter" @bind-Value:after="ApplyFiltersAsync" />
+            <CategoryPicker Id="inventory-category" LabelId="inventory-category-label" Items="categoryOptions" Mode="CategoryPickerMode.Filter" Drafts="showDrafts" Disabled="@(!interactiveReady)" Value="@categoryFilter" ValueChanged="ChooseCategory" />
         </div>
+        @if (view != "cards" || filtersOpen)
+        {
         <div class="ds-field">
             <label class="ds-label" for="inventory-condition">Condición</label>
             <select id="inventory-condition" class="ds-select" disabled="@(!interactiveReady || showDrafts)" @bind="conditionFilter" @bind:after="ApplyFiltersAsync">
@@ -829,15 +930,13 @@
                 @foreach (var option in conditionOptions) { <option value="@option.Value">@option.Label</option> }
             </select>
         </div>
+        }
     </div>;
     private RenderFragment ClearButton =>
         @<button type="button" class="btn btn-secondary inv-filters__clear" disabled="@(!interactiveReady)" @onclick="ClearFiltersAsync"><AppIcon Name="rotate-ccw" />Limpiar<span class="sr-only"> filtros</span></button>;
 
     private RenderFragment MenuButton(EquipmentRow row, int index) =>
         @<span class="ds-menu" style="@($"anchor-name:--inv-row-{index}")"><button type="button" class="ds-icon-button inv-menu-button" data-equipment-menu="@row.Id" popovertarget="@($"inv-menu-{row.Id}")" disabled="@(!interactiveReady)" aria-label="@($"Más acciones de {row.Code}")" title="Más acciones" @onclick:stopPropagation="true"><AppIcon Name="ellipsis-vertical" /></button></span>;
-
-    private static RenderFragment Value(string? value, string empty) =>
-        @<span class="@(string.IsNullOrWhiteSpace(value) ? "inv-muted" : null)">@(string.IsNullOrWhiteSpace(value) ? empty : value)</span>;
 
     private async Task EditFromListAsync(Guid id)
     {
@@ -866,30 +965,6 @@
         ({ } brand, null) => brand,
         (null, { } model) => model,
         _ => ""
-    };
-
-    private static string CategoryKey(string category) => category switch
-    {
-        "Computadora de escritorio" => "desktop",
-        "Laptop" => "laptop",
-        "Monitor" => "monitor",
-        "Cámara" => "camera",
-        "Disco externo" => "external-disk",
-        "Periférico" => "peripheral",
-        "Equipo de grabación" => "recording",
-        _ => "other"
-    };
-
-    private static string CategoryIcon(string category) => category switch
-    {
-        "desktop" => "desktop",
-        "laptop" => "laptop",
-        "monitor" => "monitor",
-        "camera" => "camera",
-        "external-disk" => "disk",
-        "peripheral" => "peripheral",
-        "recording" => "recording",
-        _ => "device"
     };
 
     private static string DetailShortLabel(int index) => index switch
@@ -959,6 +1034,7 @@
         assetCode = assetName = null;
         autoCode=true;
         common = new CommonDraft();
+        serialEdited = false; serialWarning = null;
         drafts.Clear();
         dirty = false;
         activeTab = detailTab = 0;
@@ -980,6 +1056,7 @@
             editingIsDraft = details.IsDraft; draftKey = id; draftRevision = details.RegistrationRevision; readiness = null;
             detailTab = 0;
             var input = details.Input;
+            serialEdited = false; serialWarning = null;
             categoryOptions=await CategoryCatalog.ListAsync();
             selectedCategory = input.CategoryId?.ToString()??categoryOptions.FirstOrDefault(c=>c.Name==details.Input.Category)?.Id.ToString()??input.Category;
             if(!Guid.TryParse(selectedCategory,out _))selectedCategory=categoryOptions.FirstOrDefault(c=>c.Code.Equals(input.Category,StringComparison.OrdinalIgnoreCase))?.Id.ToString()??selectedCategory;
@@ -1040,7 +1117,37 @@
         input.PendingFields.Contains(field) ? "pending" :
         input.NotApplicableFields.Contains(field) ? "not-applicable" : "unrecorded";
 
-    private void OnSerialStatusChanged() { if (common.SerialState == "not-applicable") common.Serial = null; }
+    private bool serialEdited;
+    private string? serialWarning;
+    private string SerialSelection => common.SerialState == "unrecorded" && string.IsNullOrWhiteSpace(common.Serial) ? "pending" : common.SerialState;
+    private IEnumerable<string> SerialCandidates => (categorySchema?.Fields ?? [])
+        .Where(d => d.ControlKind == FormKinds.Simple && AssetSerial.IsCandidate(d.Label))
+        .SelectMany(d => specificInput.Characteristics.Concat(specificInput.CharacteristicGroups.SelectMany(g => g.Rows).SelectMany(r => r.Values))
+            .Where(v => v.Key == d.Key && !string.IsNullOrWhiteSpace(v.Value)).Select(v => $"{d.Label} · {v.Value}"));
+    private void SerialChanged()
+    {
+        serialEdited = dirty = true;
+        serialWarning = null;
+        common.SerialState = "unrecorded";
+    }
+    private void SetSerialState(ChangeEventArgs e)
+    {
+        serialEdited = dirty = true;
+        common.SerialState = e.Value?.ToString() ?? "pending";
+    }
+    private async Task CheckSerialAsync()
+    {
+        var number = common.Serial?.Trim();
+        var id = editingId;
+        if (string.IsNullOrEmpty(number)) return;
+        try
+        {
+            var duplicate = await Inventory.SerialExistsAsync(number, id);
+            if (editingId == id && number == common.Serial?.Trim())
+                serialWarning = duplicate ? "Otro activo tiene esta serie. Verifique el número y el código interno." : null;
+        }
+        catch { serialWarning = "No se pudo comprobar si la serie está repetida."; }
+    }
     private void OnLocationStatusChanged()
     {
         if (common.LocationState == "not-applicable") { common.Location = null; common.City = null; }
@@ -1112,13 +1219,13 @@
                 Observation = selectedCategory == "" ? null : Current.Notes,
                 PendingFields = pending.ToList(), NotApplicableFields = notApplicable.ToList()
             };
-            input.Brand=specificInput.Brand;input.Model=specificInput.Model;input.Serial=specificInput.Serial;input.SerialStatus=specificInput.SerialStatus;
+            input.Brand=specificInput.Brand;input.Model=specificInput.Model;
             input.ProcessorManufacturer=specificInput.ProcessorManufacturer;input.ProcessorModel=specificInput.ProcessorModel;input.ProcessorName=specificInput.ProcessorName;input.TotalRamGb=specificInput.TotalRamGb;input.RamModulesComplete=specificInput.RamModulesComplete;input.RamModules=specificInput.RamModules;input.StorageUnits=specificInput.StorageUnits;input.OperatingSystem=specificInput.OperatingSystem;input.ExpectedTechnicalRevision=specificInput.ExpectedTechnicalRevision;
-            input.ExplicitSpecificWrites=true;input.SpecificWrites=specificInput.SpecificWrites;input.Characteristics=specificInput.Characteristics;input.CharacteristicGroups=specificInput.CharacteristicGroups;
+            input.ExplicitSpecificWrites=true;input.SpecificWrites=serialEdited ? specificInput.SpecificWrites.Append(FormKinds.Serial).Distinct().ToList() : specificInput.SpecificWrites;input.Characteristics=specificInput.Characteristics;input.CharacteristicGroups=specificInput.CharacteristicGroups;
             var wasEditing = editingId is not null;
             var savedId = editingIsDraft ? await Inventory.SaveDraftAsync(input, draftKey, draftRevision) : await Inventory.SaveAsync(input, editingId);
             editingId = savedId; // Capture before any refresh: retry must update this same equipment.
-            committed = true; dirty = false;
+            committed = true; dirty = false; serialEdited = false;
             if (!editingIsDraft) { common.VerifyNow = false; common.VerifiedBy = null; Current.Notes = null; Current.IsDirty = false; }
             else { readiness = await Inventory.GetRegistrationReadinessAsync(savedId); draftRevision = readiness.Revision; }
             originalPhysical = CleanForm(common.PhysicalCondition); originalOperational = CleanForm(common.OperationalCondition);
@@ -1141,7 +1248,8 @@
             try { conditionOptions = await Inventory.GetConditionOptionsAsync(); }
             catch { /* The saved equipment remains committed; the next visit refreshes filter options. */ }
             search = assetCode?.Trim()??"";
-            categoryFilter = conditionFilter = "";
+            ResetProperties(); categoryFilter = conditionFilter = "";
+            try { categoryOptions = await CategoryCatalog.ListAsync(); } catch { }
             currentPage = 0;
             await RefreshAsync();
             if (editingIsDraft)
@@ -1198,6 +1306,7 @@
             await Inventory.FinalizeRegistrationAsync(id, draftRevision);
             editingIsDraft = false;
             await CloseDialogAsync();
+            try { categoryOptions = await CategoryCatalog.ListAsync(); } catch { }
             showDrafts = false; search = assetCode ?? ""; currentPage = 0;
             await RefreshAsync();
             success = "Registro definitivo completado con fotografía principal confirmada.";

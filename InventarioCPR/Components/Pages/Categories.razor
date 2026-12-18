@@ -84,7 +84,7 @@
                             @if(!write&&ready){<p class="ds-help cat-editor__readonly"><AppIcon Name="info" />Su cuenta puede consultar las fichas, pero no modificarlas.</p>}
                             <div class="ds-field">
                                 <label class="ds-label" for="category-name">Nombre de la @(IsSub?"subcategoría":"categoría") <span class="ds-required" aria-hidden="true">*</span></label>
-                                <input id="category-name" class="ds-input" @ref="nameInput" required maxlength="100" aria-describedby="@(error is not null&&!PrefixError?"category-name-error":null)" aria-invalid="@(error is not null&&!PrefixError?"true":null)" @bind="name" @bind:event="oninput" />
+                                <input id="category-name" class="ds-input" @ref="nameInput" required maxlength="100" aria-describedby="@(error is not null&&!PrefixError?"category-name-error":null)" aria-invalid="@(error is not null&&!PrefixError?"true":null)" @bind="name" @bind:event="oninput" @bind:after="SuggestIcon" />
                                 @if(error is not null&&!PrefixError){<p id="category-name-error" class="ds-error-text" role="alert">@error</p>}
                             </div>
                             <div class="ds-field">
@@ -96,6 +96,15 @@
                                 <label class="ds-label" for="category-description">Descripción <span class="cat-editor__optional">(opcional)</span></label>
                                 <textarea id="category-description" class="ds-textarea" rows="2" maxlength="2000" @bind="description"></textarea>
                             </div>
+                            <div class="ds-field">
+                                <span class="ds-label">Icono</span>
+                                <div class="cat-symbol">
+                                    <span class="cat-editor__icon"><AppIcon Name="@PreviewIcon" /></span>
+                                    <span>@CategoryIcons.Catalog.First(x => x.Key == PreviewIcon).Name</span>
+                                    <button type="button" id="category-icon" class="btn btn-secondary" @onclick="PickIcon">@(manualIcon ? "Cambiar" : "Elegir icono")</button>
+                                    <button type="button" class="btn btn-ghost" @onclick="ResetIcon">Restablecer</button>
+                                </div>
+                            </div>
                             <details class="ds-disclosure" open="@PrefixError">
                                 <summary><AppIcon Name="settings" /><span>Configuración avanzada</span><AppIcon Name="chevron-down" /></summary>
                                 <div class="ds-disclosure__body">
@@ -103,10 +112,6 @@
                                         <div class="ds-field">
                                             <label class="ds-label" for="category-prefix">Prefijo para códigos de activos <span class="cat-editor__optional">(opcional)</span></label>
                                             <input id="category-prefix" class="ds-input" maxlength="20" @bind="assetPrefix" aria-describedby="category-prefix-help" aria-invalid="@(PrefixError?"true":null)" />
-                                        </div>
-                                        <div class="ds-field">
-                                            <label class="ds-label" for="category-icon">Icono</label>
-                                            <div class="cat-editor__icon-select"><span class="cat-editor__icon" aria-hidden="true"><AppIcon Name="@icon" /></span><select id="category-icon" class="ds-select" @bind="icon">@foreach(var i in CategoryService.Icons){<option value="@i">@IconLabel(i)</option>}</select></div>
                                         </div>
                                     </div>
                                     <p id="category-prefix-help" class="ds-help">Si se deja vacío se utiliza @(!IsSub?"el prefijo general":"el de la categoría principal o, si no tiene, el general"). Cambiarlo no renumera activos existentes.</p>
@@ -253,7 +258,25 @@
 </div>
 
 <dialog @ref="auxDialog" class="ds-dialog cat-aux" aria-labelledby="aux-title" @oncancel="CloseAux">
-    @if(aux==Aux.Duplicate){
+    @if(aux==Aux.Icons){
+        <div class="ds-dialog__head"><h2 id="aux-title">Elegir icono</h2><button type="button" class="ds-icon-button" aria-label="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
+        <div class="ds-dialog__body">
+            <label class="ds-label" for="icon-query">Buscar icono</label>
+            <input class="ds-input" id="icon-query" type="search" autofocus placeholder="Monitor, silla, plancha…" @bind="iconQuery" @bind:event="oninput" />
+            <div class="cat-gallery">
+                @foreach (var item in IconMatches)
+                {
+                    <button type="button" @key="item.Key" aria-pressed="@(pickedIcon == item.Key ? "true" : "false")" @onclick="() => pickedIcon = item.Key">
+                        <AppIcon Name="@item.Key" />@item.Name
+                        @if (pickedIcon == item.Key) { <AppIcon Name="check" Class="cat-check" /> }
+                    </button>
+                }
+            </div>
+            @if (!IconMatches.Any()) { <p role="status">No hay iconos con ese nombre.</p> }
+        </div>
+        <div class="ds-dialog__foot"><button type="button" class="btn btn-secondary" @onclick="CloseAux">Cancelar</button><button type="button" class="btn btn-primary" @onclick="ApplyIcon">Aplicar</button></div>
+    }
+    else if(aux==Aux.Duplicate){
         <form @onsubmit="DuplicateConfirmed" @onsubmit:preventDefault>
             <div class="ds-dialog__head"><h2 id="aux-title">Duplicar la ficha de «@name»</h2><button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar" title="Cerrar" @onclick="CloseAux"><AppIcon Name="x" /></button></div>
             <div class="ds-dialog__body">
@@ -341,9 +364,9 @@
     private static string Counts(CategoryItem c)=>$"{Plural(c.Definitives,"activo","activos")} · {Plural(c.Drafts,"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";
     private string GroupCounts(CategoryItem c){var subs=categories.Where(s=>s.ParentId==c.Id).ToList();return $"{Plural(subs.Count,"subcategoría","subcategorías")} · {Plural(subs.Sum(s=>s.Definitives),"activo","activos")} · {Plural(subs.Sum(s=>s.Drafts),"borrador","borradores")}{(c.IsActive?"":" · Inactiva")}";}
     // Tree row: icon, full name, number of definitive assets; drafts and status are read out but kept visually quiet.
-    private RenderFragment CatalogButton(CategoryItem c,bool open=false)=>@<button type="button" class="cat-tree__item" disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" title="@(c.IsGroup?GroupCounts(c):Counts(c))" @onclick="()=>SelectCategory(c.Id)"><AppIcon Name="@(c.IsGroup?(open?"folder-open":"folder"):IconOf(c))" /><span class="cat-tree__name">@c.Name</span>@if(!c.IsActive){<span class="ds-badge ds-badge--warning">Inactiva</span>}<span class="cat-tree__meta"><span aria-hidden="true">@(c.IsGroup?categories.Where(s=>s.ParentId==c.Id).Sum(s=>s.Definitives):c.Definitives)</span><span class="sr-only">, @(c.IsGroup?GroupCounts(c):Counts(c))</span></span></button>;
-    private static string IconOf(CategoryItem? c)=>c is null?"folder":c.IsGroup?"folder-tree":c.Icon;
-    private static string IconLabel(string icon)=>icon switch{"inventory"=>"Inventario general","desktop"=>"Computadora de escritorio","laptop"=>"Laptop","monitor"=>"Monitor","camera"=>"Cámara","device"=>"Dispositivo móvil","layers"=>"Capas","folder"=>"Carpeta","disk"=>"Almacenamiento","peripheral"=>"Periférico","recording"=>"Audio y grabación",_=>icon};
+    private RenderFragment CatalogButton(CategoryItem c,bool open=false)=>@<button type="button" class="cat-tree__item" disabled="@(!ready||busy)" aria-pressed="@(id==c.Id?"true":"false")" title="@(c.IsGroup?GroupCounts(c):Counts(c))" @onclick="()=>SelectCategory(c.Id)"><AppIcon Name="@(IconOf(c))" /><span class="cat-tree__name">@c.Name</span>@if(!c.IsActive){<span class="ds-badge ds-badge--warning">Inactiva</span>}<span class="cat-tree__meta"><span aria-hidden="true">@(c.IsGroup?categories.Where(s=>s.ParentId==c.Id).Sum(s=>s.Definitives):c.Definitives)</span><span class="sr-only">, @(c.IsGroup?GroupCounts(c):Counts(c))</span></span></button>;
+    private static string IconOf(CategoryItem? c)=>CategoryIcons.Resolve(c);
+
     private string SelectedTitle=>exists?name:Parent is{} np?$"Nueva subcategoría de {np.Name}":asSubcategory?"Nueva subcategoría":"Nueva categoría";
     private string SelectedKind=>!exists?"Sin guardar":Current is not{} c?"":c.IsGroup?$"Categoría principal · {GroupCounts(c)}":c.ParentId is not null?$"Subcategoría de {c.ParentName} · {Counts(c)}":$"Categoría · {Counts(c)}";
     private void ExpandAll(){closedInSearch.Clear();foreach(var c in categories.Where(c=>c.IsGroup))opened.Add(c.Id);}
@@ -351,11 +374,27 @@
     private RenderFragment SubcategoryActions(CategoryItem main)=>@<div class="cat-children__buttons"><button type="button" class="btn btn-soft" disabled="@(!ready||!write||busy||!main.IsActive)" @onclick="()=>NewCategory(main.Id)"><AppIcon Name="plus" />Agregar subcategoría</button>@if(Movable(main.Id).Any()&&main.IsActive){<button type="button" class="btn btn-secondary" disabled="@(!ready||!write||busy)" aria-expanded="@(showMoveIn?"true":"false")" @onclick="()=>showMoveIn=!showMoveIn"><AppIcon Name="folder-input" />Mover categoría existente</button>}</div>;
     private static string ActionName(string action)=>action switch{"CategorySave"=>"Datos de la categoría guardados","CharacteristicSave"=>"Característica guardada","CharacteristicOrder"=>"Orden de características cambiado","FormBind"=>"Característica agregada o actualizada","CategoryDuplicate"=>"Ficha duplicada","FormImport"=>"Características importadas de otra categoría","LibraryExport"=>"Características guardadas en biblioteca",_=>action};
     // Secondary actions (duplicate, history, move confirmation) share one native dialog.
-    private enum Aux{None,Duplicate,History,Move}
+    private enum Aux{None,Icons,Duplicate,History,Move}
     private Aux aux;private ElementReference auxDialog;private bool showAux,showMoveIn,moveFromForm;
     private CategoryItem? moveItem,moveTarget;private Func<Task>? moveAction;
     private bool AuxOpen=>aux!=Aux.None;
     private bool MoveCarriesOtherChanges=>moveFromForm&&Current is{} c&&(name.Trim()!=c.Name||(description??"")!=(c.Description??"")||icon!=c.Icon||active!=c.IsActive||(assetPrefix??"")!=(c.AssetCodePrefix??""));
+    private string pickedIcon = "", iconQuery = "";
+    private bool manualIcon;
+    private string PreviewIcon => (icon == "inventory" || !CategoryService.Icons.Contains(icon))
+        ? Current?.IsGroup == true ? "folder" : "inventory" : icon;
+    private IEnumerable<CategoryIcon> IconMatches => CategoryIcons.Catalog.Where(item =>
+        item.Synonyms.Prepend(item.Name).Any(word => CategoryPickerTree.Matches(word, iconQuery)));
+    private void SuggestIcon() { if (!manualIcon) icon = CategoryIcons.Suggest(name); }
+    private void PickIcon() { pickedIcon = PreviewIcon; iconQuery = ""; OpenAux(Aux.Icons); }
+    private void ResetIcon() { manualIcon = false; categoryDirty = true; SuggestIcon(); }
+    private async Task ApplyIcon()
+    {
+        if (!write || busy) return;
+        icon = pickedIcon;
+        manualIcon = categoryDirty = true;
+        await CloseAux();
+    }
     private void OpenAux(Aux kind){aux=kind;error=null;if(kind==Aux.Duplicate)copyName="";showAux=true;}
     private async Task CloseAux(){if(ux is not null){try{await ux.InvokeVoidAsync("closeEditor",auxDialog);}catch(JSDisconnectedException){}}aux=Aux.None;moveItem=moveTarget=null;moveAction=null;moveFromForm=false;error=null;}
     // Moving changes where a category appears, so it is always confirmed with its consequences first.
@@ -380,12 +419,12 @@
     private async Task SwitchMode(bool mode){if(mode==libraryMode||!await Leave())return;await Work(async()=>{if(categoryDirty&&exists)await Open(id);else if(categoryDirty){name=code=parent="";description=assetPrefix=null;}if(libraryDirty){if(libraryRevision>0)SetLibrary(library.Single(l=>l.IdentityId==libraryId));else{libraryName=libraryCode="";librarySpec=new();}}categoryDirty=libraryDirty=false;libraryMode=mode;error=null;});}
     private async Task SwitchTab(int next){if(next==tab)return;if(categoryDirty){if(!await Leave())return;await Work(async()=>{await Open(id);tab=next;});}else tab=next;}
     private async Task Refresh(){categories=await Service.ListAsync();library=await Service.LibraryAsync();}
-    private async Task NewCategory(Guid? under=null){if(!await Leave())return;selectedForLibrary.Clear();selectForLibrary=false;id=Guid.NewGuid();request=Guid.NewGuid();name=code="";description=assetPrefix=null;icon="inventory";profile="General";active=true;revision=tab=0;exists=false;fields=[];roots=[];categoryDirty=false;showCatalog=false;error=message=null;parent=under?.ToString()??"";moving="";asSubcategory=under is not null;focusName=true;}
+    private async Task NewCategory(Guid? under=null){if(!await Leave())return;selectedForLibrary.Clear();selectForLibrary=false;id=Guid.NewGuid();request=Guid.NewGuid();name=code="";description=assetPrefix=null;icon="inventory";manualIcon=false;profile="General";active=true;revision=tab=0;exists=false;fields=[];roots=[];categoryDirty=false;showCatalog=false;error=message=null;parent=under?.ToString()??"";moving="";asSubcategory=under is not null;focusName=true;}
     // Starts inside the main category being viewed when it can have subcategories; otherwise the user picks it.
     private async Task NewSubcategory(){var main=Current is{} c?c.ParentId??c.Id:(Guid?)null;var options=ParentOptions(null).ToList();await NewCategory(options.Any(p=>p.Id==main)?main:options.Count==1?options[0].Id:null);if(!exists)asSubcategory=true;}
     private Task OpenSubcategory(Guid sub){selectedForLibrary.Clear();selectForLibrary=false;return Work(()=>Open(sub));}
     private async Task SelectCategory(Guid selected){if(!await Leave())return;selectedForLibrary.Clear();selectForLibrary=false;await Work(async()=>{await Open(selected);if(Current?.IsGroup==true)tab=0;showCatalog=false;});}
-    private async Task Open(Guid selected){if(selected!=id){importSource="";importPreview=null;importChosen.Clear();importError=importMessage=null;}var schema=await Service.SchemaAsync(selected);var c=schema.Category;revealTree=true;if(c.Id!=id)showMoveIn=false;if(tab==3&&c.ParentId is not null)tab=0;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);if(importPreview is{} shown)importPreview=await Service.ImportPreviewAsync(id,shown.SourceId);}
+    private async Task Open(Guid selected){if(selected!=id){importSource="";importPreview=null;importChosen.Clear();importError=importMessage=null;}var schema=await Service.SchemaAsync(selected);var c=schema.Category;revealTree=true;if(c.Id!=id)showMoveIn=false;if(tab==3&&c.ParentId is not null)tab=0;id=c.Id;name=c.Name;code=c.Code;description=c.Description;assetPrefix=c.AssetCodePrefix;icon=c.Icon;manualIcon=true;profile=c.Profile;revision=c.Revision;active=c.IsActive;parent=c.ParentId?.ToString()??"";moving="";asSubcategory=false;exists=true;opened.Add(c.ParentId??c.Id);fields=schema.Fields;roots=fields.Where(f=>f.GroupKey==null).ToList();request=Guid.NewGuid();preview=new(){ExplicitSpecificWrites=true};categoryDirty=false;error=null;audit=await Service.AuditAsync(id);if(importPreview is{} shown)importPreview=await Service.ImportPreviewAsync(id,shown.SourceId);}
     private async Task Work(Func<Task> action){if(busy)return;busy=true;error=message=null;try{await action();}catch(InventoryValidationException e){error=e.Message;}catch(UnauthorizedAccessException){error="Su sesión no permite configurar fichas.";}catch(Exception ex){LogInitializationFailure(ex,"operation");error="No se confirmó la operación. Puede reintentar la misma solicitud.";}finally{busy=false;}}
     private Task SaveCategory()=>Work(SaveCategoryCore);
     private async Task SaveCategoryCore(){await Service.SaveCategoryAsync(new(request,id,revision,code,name,description,icon,profile,active,assetPrefix,Parent?.Id));var created=!exists;await Refresh();await Open(id);var main=created&&parent=="";tab=main||Current?.IsGroup==true?0:1;message=main?"Categoría guardada. Agregue subcategorías aquí o configure su ficha en Características.":Current?.IsGroup==true?"Categoría guardada.":parent==""?"Categoría guardada. Añada las características que necesite.":$"Guardada en «{Parent?.Name}». Añada las características que necesite.";}

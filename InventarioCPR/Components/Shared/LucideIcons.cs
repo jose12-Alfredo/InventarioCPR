@@ -9,6 +9,14 @@ public static class LucideIcons
     public const string Version = "1.32.0";
     public static readonly IReadOnlyDictionary<string, string> Markup = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        // Local line icons for objects not in the bundled set.
+        ["chair"] = """<path d="M6 13V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8M6 16l-1 5m13-5 1 5M6 10h12"/><rect x="4" y="12" width="16" height="4" rx="2"/>""",
+        ["desk"] = """<path d="M2 6h20v3H2zM4 9v11m16-11v11M13 9v7h7m-4-4h1"/>""",
+        ["cleaning"] = """<path d="m13 11 7-9M4 16l5-7 7 5-4 8-10-6ZM7 12l7 5m-7 2 2-3"/>""",
+        ["iron"] = """<path d="M2 18c2-6 7-8 13-8h4l2 8H2Zm17-8-1-4H9a2 2 0 0 0-2 2m-4 7h17m1 3h1v-7"/><path d="M13 12.5h1"/>""",
+        ["vacuum"] = """<circle cx="17" cy="17" r="4"/><path d="M13 17h-2v-4a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v4M11 13V6a3 3 0 0 0-6 0v3L3 19m-2 1h6"/>""",
+        ["grid-categories"] = """<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>""",
+        ["columns"] = """<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>""",
         ["arrow-down"] = "<path d=\"M12 5v14\" /><path d=\"m19 12-7 7-7-7\" />",
         ["arrow-left-right"] = "<path d=\"M8 3 4 7l4 4\" /><path d=\"M4 7h16\" /><path d=\"m16 21 4-4-4-4\" /><path d=\"M20 17H4\" />",
         ["arrow-right"] = "<path d=\"M5 12h14\" /><path d=\"m12 5 7 7-7 7\" />",

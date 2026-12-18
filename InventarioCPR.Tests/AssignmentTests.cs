@@ -59,6 +59,7 @@ public sealed class AssignmentTests
             var principal=await scope.ServiceProvider.GetRequiredService<IUserClaimsPrincipalFactory<AccessUser>>().CreateAsync(user);
             var access=new IdentityInventoryAccess(new Auth(principal),scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Authorization.IAuthorizationService>(),users,scope.ServiceProvider.GetRequiredService<SignInManager<AccessUser>>());
             Assert.True(await access.CanReadAsync());
+            Assert.Equal(user.Id, (await access.RequireReadActorAsync()).Id);
             if(role==InventoryPolicies.Viewer){await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>access.RequireWriteActorAsync());}
             else{Assert.Equal(user.Id,(await access.RequireWriteActorAsync()).Id);Assert.True((await users.RemoveFromRoleAsync(user,role)).Succeeded);await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>access.RequireWriteActorAsync());}
         }
@@ -354,6 +355,7 @@ public sealed class AssignmentTests
         public bool Write=true;public InventoryActor Actor=new(Guid.NewGuid(),"Operador ficticio");
         public Task<bool> CanReadAsync()=>Task.FromResult(true);public Task<bool> CanWriteAsync()=>Task.FromResult(Write);public Task EnsureReadAsync()=>Task.CompletedTask;
         public Task EnsureWriteAsync()=>Write?Task.CompletedTask:throw new UnauthorizedAccessException();
+        public Task<InventoryActor> RequireReadActorAsync()=>Task.FromResult(Actor);
         public Task<InventoryActor> RequireWriteActorAsync()=>Write?Task.FromResult(Actor):throw new UnauthorizedAccessException();
     }
     internal sealed class Fixture:IAsyncDisposable

@@ -616,32 +616,29 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
 .inv-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2) var(--ds-4); margin-top: calc(var(--ds-2) * -1); }
 .inv-notes__write { color: var(--ds-text-secondary); font-size: var(--ds-fs-sm); }
 
-/* Filtros: un solo bloque. Amplio = dos filas; compacto = buscador + Filtros/Limpiar + panel. */
-.inv-filters { display: grid; grid-template-columns: minmax(15rem, 1.5fr) minmax(13rem, 1.2fr) minmax(12rem, 1fr) minmax(12rem, 1fr) auto; align-items: end; gap: var(--ds-3); min-width: 0; padding: var(--ds-4); }
-.inv-filters .ds-field { min-width: 0; margin: 0; }
-/* Wide: the wrappers are transparent, so every field is a cell of the same grid. */
-.inv-filters__head, .inv-filters__primary, .inv-filters__panel { display: contents; }
-.inv-filters__toggle-cell, .inv-filters__clear-cell { display: flex; }
-.inv-filters__toggle-cell .btn, .inv-filters__clear-cell .btn { flex: 1 1 auto; }
-/* Compact: search and Filtros/Limpiar share a row while they fit; the panel lists every filter. */
-.inv-filters.is-compact { grid-template-columns: minmax(0, 1fr); }
-/* Below 80rem of workspace (1280–1440 px screens) the single row would clip the selected option or the
-   placeholder: the search takes its own row and the three selects share the next one with "Más filtros". */
-@container inv-workbench (max-width: 79.99rem) {
-    .inv-filters:not(.is-compact) { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-    .inv-filters:not(.is-compact) .inv-filters__search { grid-column: 1 / -1; }
+/* The category trigger remains mounted even when advanced filters close (WebKit). */
+.inv-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr) auto; align-items:end; gap:var(--ds-3); padding:var(--ds-4); min-width:0; }
+.inv-filters .ds-field { min-width:0; margin:0; }
+.inv-filters__primary { display:contents; }
+.inv-filters__search, .inv-filters__panel, .inv-properties, .inv-applied, .inv-notice { grid-column:1 / -1; min-width:0; }
+.inv-filters__panel, .inv-properties { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:var(--ds-3); align-items:start; }
+.inv-filters__panel { padding-top:var(--ds-3); border-top:1px solid var(--ds-border); }
+.inv-properties { background:color-mix(in srgb,var(--ds-selected) 55%,var(--ds-surface)); border-radius:var(--ds-radius); padding:var(--ds-3); grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); }
+.inv-properties .ds-label { overflow-wrap:anywhere; }
+.inv-number { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:var(--ds-1); }
+.inv-applied { display:flex; flex-wrap:wrap; gap:var(--ds-2); }
+.inv-applied .btn { min-width:0; max-width:100%; text-align:start; white-space:normal; overflow-wrap:anywhere; }
+.inv-applied .btn ::deep .app-icon { flex:none; }
+.inv-notice { margin:0; font-size:var(--ds-fs-sm); color:var(--ds-text-strong); }
+@container inv-workbench (max-width:55.99rem) {
+    .inv-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .inv-filters__primary .inv-category { grid-area:2/1; }
+    .inv-filters__toggle-cell .btn { width:100%; }
 }
-/* Until the page's script measures the block and switches to "Filtros" (the first instant on a phone or
-   tablet), the wide fields stack instead of squeezing into unreadable columns. */
-@container inv-workbench (max-width: 55.99rem) {
-    .inv-filters:not(.is-compact) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+@container inv-workbench (max-width:32rem) {
+    .inv-filters { grid-template-columns:minmax(0,1fr); gap:var(--ds-2); }
+    .inv-filters__search .ds-input { font-size:1rem; }
 }
-.inv-filters.is-compact .inv-filters__head { display: flex; flex-wrap: wrap; gap: var(--ds-3); min-width: 0; }
-.inv-filters.is-compact .inv-filters__search { flex: 999 1 16rem; }
-.inv-filters__bar { display: flex; flex-wrap: wrap; flex: 1 1 auto; gap: var(--ds-2); min-width: 0; }
-.inv-filters__bar .btn { flex: 1 0 auto; }
-.inv-filters.is-compact .inv-filters__panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--ds-3); padding-top: var(--ds-3); border-top: 1px solid var(--ds-border); }
-.inv-filters.is-compact .inv-filters__primary { display: contents; }
 .inv-filters__toggle, .inv-filters__clear { min-height: var(--ds-control); white-space: nowrap; }
 .inv-filters__toggle[aria-expanded="true"] { border-color: var(--ds-selected-border); background: var(--ds-selected); color: var(--ds-primary-hover); }
 .inv-filters__count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--ds-radius-pill); background: var(--ds-primary); color: var(--ds-surface); font-size: var(--ds-fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -690,14 +687,24 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
 @media (hover: hover) { .inv-table tbody tr:hover { background: var(--ds-surface-subtle); } }
 .inv-table tbody tr.is-selected { background: var(--ds-selected); }
 /* Ten columns from a 67rem-wide list; widths measured against real content at 1440 px (list ≈ 1130 px). */
-.inv-table .inv-col-code { width: 7.5%; }
-.inv-table .inv-col-asset { width: 21%; }
-.inv-table .inv-col-company { width: 9%; }
-.inv-table .inv-col-extra:nth-child(5) { width: 9%; }
-.inv-table .inv-col-extra:nth-child(6) { width: 8.5%; }
-.inv-table .inv-col-extra:nth-child(7) { width: 9%; }
-.inv-table .inv-col-state { width: 9.5%; }
-.inv-table .inv-col-actions { width: 8%; }
+.inv-table { min-width:calc(39rem + var(--additional) * 7.5rem); }
+.inv-table .inv-col-code { width:7.25rem; }
+.inv-table .inv-col-code ::deep svg { width:14px; height:14px; vertical-align:middle; }
+.inv-table .inv-col-asset { width:17rem; }
+.inv-table .inv-col-serial { width:9rem; }
+.inv-table .inv-col-actions { width:7rem; text-align:end; }
+.inv-table thead { position:relative; z-index:1; background:var(--ds-surface-subtle); box-shadow:0 1px var(--ds-border); transform:translateY(var(--header-offset,0px)); }
+.inv-table :is(th,td) { overflow-wrap:anywhere; }
+.inv-match { color:var(--ds-primary-hover); font-size:var(--ds-fs-xs); overflow-wrap:anywhere; }
+.inv-columns { margin-block:var(--ds-2); anchor-name:--column-button; }
+.inv-columns-panel { width:min(21rem,calc(100vw - 2rem)); max-height:min(34rem,90dvh); padding:0 var(--ds-4) var(--ds-3); overflow-y:auto; overscroll-behavior:contain; border:1px solid var(--ds-border); border-radius:var(--ds-radius); background:var(--ds-surface); color:var(--ds-ink); box-shadow:var(--ds-shadow-md); }
+.inv-columns-head { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; background:var(--ds-surface); padding-block:var(--ds-2); }
+.inv-columns-panel .ds-check { display:flex; min-height:2.75rem; overflow-wrap:anywhere; }
+@supports (anchor-name:--column-button) {
+    @media (min-width:45rem) and (min-height:42rem) {
+        .inv-columns-panel { position-anchor:--column-button; position-area:block-end span-inline-start; margin:4px 0; max-height:min(34rem,calc(100% - 12px)); position-try-fallbacks:flip-block; position-try-order:most-block-size; }
+    }
+}
 .inv-table :is(.inv-open, .inv-menu-button) { width: 36px; height: 36px; }
 /* Status labels are short words: they wrap only between words, never hyphenated. */
 .inv-table .inv-col-state, .inv-cards .asset-card__badges { hyphens: manual; overflow-wrap: normal; }
@@ -718,28 +725,26 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
 .inv-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-3); padding: var(--ds-3) var(--ds-4); border-top: 1px solid var(--ds-border); }
 .inv-pagination span { color: var(--ds-text-secondary); font-size: var(--ds-fs-sm); }
 .inv-pagination ::deep .inv-flip { transform: rotate(180deg); }
-.inv-row-menu { min-width: 13rem; }
-
-/* 40–67rem: tabla priorizada. Categoría, área y responsable pasan a la celda Activo; el expediente se abre
-   con la fila o desde el menú. */
-@container inv-list (max-width: 66.99rem) {
-    .inv-table .inv-col-extra { display: none; }
-    .inv-asset__extra { display: flex; }
-    .inv-table .inv-col-code { width: 6.5rem; }
-    .inv-table .inv-col-asset { width: auto; }
-    .inv-table .inv-col-company { width: 14%; }
-    .inv-table .inv-col-state { width: 7rem; }
-    .inv-table .inv-col-actions { width: 6.5rem; }
+.inv-row-menu { position-anchor:var(--menu-anchor); min-width:13rem; height:max-content; max-height:min(11rem, calc(100dvh - 2rem)); align-content:start; overflow-y:auto; }
+@container inv-list (min-width:80rem) {
+    .inv-table .inv-col-asset { width:23rem; }
 }
-/* Tablet: the code moves above the name and the menu carries "Ver expediente"; the row still opens it. */
-@container inv-list (max-width: 51.99rem) {
-    .inv-table .inv-col-code, .inv-table .inv-open, .inv-table th.inv-col-actions > [aria-hidden] { display: none; }
-    .inv-asset { align-items: flex-start; }
-    .inv-asset__code { display: block; }
-    .inv-table .inv-col-company { width: 15%; }
-    .inv-table .inv-col-actions { width: 4rem; }
+@container inv-list (max-width:39.99rem) {
+    .inv-row-menu { position-anchor:auto; position-area:none; inset:0; margin:auto; width:min(20rem,calc(100vw - 2rem)); }
+    .inv-row-menu::backdrop { background:var(--ds-scrim); }
 }
 
+@container inv-list (max-width:61.99rem) {
+    .inv-table { min-width:calc(29rem + var(--additional) * 7rem); }
+    .inv-table .inv-col-serial { display:none; }
+    .inv-asset__extra { display:flex; }
+}
+@container inv-list (max-width:51.99rem) {
+    .inv-table { min-width:calc(23rem + var(--additional) * 7rem); }
+    .inv-table .inv-col-code { display:none; }
+    .inv-asset { align-items:flex-start; }
+    .inv-asset__code { display:block; }
+}
 /* <40rem: tarjetas. */
 @container inv-list (max-width: 39.99rem) {
     .inv-table-scroll { display: none; }
@@ -747,7 +752,7 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
     .inv-cards li { min-width: 0; border-radius: var(--ds-radius); }
     .inv-cards li.is-selected { box-shadow: 0 0 0 2px var(--ds-primary); }
     .inv-list__bar { padding: 0; border-bottom: 0; }
-    .inv-list__sort { display: none; }
+    .inv-list__views { flex-basis:100%; }
     .inv-list__alert { margin-inline: 0; }
     .inv-pagination { padding-inline: 0; border-top: 0; }
 }
@@ -755,4 +760,8 @@ dialog.technical-preview .btn-primary:active:not(:disabled) { background:var(--c
 @media (max-width: 41.99rem) {
     .inv-list { border: 0; background: transparent; box-shadow: none; }
     .inv-filters { padding: var(--ds-3); }
+}
+
+@media (max-height:32rem) {
+    .inv-row-menu { position-anchor:auto; position-area:none; inset:0; margin:auto; width:min(20rem,calc(100vw - 2rem)); }
 }

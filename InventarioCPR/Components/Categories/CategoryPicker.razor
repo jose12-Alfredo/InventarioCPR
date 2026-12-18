@@ -8,7 +8,7 @@
     <button type="button" id="@Id" class="category-picker__trigger" popovertarget="@PanelId" disabled="@Disabled"
             aria-labelledby="@($"{LabelId} {ValueId}")" aria-describedby="@DescribedBy" aria-invalid="@(Invalid ? "true" : null)" data-category-picker>
         @* A new element per choice: WebKit 26 does not resize the button when only its text changes. *@
-        <span @key="Shown" id="@ValueId" class="category-picker__value @(Shown is null ? "is-placeholder" : null)">@(Shown ?? "Seleccione una categoría")</span>
+        <span @key="Shown" id="@ValueId" title="@Shown" class="category-picker__value @(Mode == CategoryPickerMode.Filter ? "is-short" : null) @(Shown is null ? "is-placeholder" : null)">@(Shown ?? "Seleccione una categoría")</span>
         <AppIcon Name="chevron" />
     </button>
     @if (Mode == CategoryPickerMode.Filter && !string.IsNullOrEmpty(Value) && !Disabled)
@@ -25,6 +25,10 @@
             <span><AppIcon Name="search" /><input id="@SearchId" class="category-picker__search-input" type="search" form="@($"{Id}-no-form")" autocomplete="off" enterkeyhint="search" maxlength="100"
                    placeholder="Buscar categoría…" value="@search" @oninput="SearchChanged" @oninput:stopPropagation="true" @onchange:stopPropagation="true" /></span>
         </div>
+        @if (Mode == CategoryPickerMode.Filter)
+        {
+            <small class="category-picker__scope">Totales de @(Drafts ? "borradores" : "definitivos") sin filtros</small>
+        }
         <ul class="category-picker__list">
             @if (Mode == CategoryPickerMode.Filter && !Searching)
             {
@@ -35,7 +39,7 @@
                 var item = node.Item;
                 if (!item.IsGroup)
                 {
-                    <li @key="item.Id">@Option(item.Id.ToString(), item.Name, Inactive(item))</li>
+                    <li @key="item.Id">@Option(item.Id.ToString(), item.Name, Inactive(item), item)</li>
                     continue;
                 }
                 var open = IsOpen(item.Id);
@@ -44,7 +48,7 @@
                     @if (Mode == CategoryPickerMode.Filter)
                     {
                         <div class="category-picker__group-head">
-                            @Option(item.Id.ToString(), item.Name, Join("Todas sus subcategorías", Inactive(item)), head: true)
+                            @Option(item.Id.ToString(), item.Name, Join("Todas sus subcategorías", Inactive(item)), item, head: true)
                             <button type="button" class="category-picker__toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="@subs"
                                     aria-label="@($"Subcategorías de {item.Name}")" title="@(open ? "Contraer" : "Expandir")" data-cp-toggle @onclick="() => Toggle(item.Id)"><AppIcon Name="chevron" /></button>
                         </div>
@@ -53,13 +57,13 @@
                     {
                         <button type="button" class="category-picker__option category-picker__option--group" aria-expanded="@(open ? "true" : "false")" aria-controls="@subs"
                                 data-cp-item data-cp-head data-cp-toggle @onclick="() => Toggle(item.Id)">
-                            <span class="category-picker__name">@item.Name<span class="sr-only">, </span><small>@SubcategoryCount(item)</small></span><AppIcon Name="chevron" />
+                            <AppIcon Name="@CategoryIcons.Resolve(item)" Class="cp-symbol" /><span class="category-picker__name">@item.Name<span class="sr-only">, </span><small>@SubcategoryCount(item)</small></span><AppIcon Name="chevron" />
                         </button>
                     }
                     <ul id="@subs" class="category-picker__sublist" hidden="@(!open)" aria-label="@($"Subcategorías de {item.Name}")">
                         @foreach (var child in node.Children)
                         {
-                            <li @key="child.Id">@Option(child.Id.ToString(), child.Name, Inactive(child))</li>
+                            <li @key="child.Id">@Option(child.Id.ToString(), child.Name, Inactive(child), child)</li>
                         }
                     </ul>
                 </li>
@@ -82,6 +86,7 @@
     [Parameter] public string? Value { get; set; }
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Drafts { get; set; }
     [Parameter] public bool Invalid { get; set; }
     [Parameter] public string? DescribedBy { get; set; }
 
@@ -96,7 +101,11 @@
     private string TitleId => $"{Id}-title";
     private string Anchor => $"--category-picker-{Id}";
     private bool Searching => !string.IsNullOrWhiteSpace(search);
-    private string? Shown => CategoryPickerTree.Display(Items, Mode, Value);
+    private string? Shown => Mode == CategoryPickerMode.Filter && Items.FirstOrDefault(x => x.Id.ToString() == Value) is {} item
+        ? item.Name : CategoryPickerTree.Display(Items, Mode, Value);
+    private int Direct(CategoryItem item) => Drafts ? item.Drafts : item.Definitives;
+    private int Count(CategoryItem? item) => item is null ? Items.Sum(Direct) :
+        Direct(item) + (item.IsGroup ? Items.Where(c => c.ParentId == item.Id).Sum(Direct) : 0);
     private IReadOnlyList<CategoryPickerNode> Nodes => CategoryPickerTree.Build(Items, Mode, Value, search);
 
     protected override void OnParametersSet()
@@ -138,12 +147,14 @@
         await ValueChanged.InvokeAsync(value);
     }
 
-    private RenderFragment Option(string value, string name, string? note, bool head = false) => __builder =>
+    private RenderFragment Option(string value, string name, string? note, CategoryItem? item = null, bool head = false) => __builder =>
     {
         var selected = value == (Value ?? "");
         <button type="button" class="category-picker__option @(head ? "category-picker__option--group" : null)" aria-pressed="@(selected ? "true" : "false")"
                 popovertarget="@PanelId" popovertargetaction="hide" data-cp-item data-cp-head="@head" @onclick="() => ChooseAsync(value)">
+            <AppIcon Name="@(item is null ? "grid-categories" : CategoryIcons.Resolve(item))" Class="cp-symbol" />
             <span class="category-picker__name">@name@if (note is not null) { <span class="sr-only">, </span><small>@note</small> }</span>
+            @if (Mode == CategoryPickerMode.Filter) { <span class="category-picker__count">@Count(item)</span> }
             @if (selected) { <AppIcon Name="check" /> }
         </button>
     };

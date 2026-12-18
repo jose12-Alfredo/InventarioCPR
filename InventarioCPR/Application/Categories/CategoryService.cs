@@ -13,7 +13,7 @@ namespace InventarioCPR.Application.Categories;
 
 public sealed partial class CategoryService(IDbContextFactory<InventoryDbContext> contexts, IInventoryAccess access, IConfiguration configuration)
 {
-    public static readonly string[] Icons = ["inventory","desktop","laptop","monitor","camera","device","layers","folder","disk","peripheral","recording"];
+    public static readonly string[] Icons = CategoryIcons.Catalog.Select(i => i.Key).ToArray();
     public bool WritesEnabled => configuration.GetValue<bool>("Inventory:ProductionWritesEnabled") || configuration["NeonDevelopmentApp:BranchConfirmed"] == "test-migracion-inicial";
     public async Task<bool> CanWriteAsync() => WritesEnabled && await access.CanWriteAsync();
     private async Task<InventoryActor> ActorAsync()

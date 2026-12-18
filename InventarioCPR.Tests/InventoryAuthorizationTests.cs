@@ -50,6 +50,10 @@ public sealed class InventoryAuthorizationTests
         }).Build();
         var untrusted = new InventoryService(null!, config, new StubInventoryAccess(false, false));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.ListAsync());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.ListAsync("serie", criteria: [new("Ram", "16")]));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.ReadColumnsAsync(Guid.Empty, "desktop"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.SaveColumnsAsync(Guid.Empty, "desktop", ["owner"]));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.SerialExistsAsync("000",null));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.GetAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => untrusted.SaveAsync(
             new EquipmentInput { Code = "EQ_PRUEBA", Category = "laptop", Name = "Equipo ficticio" }));
