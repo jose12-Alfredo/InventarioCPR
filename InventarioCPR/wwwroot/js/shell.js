@@ -31,6 +31,17 @@
         if (open) { event.preventDefault(); close(open, true); }
     });
 
+    // «Saltar al contenido»: the page's base address would turn #main-content into a trip to Inicio.
+    document.addEventListener('click', event => {
+        const skip = event.target instanceof Element ? event.target.closest('a.skip-link[href="#main-content"]') : null;
+        const main = skip && document.getElementById('main-content');
+        if (!main) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        main.focus({ preventScroll: true });
+        main.scrollIntoView({ block: 'start' });
+    }, true);
+
     document.addEventListener('click', event => {
         const target = event.target instanceof Element ? event.target : null;
         document.querySelectorAll(selector + '[open]').forEach(details => {

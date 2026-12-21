@@ -14,6 +14,8 @@
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
+@* Registering or editing an asset: «atrás», a reload or closing the tab ask first, like the window's own ×. *@
+<UnsavedChanges Pending="@(formShown && (dirty || photoPending > 0))" />
 <section class="inventory-workbench" aria-label="Consulta y registro de equipos">
     <PageHeader Title="Inventario" Description="Consulte, filtre y registre los equipos de la empresa.">
         <button type="button" class="btn btn-secondary" title="@WriteRestriction" @onclick="() => OpenNewAsync(true)" disabled="@(!interactiveReady || !canWrite)">Registro rápido</button>
@@ -573,6 +575,8 @@
     private bool detailCloseRequested;
     private bool quick;
     private bool dirty;
+    // The field that loses focus as the window closes still reports a change: only an open window has something to lose.
+    private bool formShown;
     private int activeTab;
     private const int AssignmentsTab = 5;
     /// <summary>Order on screen; the numbers are the sections' permanent identifiers.</summary>
@@ -684,6 +688,7 @@
             dotNetRef ??= DotNetObjectReference.Create(this);
             await uiModule.InvokeVoidAsync("openForm", formDialog, dotNetRef);
             openRequested = false;
+            formShown = true;
         }
         if (focusErrorRequested && uiModule is not null)
         {
@@ -909,7 +914,12 @@
     }
 
     [JSInvokable]
-    public Task OnDialogCancelAsync() => RequestCloseAsync();
+    public async Task OnDialogCancelAsync()
+    {
+        await RequestCloseAsync();
+        // Called from the browser: nothing redraws the page by itself, and the warning mark would stay behind.
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task RequestCloseAsync()
     {
@@ -922,7 +932,7 @@
     private async Task CloseDialogAsync()
     {
         if (uiModule is not null) await uiModule.InvokeVoidAsync("closeForm", formDialog);
-        dirty = false;
+        formShown = dirty = false;
         photosOpen = false; photoPending = 0; photoBusy = false;
         error = null;
     }

@@ -20,6 +20,7 @@
 <body data-auth-required="@(Configuration.GetValue("Security:EnableIdentity", true) ? "true" : "false")">
     <Routes />
     <ReconnectModal />
+    <script src="@Assets["js/unsaved-changes.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
     <script src="@Assets["js/app-start.js"]"></script>
     <script src="@Assets["js/shell.js"]"></script>

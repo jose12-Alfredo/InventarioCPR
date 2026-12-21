@@ -94,6 +94,20 @@ Asignaciones → **Personas**. Primera versión de OpenCode, completada por otra
 ### Límites
 - En WebKit, el Tabulador no llegó a las personas de la lista en la prueba independiente; en Chrome sí. Safari suele saltar los enlaces con Tab según sus ajustes: no se confirmó que esa sea la causa.
 - Sin celular ni Safari físicos: es emulación. Cloudinary real sin probar.
-- Con un formulario a medio llenar, las pestañas de Asignaciones y «Ver expediente» preguntan antes de salir, pero el menú lateral no: el aviso de `NavigationLock` no actúa en esa navegación. Anterior a esta fase. Categorías y Mantenimiento usan el mismo mecanismo; no se probaron.
 - El área y el nombre de la persona se conservan en cada período; los cambios de sus datos se consultan en «Cambios en los datos de la persona».
 - Al guardar una edición del expediente abierto desde una persona, se queda en Inventario; «Atrás» vuelve a la persona.
+
+## Aviso de cambios sin guardar (local, 21/12/2026)
+
+Pedido por el usuario («Sí, corrígelo») después de los commits `6d2a06e` y `814c4e7`. Commit local autorizado el 21/12 («Sí, autorizo»); **push sin autorizar.**
+
+- **Causa:** los enlaces y «Atrás» cambian la página en el navegador (navegación mejorada de Blazor) sin consultar al componente, así que `NavigationLock` no se entera. Se reprodujo antes de corregir en Asignaciones, con el menú y con «Atrás».
+- **Corrección:** componente `Shared/UnsavedChanges.razor`, que deja una marca en la página mientras hay algo escrito, y `wwwroot/js/unsaved-changes.js`, cargado antes que Blazor, que pregunta al pulsar un enlace o «Atrás». Cancelar conserva lo escrito, la dirección y la posición; en celular cierra el menú. Se pregunta una sola vez, también hacia páginas de cuenta.
+- **Dónde:** Asignaciones (asignar, transferir, devolver, catálogos), edición de datos de asignación en el expediente, ventana de crear o editar persona, empresa y área, Categorías y registro de Mantenimiento.
+- **También:** al aceptar salir de un activo abierto por su dirección se muestra el listado, y la ventana de edición se cierra si la página cambia debajo.
+- **Verificación:** 150 comprobaciones en Chrome y WebKit 26, a 1440 y 390, en cuatro formularios: sin cambios no pregunta, cancelar y aceptar con menú y con «Atrás», seguir escribiendo después, recarga, otra pestaña y página de cuenta. Diez más sobre la ventana de persona, un activo abierto por dirección y salir después de guardar. Suite completa: 293 aprobadas, 0 fallidas, 10 omitidas (remotas), con dos pruebas nuevas.
+- **Después, a pedido del usuario («Sí, corrige también esos dos defectos»):**
+  - **Registrar equipo** (Inventario) usa el mismo aviso: con la ventana abierta y algo escrito, «Atrás» y recargar preguntan; cancelar deja la ventana y lo escrito. El aviso solo cuenta con la ventana abierta, porque el campo que pierde el foco al cerrarla vuelve a marcar un cambio, y la página se redibuja al cerrar con Escape.
+  - **Saltar al contenido** llevaba a Inicio: la dirección base convertía `#main-content` en otra página. Ahora pone el foco en el contenido sin navegar ni preguntar, y lo deja debajo de la barra superior fija.
+  - 54 comprobaciones en Chrome y WebKit 26, a 1440 y 390, sin fallas; se repitieron las del aviso anterior y las de Personas. Suite completa otra vez: 293 aprobadas, 0 fallidas, 10 omitidas (remotas). Capturas `skip-*` en `.impeccable/review/`.
+- **Límite:** no se probó en un celular físico, incluido el gesto de deslizar para volver.

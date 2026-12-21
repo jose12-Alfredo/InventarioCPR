@@ -14,7 +14,7 @@
 @inject IJSRuntime JS
 
 <PageTitle>@(detail is null ? "Registrar mantenimiento" : $"{detail.Reference} · Mantenimiento") | InventarioCPR</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@dirty" OnBeforeInternalNavigation="BeforeNavigation" />
+<UnsavedChanges Pending="@dirty" Leaving="BeforeNavigation" />
 
 <a class="mnt-back" href="mantenimiento?vista=mensual"><AppIcon Name="chevron-left" />Mantenimiento</a>
 

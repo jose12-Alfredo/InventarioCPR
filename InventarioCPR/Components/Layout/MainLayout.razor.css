@@ -92,6 +92,8 @@
 /* ---------- Contenido ------------------------------------------------------ */
 .main-content {
     width: min(100%, var(--content-max));
+    /* «Saltar al contenido» stops below the sticky bar, not under it. */
+    scroll-margin-top: var(--ds-topbar);
     min-height: calc(100vh - var(--ds-topbar));
     margin: 0 auto;
     padding: var(--ds-6) var(--ds-8) var(--ds-10);

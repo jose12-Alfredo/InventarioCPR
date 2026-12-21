@@ -6,7 +6,7 @@
 @inject AssignmentService Service
 @inject IJSRuntime JS
 
-<NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigation" />
+<UnsavedChanges Pending="@Pending" Leaving="BeforeNavigation" />
 <section class="asset-context" aria-label="@Heading">
     <header><h3>@Heading</h3>@if(summary is not null&&ShowPerson){<span class="asset-context__availability @(summary.CustodyId is null?"is-free":"is-occupied")">@(summary.CustodyId is null?"Libre":"Ocupado")</span>}</header>
     @if(message is not null){<p role="status" class="asset-context__notice">@message</p>}

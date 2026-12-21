@@ -1,0 +1,15 @@
+@inject NavigationManager Navigation
+
+@* Warns before losing what was typed. NavigationLock covers leaving the site and navigation started by the page itself,
+   but links and «atrás» replace the page in the browser without asking it: the mark lets unsaved-changes.js ask first. *@
+<NavigationLock ConfirmExternalNavigation="Pending" OnBeforeInternalNavigation="Leaving" />
+@if (Pending)
+{
+    <span hidden data-unsaved-changes="@Navigation.ToBaseRelativePath(Navigation.Uri)"></span>
+}
+
+@code {
+    [Parameter] public bool Pending { get; set; }
+    /// <summary>Asks before the navigation the page starts itself. Without it, the page already asks on its own.</summary>
+    [Parameter] public EventCallback<LocationChangingContext> Leaving { get; set; }
+}

@@ -12,7 +12,7 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Asignaciones | InventarioCPR</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigationAsync" />
+<UnsavedChanges Pending="@Pending" Leaving="BeforeNavigationAsync" />
 <div class="page-heading assignments-heading"><h1>Asignaciones</h1><a class="assignments-heading__return" href="inventario">Volver al inventario</a></div>
 <div class="assignments-page">
     <nav class="assignments-page__tabs" aria-label="Vistas del módulo">@Tab("Activos",Section.Assets)@Tab("Personas",Section.People)@Tab("Empresas y áreas",Section.Catalogs)</nav>
@@ -104,12 +104,19 @@
     protected override async Task OnInitializedAsync(){canWrite=await Service.CanWriteAsync();loaded=true;}
     protected override async Task OnParametersSetAsync()
     {
-        var before=section;
+        var (before,beforePerson)=(section,shownPerson);
         shownPerson=Guid.TryParse(Person,out var person)?person:null;
         section=shownPerson is not null||View=="personas"?Section.People:View=="empresas"?Section.Catalogs:Section.Assets;
+        var moved=before!=section||beforePerson!=shownPerson;
         if(before!=section){dirty=false;message=error=errorField=null;}
-        if(EquipmentId is null)loadedQuery=null;
+        if(EquipmentId is null)
+        {
+            // Leaving an asset opened by its address, by the menu or «atrás», shows the list again.
+            if(loadedQuery is not null&&loadedQuery==selectedEquipment){moved=true;selectedEquipment=null;summary=null;action=null;classificationOnly=dirty=false;message=error=errorField=null;}
+            loadedQuery=null;
+        }
         else if(loadedQuery!=EquipmentId){loadedQuery=selectedEquipment=EquipmentId;await LoadSelectedAsync();}
+        if(moved&&contextual is not null)await contextual.DiscardAsync();
     }
     protected override async Task OnAfterRenderAsync(bool first){if(first){try{ux=await JS.InvokeAsync<IJSObjectReference>("import","./"+Assets["js/form-ux.js"]);}catch(JSException){error="No se pudieron cargar los controles interactivos. Recarga la página para reintentar.";StateHasChanged();}catch(JSDisconnectedException){}}if(!ready&&loaded&&ux is not null){ready=true;StateHasChanged();}if(focusError&&ux is not null){focusError=false;await ux.InvokeVoidAsync("focus",errorField is null?"assignment-feedback":errorField+"-error");}else if(focusSelected&&summary is not null&&ux is not null){focusSelected=false;await ux.InvokeVoidAsync("focus","assignment-current-title");}}
     private async Task<bool> LeaveAsync()=>!Pending||ux is not null&&await ux.InvokeAsync<bool>("confirmDiscard");

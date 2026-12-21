@@ -11,7 +11,7 @@
 @inject ILogger<Categories> Logger
 
 <PageTitle>Categorías y fichas | InventarioCPR</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigation" />
+<UnsavedChanges Pending="@Pending" Leaving="BeforeNavigation" />
 <PageHeader Title="Categorías y fichas" Description="Administra la clasificación de tus activos, sus subcategorías y las características que se registran." />
 <div class="cat-admin">
     @if(initializationError is not null){<section class="ds-alert ds-alert--danger" aria-label="Recuperar administrador de categorías"><AppIcon Name="circle-alert" /><div><p role="alert">@initializationError</p></div><button type="button" class="btn btn-secondary" disabled="@(initializing||retrying)" @onclick="RetryInitialization"><AppIcon Name="refresh-cw" />@(initializing||retrying?"Reintentando…":"Reintentar carga")</button></section>}

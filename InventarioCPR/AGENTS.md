@@ -49,6 +49,11 @@
   - buscar personas o catálogos siempre con `DirectorySearch.Matches` (sin tildes ni orden).
   No comenzar respaldo real con Cloudinary, migraciones en Neon, publicación, bajas ni reportes sin consultar. Evidencia y límites en `ASSIGNMENT_HISTORY.md`.
 
+## Regla permanente — cambios sin guardar
+
+- Todo formulario que pueda perder lo escrito usa `Components/Shared/UnsavedChanges.razor`; nunca `NavigationLock` directo, que no se entera de los enlaces ni de «Atrás». `UnsavedChangesTests` lo comprueba.
+- `js/unsaved-changes.js` se carga siempre antes que `blazor.web.js`. Se pregunta una sola vez y cancelar conserva lo escrito. Corregido en local el 21/12; commit local autorizado por el usuario el 21/12 («Sí, autorizo»). **Push sin autorizar.** Evidencia en `ASSIGNMENT_HISTORY.md`.
+
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 
 - El usuario envió una foto de cómo quiere el panel: lateral derecho, alto completo, página oscurecida, casillas y botón «Aplicar». Tras ver las capturas, el usuario autorizó subirlo («Sí, subilo», 18/12): commit y push a `main`. **Sin Render ni Neon**: la publicación en Render la hace el usuario.

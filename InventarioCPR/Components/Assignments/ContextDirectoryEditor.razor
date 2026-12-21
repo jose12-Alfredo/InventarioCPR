@@ -4,6 +4,7 @@
 @inject AssignmentService Service
 @inject IJSRuntime JS
 
+<UnsavedChanges Pending="HasUnsavedChanges" />
 <dialog @ref="dialog" class="context-directory" aria-labelledby="@FieldId("title")" @oncancel="CancelAsync">
     @if(draft is{} d){
     <form @onsubmit="SaveAsync" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty">
@@ -61,5 +62,7 @@
     private async Task SaveAsync(){if(busy||draft is not{} d)return;busy=true;error=errorField=null;try{await CheckSimilarAsync();await Service.SaveDirectoryAsync(new(d.Request,d.Id,d.Kind,d.Name,d.Active,d.Revision,d.ParentId,d.LegalName,d.TaxId,d.CanReceive,d.PersonnelCode,d.ConfirmSimilar));d.Dirty=false;await FinishAsync(new(d.Kind,d.Id,d.Name,d.Target,!d.Existing));}catch(InventoryValidationException ex){error=ex.Message;errorField=ex.Field;}catch(UnauthorizedAccessException){error="Su sesión no permite guardar catálogos.";}catch{error="No se confirmó el guardado. Reintente esta misma solicitud antes de crear otra entrada.";}finally{busy=false;}}
     private async Task FinishAsync(SavedEntry entry){if(stack.Count>0){draft=stack.Pop();draft.ParentId=entry.Id;draft.Dirty=true;await LoadParentsAsync();similar=[];error=errorField=null;savedNotice=$"Se guardó {Label(entry.Kind)}: {entry.Name}. Ahora puede guardar {Label(draft.Kind)}.";focusRequested=true;}else{if(draft is{} done)done.Dirty=false;await Saved.InvokeAsync(entry);busy=false;if(ux is not null)await ux.InvokeVoidAsync("closeEditor",dialog);draft=null;}}
     private async Task CancelAsync(){if(busy)return;if(draft?.Dirty==true&&ux is not null&&!await ux.InvokeAsync<bool>("confirmDiscard"))return;if(stack.Count>0){draft=stack.Pop();await LoadParentsAsync();similar=[];error=errorField=null;focusRequested=true;}else{if(ux is not null)await ux.InvokeVoidAsync("closeEditor",dialog);draft=null;}}
+    /// <summary>The page now shows something else, already accepted: the window behind the old address must not stay open.</summary>
+    public async Task DiscardAsync(){if(busy||draft is null)return;stack.Clear();draft=null;similar=[];error=errorField=savedNotice=null;if(ux is not null)await ux.InvokeVoidAsync("closeEditor",dialog);StateHasChanged();}
     public async ValueTask DisposeAsync(){if(ownedModule is not null){try{await ownedModule.DisposeAsync();}catch(JSDisconnectedException){}}}
 }
