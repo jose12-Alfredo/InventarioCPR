@@ -21,7 +21,9 @@ public sealed partial class MaintenanceService(IDbContextFactory<InventoryDbCont
     public const int MaxBulk = 2000;
     private const string Entity = "Maintenance";
 
-    public bool WritesEnabled => configuration["NeonDevelopmentApp:BranchConfirmed"] == "test-migracion-inicial" || configuration.GetValue<bool>("Inventory:ProductionWritesEnabled");
+    public bool WritesEnabled => CanWrite(configuration);
+    public static bool CanWrite(IConfiguration configuration) =>
+        configuration["NeonDevelopmentApp:BranchConfirmed"] == "test-migracion-inicial" || configuration.GetValue<bool>("Inventory:ProductionWritesEnabled");
     public async Task<bool> CanWriteAsync() => WritesEnabled && await access.CanWriteAsync();
     public DateOnly Today => MaintenanceSchedule.Today(time.GetUtcNow());
 

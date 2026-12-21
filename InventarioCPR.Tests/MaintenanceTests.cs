@@ -8,6 +8,9 @@ using InventarioCPR.Infrastructure.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SkiaSharp;
 using Xunit;
@@ -147,14 +150,14 @@ public sealed class MaintenanceTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    sealed class Access : IPhotoAccess
+    internal sealed class Access : IPhotoAccess
     {
         public bool Write = true;
         public Task<PhotoActor> AuthorizeAsync(ClaimsPrincipal user, bool write) => write && !Write
             ? throw new PhotoException("Sin permiso.", 403) : Task.FromResult(new PhotoActor(Guid.Parse("22222222-2222-2222-2222-222222222222"), "Técnico ficticio", Write));
     }
 
-    sealed class Files : IMaintenanceFileStorage
+    internal sealed class Files : IMaintenanceFileStorage
     {
         public readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Data = new();
         /// <summary>Runs around the real write to simulate a storage or database failure.</summary>
@@ -162,12 +165,13 @@ public sealed class MaintenanceTests
         public async Task<long> StoreAsync(string id, string kind, string format, byte[] bytes, CancellationToken ct = default)
         {
             if (Before is not null) await Before();
-            Data.TryAdd(id, bytes);
+            if (!Data.TryAdd(id, bytes) && !Data[id].SequenceEqual(bytes)) throw new PhotoException("Ese envío ya contiene otro archivo; no se sobrescribirá.");
             if (After is not null) await After();
             return 1;
         }
         public async Task DeleteAsync(string id, string kind, string format, CancellationToken ct = default) { if (Deleting is not null) await Deleting(); Data.TryRemove(id, out _); }
-        public Task<byte[]> ReadAsync(string id, string kind, string format, long? version, CancellationToken ct = default) => Task.FromResult(Data[id]);
+        public Task<byte[]> ReadAsync(string id, string kind, string format, long? version, CancellationToken ct = default) =>
+            Data.TryGetValue(id, out var bytes) ? Task.FromResult(bytes) : throw new PhotoException("No disponible", 404);
     }
 
     /// <summary>Category fixture plus the maintenance services, on a disposable local database.</summary>
@@ -181,7 +185,7 @@ public sealed class MaintenanceTests
         public MaintenanceAttachmentService Attachments = null!;
         public Access PhotoAccess = new();
         public Files Storage = new();
-        public MaintenanceUploadCleanup Cleanup = new();
+        public MaintenanceUploadJournal Journal = null!;
         public AssignmentService Assignments = null!;
         public Guid Computers, Laptops, Chairs;
         public DateOnly Today => MaintenanceSchedule.Today(Time.Now);
@@ -192,7 +196,7 @@ public sealed class MaintenanceTests
             e.Service = new MaintenanceService(e.F.Factory, e.F.Access, e.F.Config, e.Time);
             e.Queries = new MaintenanceQueries(e.F.Factory, e.F.Access, e.Time);
             e.Config = new MaintenanceConfigurationService(e.F.Factory, e.F.Access, e.F.Config);
-            e.Attachments = new MaintenanceAttachmentService(e.F.Factory, e.PhotoAccess, e.Storage, new PhotoWorkGate(), e.F.Config, e.Cleanup);
+            e.Restart();
             e.Assignments = new AssignmentService(e.F.Factory, e.F.Access, e.F.Config);
             e.Computers = await e.F.Category("COMP", "Equipos de computación");
             e.Laptops = await e.F.Category("LAP", "Laptops");
@@ -200,6 +204,28 @@ public sealed class MaintenanceTests
             e.Chairs = await e.F.Category("SIL", "Sillas");
             return e;
         }
+
+        /// <summary>New service instances, as after the server restarts: nothing in memory survives.</summary>
+        public void Restart()
+        {
+            Journal = new MaintenanceUploadJournal(F.Factory, Storage, Time, MaintenanceUploadOptions.Default);
+            Attachments = new MaintenanceAttachmentService(F.Factory, PhotoAccess, Storage, new PhotoWorkGate(), F.Config, Journal);
+        }
+
+        public async Task<string> Uploads()
+        {
+            await using var db = F.Db();
+            return string.Join(',', (await db.MaintenanceUploads.Select(x => x.State).ToListAsync()).Select(x => x.ToString()).Order());
+        }
+
+        public async Task Sql(string sql, string? connection = null)
+        {
+            await using var pg = new NpgsqlConnection(connection ?? F.Connection); await pg.OpenAsync();
+            await using var command = new NpgsqlCommand(sql, pg); await command.ExecuteNonQueryAsync();
+        }
+
+        /// <summary>The database closes every session of this server, as when its process stops.</summary>
+        public Task CutSessions() => Sql($"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='{F.Database}' AND pid<>pg_backend_pid()", F.Admin);
 
         public async Task<Guid> Asset(Guid category, string name = "Activo ficticio")
         {
@@ -442,6 +468,84 @@ public sealed class MaintenanceTests
         Assert.Equal(b, Assert.Single(filtered.Rows).EquipmentId);
         var summary = await e.Queries.SummaryAsync(2026, 12);
         Assert.Equal(1, summary.OverdueAll);
+    }
+
+    [CategoryLocalFact]
+    public async Task MonthlyFiguresNeverMixWithTheAccumulatedOnesAndCancelledDoNotCount()
+    {
+        await using var e = await Env.Create(); // 18/12/2026
+        var number = 0;
+        async Task<MaintenanceResult> Plan(int year, int month, int day)
+        {
+            var asset = await e.Asset(e.Chairs, $"Activo {++number}");
+            return await e.Service.ScheduleAsync(new(Guid.NewGuid(), asset, MaintenanceType.Inspection, new DateOnly(year, month, day)));
+        }
+        Task Start(MaintenanceResult r) => e.Service.StartAsync(new(Guid.NewGuid(), r.MaintenanceId, r.Revision, e.Today));
+
+        e.Time.Now = Bolivian(2026, 10, 1, 10);
+        await Start(await Plan(2026, 10, 5));                       // in progress since October
+        await Plan(2026, 11, 3); await Plan(2026, 11, 4);           // two overdue ones of November
+        e.Time.Now = Bolivian(2026, 12, 1, 10);
+        var done = await Plan(2026, 12, 2);
+        await e.Service.CompleteAsync(new(Guid.NewGuid(), done.MaintenanceId, done.Revision, Env.Work(), e.Today, e.Today, false, false));
+        await Start(await Plan(2026, 12, 3));                       // in progress of December
+        await Plan(2026, 12, 4);                                    // overdue of December
+        await Plan(2026, 12, 28);                                   // pending of December
+        var cancelled = await Plan(2026, 12, 29);
+        await e.Service.CancelAsync(new(Guid.NewGuid(), cancelled.MaintenanceId, cancelled.Revision, "Ya no corresponde"));
+        await Plan(2027, 1, 8);
+        e.Time.Now = Bolivian(2026, 12, 18, 10);
+
+        var page = await e.Queries.MonthAsync(new(2026, 12));
+        var m = page.Month;
+        Assert.Equal((4, 1, 1, 1, 1, 1, 25m), (m.Scheduled, m.Completed, m.Pending, m.InProgress, m.Overdue, m.Cancelled, m.Compliance));
+        Assert.Equal(m.Scheduled, m.Completed + m.Pending + m.InProgress + m.Overdue);
+        Assert.Equal((2, 1), (page.OverdueBefore, page.InProgressBefore));
+        // Every list holds exactly what its counter says, whatever status filter was left on.
+        var filter = new MaintenanceFilter(Status: MaintenanceStatusFilter.Completed);
+        var before = await e.Queries.MonthAsync(new(2026, 12, MaintenanceListScope.InProgressBefore, filter));
+        Assert.Equal(new DateOnly(2026, 10, 5), Assert.Single(before.Rows).ScheduledDate);
+        Assert.All((await e.Queries.MonthAsync(new(2026, 12, MaintenanceListScope.OverdueBefore, filter))).Rows, x => Assert.Equal(11, x.ScheduledDate.Month));
+
+        // The summary gives the same two separate groups; together they are everything that is open.
+        var summary = await e.Queries.SummaryAsync(2026, 12);
+        Assert.Equal((m, 2, 1), (summary.Current, summary.OverdueBefore, summary.InProgressBefore));
+        Assert.Equal((summary.OverdueAll, summary.InProgressAll), (m.Overdue + summary.OverdueBefore, m.InProgress + summary.InProgressBefore));
+        // From November the October one is accumulated and the December ones belong to neither group.
+        var november = await e.Queries.SummaryAsync(2026, 11);
+        Assert.Equal((2, 0, 0, 1), (november.Current.Overdue, november.Current.InProgress, november.OverdueBefore, november.InProgressBefore));
+        Assert.Equal((3, 2), (november.OverdueAll, november.InProgressAll));
+        // January is a new year: the backlog does not disappear.
+        var january = await e.Queries.MonthAsync(new(2027, 1));
+        Assert.Equal((3, 2, 1), (january.OverdueBefore, january.InProgressBefore, january.Month.Scheduled));
+
+        // Annual totals: cancelled ones are left out once, not twice, and compliance is recomputed.
+        var months = await e.Queries.YearAsync(2026, null);
+        var total = MaintenancePeriodStats.Total(months.Select(x => x.Stats));
+        Assert.Equal((7, 1, 1, 2, 3), (total.Scheduled, total.Completed, total.Pending, total.InProgress, total.Overdue));
+        Assert.Equal(MaintenanceSchedule.Compliance(1, 7), total.Compliance);
+        // What a month of the compact annual summary opens is the same as its figures.
+        foreach (var month in months)
+        {
+            var detail = await e.Queries.MonthDetailAsync(2026, month.Month, filter);
+            Assert.Equal((month.Stats.Scheduled, month.Stats.Scheduled), (detail.Total, detail.Rows.Count));
+            Assert.DoesNotContain(detail.Rows, x => x.Status == MaintenanceStatus.Cancelled);
+        }
+        var cut = await e.Queries.MonthDetailAsync(2026, 12, null, take: 2);
+        Assert.Equal((2, 4), (cut.Rows.Count, cut.Total));
+
+        // Exporting a list from the month gives that list; the general reports keep every month.
+        var reports = new MaintenanceReports(e.Queries);
+        async Task<(string Name, int Rows)> Export(MaintenanceReport report, bool beforeMonth)
+        {
+            var (name, content) = await reports.BuildAsync(new(report, 2026, 12, null, BeforeMonth: beforeMonth));
+            return (name, System.Text.Encoding.UTF8.GetString(content).Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length - 1);
+        }
+        Assert.Equal(("mantenimiento-mantenimientos-vencidos-anteriores-a-2026-12.csv", 2), await Export(MaintenanceReport.Overdue, true));
+        Assert.Equal(("mantenimiento-mantenimientos-vencidos-2026.csv", 3), await Export(MaintenanceReport.Overdue, false));
+        Assert.Equal(1, (await Export(MaintenanceReport.InProgress, true)).Rows);
+        Assert.Equal(2, (await Export(MaintenanceReport.InProgress, false)).Rows);
+        await Assert.ThrowsAsync<InventoryValidationException>(() => e.Queries.MonthDetailAsync(2026, 13, null));
     }
 
     [CategoryLocalFact]
@@ -1127,15 +1231,17 @@ public sealed class MaintenanceTests
         // 5. The database stays unavailable: the file cannot be judged, so it is kept and noted; the retry recovers it.
         e.Storage.After = async () => { await Sql($"ALTER DATABASE \"{e.F.Database}\" ALLOW_CONNECTIONS false", e.F.Admin); await Sql(kill, e.F.Admin); };
         await Assert.ThrowsAnyAsync<Exception>(() => Upload());
-        Assert.Single(e.Storage.Data); Assert.True(e.Cleanup.Pending.ContainsKey(request));
+        Assert.Single(e.Storage.Data);
         await Sql($"ALTER DATABASE \"{e.F.Database}\" ALLOW_CONNECTIONS true", e.F.Admin); NpgsqlConnection.ClearAllPools(); e.Storage.After = null;
-        await Nothing(1);
+        await Nothing(1); Assert.Equal("Removing,Removing,Removing,Removing,Sending".Split(',').Length, (await e.Uploads()).Split(',').Length);
+        Assert.Contains("Sending", await e.Uploads()); e.Restart(); // The note survives a restart, so the retry recovers the stored file.
 
         // The user retries the same file: one evidence, one audit row, one file, the original content.
         var saved = await Upload();
         Assert.Equal((request, false), (saved.Id, saved.AlreadyExisted));
         Assert.True((await Upload()).AlreadyExisted);
-        Assert.Empty(e.Cleanup.Pending); Assert.Single(e.Storage.Data);
+        Assert.Single(e.Storage.Data); Assert.Contains("Confirmed", await e.Uploads()); Assert.DoesNotContain("Sending", await e.Uploads());
+        e.Time.Now += TimeSpan.FromHours(25); await e.Journal.SweepAsync(); Assert.Single(e.Storage.Data); Assert.DoesNotContain("Removing", await e.Uploads());
         var detail = await e.Detail(id);
         Assert.Equal("Nota", Assert.Single(detail.Attachments).Note);
         Assert.Single(detail.History, x => x.Action == "Evidencia adjuntada");
@@ -1151,20 +1257,22 @@ public sealed class MaintenanceTests
         var asset = await e.Asset(e.Chairs);
         var id = (await e.Service.ScheduleAsync(new(Guid.NewGuid(), asset, MaintenanceType.Preventive, e.Today))).MaintenanceId;
         Task<MaintenanceUploadResult> Upload(Guid request, SKColor color) => e.Attachments.UploadAsync(new ClaimsPrincipal(), id, request, MaintenanceAttachmentStage.Final, "f.png", null, Png(color), default);
-        // The storage fails after writing and also when asked to remove: the file stays noted, and the next successful upload removes it.
+        // The storage fails after writing and also when asked to remove: the file stays noted, and the next pass removes it.
         e.Storage.After = () => throw new HttpRequestException(); e.Storage.Deleting = () => throw new HttpRequestException();
         await Assert.ThrowsAsync<HttpRequestException>(() => Upload(Guid.NewGuid(), SKColors.Red));
-        Assert.Single(e.Storage.Data); Assert.Single(e.Cleanup.Pending);
+        Assert.Single(e.Storage.Data); Assert.Equal("Removing", await e.Uploads());
         e.Storage.After = e.Storage.Deleting = null;
         var good = await Upload(Guid.NewGuid(), SKColors.Blue);
-        Assert.Empty(e.Cleanup.Pending);
+        e.Restart(); e.Time.Now += TimeSpan.FromHours(24);
+        Assert.Equal(0, await e.Journal.SweepAsync()); Assert.Equal(2, e.Storage.Data.Count);
+        e.Time.Now += TimeSpan.FromMinutes(1); Assert.Equal(1, await e.Journal.SweepAsync()); Assert.Equal("Confirmed,Removed", await e.Uploads());
         Assert.EndsWith(good.Id.ToString("N"), Assert.Single(e.Storage.Data).Key);
 
         // The same photo from two requests at once: one evidence and one file, whichever wins.
         var twice = await Task.WhenAll(Upload(Guid.NewGuid(), SKColors.Green), Upload(Guid.NewGuid(), SKColors.Green));
         Assert.Equal(twice[0].Id, twice[1].Id);
         // Another service instance attaches the same content while this one is still sending it.
-        var rival = new MaintenanceAttachmentService(e.F.Factory, e.PhotoAccess, e.Storage, new PhotoWorkGate(), e.F.Config, e.Cleanup);
+        var rival = new MaintenanceAttachmentService(e.F.Factory, e.PhotoAccess, e.Storage, new PhotoWorkGate(), e.F.Config, e.Journal);
         Guid won = Guid.Empty;
         e.Storage.After = async () =>
         {
@@ -1181,6 +1289,109 @@ public sealed class MaintenanceTests
         await using var db = e.F.Db();
         Assert.Equal((await db.MaintenanceAttachments.Select(x => x.StorageId).ToListAsync()).Order(), e.Storage.Data.Keys.Order());
         Assert.Equal(3, e.Storage.Data.Count);
+    }
+
+    [CategoryLocalFact]
+    public async Task ConcurrentUploadsCannotBothTakeTheLastSlot()
+    {
+        await using var e = await Env.Create();
+        var id = (await e.Service.ScheduleAsync(new(Guid.NewGuid(), await e.Asset(e.Chairs), MaintenanceType.Preventive, e.Today))).MaintenanceId;
+        Task<MaintenanceUploadResult> Send(MaintenanceAttachmentService service, byte n) => service.UploadAsync(new ClaimsPrincipal(), id,
+            Guid.NewGuid(), MaintenanceAttachmentStage.During, "f.png", null, Png(new SKColor(n, 0, 0)), default);
+        for (byte i = 0; i < MaintenanceAttachmentService.MaxPerMaintenance - 1; i++) await Send(e.Attachments, i);
+        var rival = new MaintenanceAttachmentService(e.F.Factory, e.PhotoAccess, e.Storage, new PhotoWorkGate(), e.F.Config, e.Journal);
+        e.Storage.After = async () => { e.Storage.After = null; await Send(rival, 200); };
+        var error = await Assert.ThrowsAsync<PhotoException>(() => Send(e.Attachments, 250));
+        Assert.Contains("60 evidencias", error.Message);
+        Assert.Equal(60, (await e.Detail(id)).Attachments.Count());
+        Assert.Equal(60, e.Storage.Data.Count);
+    }
+
+    [CategoryLocalTheory, InlineData(false), InlineData(true)]
+    public async Task ARestartDuringAnUploadLeavesNoLooseFileAndNoFalseEvidence(bool stored)
+    {
+        await using var e = await Env.Create();
+        var id = (await e.Service.ScheduleAsync(new(Guid.NewGuid(), await e.Asset(e.Chairs), MaintenanceType.Preventive, e.Today))).MaintenanceId;
+        Task<MaintenanceUploadResult> Upload(Guid request, SKColor color) => e.Attachments.UploadAsync(new ClaimsPrincipal(), id, request, MaintenanceAttachmentStage.During, "f.png", null, Png(color), default);
+        var valid = await Upload(Guid.NewGuid(), SKColors.Blue);
+        // The server stops while the file travels, before or after it reaches the storage.
+        var request = Guid.NewGuid(); var reached = new TaskCompletionSource(); var never = new TaskCompletionSource();
+        Func<Task> stop = async () => { reached.SetResult(); await never.Task; };
+        if (stored) e.Storage.After = stop; else e.Storage.Before = stop;
+        var interrupted = Upload(request, SKColors.Red);
+        await reached.Task; Assert.Equal("Confirmed,Sending", await e.Uploads()); // Noted before the file was complete.
+        await e.CutSessions(); NpgsqlConnection.ClearAllPools(); e.Storage.Before = e.Storage.After = null; e.Restart();
+        Assert.Equal(stored ? 2 : 1, e.Storage.Data.Count);
+
+        Assert.Equal(0, await e.Journal.SweepAsync()); Assert.Equal(stored ? 2 : 1, e.Storage.Data.Count); // Recent: it could still be retried.
+        e.Time.Now += TimeSpan.FromHours(24);
+        Assert.Equal(0, await e.Journal.SweepAsync()); Assert.Contains("Sending", await e.Uploads());
+        e.Time.Now += TimeSpan.FromMinutes(1);
+        Assert.Equal(1, await e.Journal.SweepAsync()); Assert.Equal(0, await e.Journal.SweepAsync());
+        Assert.EndsWith(valid.Id.ToString("N"), Assert.Single(e.Storage.Data).Key); Assert.Equal("Confirmed,Removed", await e.Uploads());
+
+        // The interrupted request wakes up very late: it cannot register the file that was removed.
+        never.SetResult(); await Assert.ThrowsAnyAsync<Exception>(() => interrupted);
+        Assert.Equal(valid.Id, Assert.Single((await e.Detail(id)).Attachments).Id);
+        // The same request sent again uses a new key, never the removed one.
+        var again = await Upload(request, SKColors.Red); Assert.Equal((request, false), (again.Id, again.AlreadyExisted));
+        await using var db = e.F.Db();
+        Assert.EndsWith("-2", (await db.MaintenanceAttachments.SingleAsync(x => x.Id == request)).StorageId);
+        Assert.Equal((await db.MaintenanceAttachments.Select(x => x.StorageId).ToListAsync()).Order(), e.Storage.Data.Keys.Order());
+    }
+
+    [CategoryLocalFact]
+    public async Task ConfirmingAndRemovingTheSameFileNeverBothHappen()
+    {
+        await using var e = await Env.Create();
+        var asset = await e.Asset(e.Chairs);
+        var id = (await e.Service.ScheduleAsync(new(Guid.NewGuid(), asset, MaintenanceType.Preventive, e.Today))).MaintenanceId;
+        var confirmed = 0;
+        // Without the request lock on the confirming side: only the state of the note decides, as if that lock had been lost.
+        for (var round = 0; round < 60; round++)
+        {
+            var upload = await e.Journal.OpenAsync(id, Guid.NewGuid(), "pdf", "pdf", default); var hash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+            await e.Storage.StoreAsync(upload.StorageId, "pdf", "pdf", Pdf(hash));
+            async Task<bool> Confirm()
+            {
+                await using var db = e.F.Db(); await using var tx = await db.Database.BeginTransactionAsync();
+                db.MaintenanceAttachments.Add(new MaintenanceAttachment { Id = upload.RequestId, MaintenanceId = id, EquipmentId = asset, Stage = MaintenanceAttachmentStage.Invoice, Kind = "pdf", Format = "pdf",
+                    StorageId = upload.StorageId, StorageVersion = 1, Sha256 = hash, ByteLength = 100, FileName = "f.pdf", UploadedAtUtc = e.Time.Now, UploadedById = Guid.NewGuid() });
+                await db.SaveChangesAsync(); await Task.Delay(round % 4);
+                if (!await MaintenanceUploadJournal.ConfirmAsync(db, upload.Id, e.Time.Now, default)) return false;
+                await tx.CommitAsync(); return true;
+            }
+            async Task Remove(int wait) { await Task.Delay(wait); await e.Journal.DiscardAsync(upload, true); }
+            var saved = Confirm(); await Task.WhenAll(saved, Remove(round % 7), Remove(round % 5));
+            if (await saved) confirmed++;
+            Assert.Equal(await saved, e.Storage.Data.ContainsKey(upload.StorageId));
+        }
+        await using var check = e.F.Db();
+        Assert.Equal(confirmed, await check.MaintenanceAttachments.CountAsync()); Assert.Equal(confirmed, e.Storage.Data.Count);
+        Assert.InRange(confirmed, 1, 59); // Both outcomes were exercised.
+        // A note that points outside the evidence folder is impossible, so an asset photo can never be removed by this path.
+        await Assert.ThrowsAsync<PostgresException>(() => e.Sql($"INSERT INTO maintenance_uploads VALUES(gen_random_uuid(),gen_random_uuid(),'{id}','inventario/equipos/x','image','jpg','Sending',now(),NULL,0,NULL)"));
+    }
+
+    [CategoryLocalFact]
+    public async Task ThePeriodicPassRemovesOldLeftoversAndStopsWhenWritingIsOff()
+    {
+        await using var e = await Env.Create();
+        var id = (await e.Service.ScheduleAsync(new(Guid.NewGuid(), await e.Asset(e.Chairs), MaintenanceType.Preventive, e.Today))).MaintenanceId;
+        var left = await e.Journal.OpenAsync(id, Guid.NewGuid(), "pdf", "pdf", default); await e.Storage.StoreAsync(left.StorageId, "pdf", "pdf", Pdf());
+        e.Time.Now += TimeSpan.FromHours(25);
+        async Task Run(bool writes, bool finished)
+        {
+            var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Inventory:ProductionWritesEnabled"] = writes ? "true" : "false", ["Inventory:PhotosEnabled"] = "true" }).Build();
+            await using var provider = new ServiceCollection().AddScoped(_ => e.Journal).BuildServiceProvider();
+            using var sweeper = new MaintenanceUploadSweeper(provider.GetRequiredService<IServiceScopeFactory>(), settings,
+                MaintenanceUploadOptions.Default with { FirstPass = TimeSpan.FromMilliseconds(20), Interval = TimeSpan.FromMilliseconds(20) }, NullLogger<MaintenanceUploadSweeper>.Instance);
+            await sweeper.StartAsync(default);
+            for (var i = 0; i < 100 && (i < 20 || finished && !(await e.Uploads()).Contains("Removed")); i++) await Task.Delay(25);
+            await sweeper.StopAsync(default);
+        }
+        await Run(writes: false, finished: false); Assert.Single(e.Storage.Data); Assert.Equal("Sending", await e.Uploads()); // As during an incident: nothing is touched.
+        await Run(writes: true, finished: true); Assert.Empty(e.Storage.Data); Assert.Equal("Removed", await e.Uploads());
     }
 
     [Fact]
@@ -1211,11 +1422,13 @@ public sealed class MaintenanceTests
         await using var db = f.Db();
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261218152251_InventoryColumnPreferences");
-        var generated = migrator.GenerateScript("20261218152251_InventoryColumnPreferences", "20261218162649_MaintenanceModule", MigrationsSqlGenerationOptions.Idempotent);
-        var sql = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "MaintenanceModule.review.sql"));
-        ReviewedScript.AssertSame(generated, sql);
         await db.Database.OpenConnectionAsync();
-        await using (var command = new NpgsqlCommand(sql, (NpgsqlConnection)db.Database.GetDbConnection())) { await command.ExecuteNonQueryAsync(); await command.ExecuteNonQueryAsync(); }
+        foreach (var (from, to) in new[] { ("20261218152251_InventoryColumnPreferences", "20261218162649_MaintenanceModule"), ("20261218162649_MaintenanceModule", "20261221144956_MaintenanceUploadJournal") })
+        {
+            var sql = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", to[15..] + ".review.sql"));
+            ReviewedScript.AssertSame(migrator.GenerateScript(from, to, MigrationsSqlGenerationOptions.Idempotent), sql);
+            await using var command = new NpgsqlCommand(sql, (NpgsqlConnection)db.Database.GetDbConnection()); await command.ExecuteNonQueryAsync(); await command.ExecuteNonQueryAsync();
+        }
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(6, await db.MaintenanceFrequencies.CountAsync());

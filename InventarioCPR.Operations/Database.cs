@@ -26,6 +26,12 @@ public static class Database
     private const string Ours = "('public','security')";
     public static readonly string[] Histories = ["public.__AuthMigrationsHistory", "public.__EFMigrationsHistory", "security.__DataProtectionMigrationsHistory"];
 
+    /// <summary>
+    /// Working notes of the running server, copied without rows. A recovered database must not act on uploads that were in progress
+    /// when the backup was made: some became valid evidence later, and their files are still in the storage.
+    /// </summary>
+    public static readonly string[] Transient = ["public.maintenance_uploads"];
+
     /// <summary>Accepts the address shown by Neon or the key=value form. Uses the direct server and strict TLS outside this computer.</summary>
     public static string Normalize(string raw)
     {
@@ -91,7 +97,8 @@ public static class Database
             // Generated columns are calculated again by PostgreSQL when restoring.
             var names = columns?.GetValueOrDefault(table) ?? [.. await ListAsync(pg, $"SELECT attname FROM pg_attribute WHERE attrelid='{Quote(table).Replace("'", "''")}'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' ORDER BY attnum", x => x.GetString(0), ct)];
             var list = string.Join(',', names.Select(x => Quote(x)));
-            using var reader = await pg.BeginTextExportAsync($"COPY (SELECT {list} FROM {Quote(table)} ORDER BY ROW({list})::text COLLATE \"C\") TO STDOUT (FORMAT csv, HEADER, FORCE_QUOTE *)", ct);
+            var filter = Transient.Contains(table) ? " WHERE false" : "";
+            using var reader = await pg.BeginTextExportAsync($"COPY (SELECT {list} FROM {Quote(table)}{filter} ORDER BY ROW({list})::text COLLATE \"C\") TO STDOUT (FORMAT csv, HEADER, FORCE_QUOTE *)", ct);
             await using var entry = zip?.CreateEntry(table + ".csv", CompressionLevel.Optimal).Open();
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new char[81920]; var encoder = new UTF8Encoding(false, true).GetEncoder(); var bytes = new byte[Encoding.UTF8.GetMaxByteCount(buffer.Length)]; int read;
@@ -103,7 +110,7 @@ public static class Database
                 if (entry is not null) await entry.WriteAsync(bytes.AsMemory(0, length), ct);
             } while (read > 0);
             reader.Dispose();
-            var count = (await ListAsync(pg, $"SELECT count(*) FROM {Quote(table)}", x => x.GetInt64(0), ct))[0];
+            var count = (await ListAsync(pg, $"SELECT count(*) FROM {Quote(table)}{filter}", x => x.GetInt64(0), ct))[0];
             tables.Add(new(table, names, count, Convert.ToHexString(hash.GetHashAndReset())));
         }
         var sequences = new List<SequenceState>();

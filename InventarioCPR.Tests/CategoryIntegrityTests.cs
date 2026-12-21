@@ -141,19 +141,24 @@ public sealed class CategoryIntegrityTests
         await Assert.ThrowsAsync<PostgresException>(() => Sql(f, script)); // Reported, not repaired.
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
             x => Assert.EndsWith("_OperationalReadiness", x), x => Assert.EndsWith("_SerialIllegible", x),
-            x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x));
+            x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x),
+            x => Assert.EndsWith("_MaintenanceUploadJournal", x));
         await Move(f, bad, null); await Sql(f, "INSERT INTO asset_characteristic_revisions(\"Id\",\"EquipmentId\",\"CategoryId\",\"Revision\",\"RecordedAtUtc\",\"ActorId\",\"ActorName\") VALUES($1,$2,$3,1,now(),$1,'Anterior')", Guid.NewGuid(), asset, chairs);
         await Sql(f, script); await Sql(f, script);
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
-            x => Assert.EndsWith("_SerialIllegible", x), x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x));
+            x => Assert.EndsWith("_SerialIllegible", x), x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x),
+            x => Assert.EndsWith("_MaintenanceUploadJournal", x));
         var serial = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "SerialIllegible.review.sql"));
         await Sql(f, serial); await Sql(f, serial);
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
-            x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x));
+            x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x),
+            x => Assert.EndsWith("_MaintenanceUploadJournal", x));
         var columns = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "InventoryColumnPreferences.review.sql"));
         await Sql(f, columns); await Sql(f, columns);
         var maintenance = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "MaintenanceModule.review.sql"));
         await Sql(f, maintenance); await Sql(f, maintenance);
+        var journal = await File.ReadAllTextAsync(Path.Combine(Source.Root, "InventarioCPR", "Infrastructure", "Persistence", "Migrations", "MaintenanceUploadJournal.review.sql"));
+        await Sql(f, journal); await Sql(f, journal);
         Assert.Empty(await db.Database.GetPendingMigrationsAsync()); Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(main, (await db.Categories.SingleAsync(x => x.Id == chairs)).ParentId); Assert.Equal(chairs, (await db.Equipment.SingleAsync()).CategoryId);
         Assert.Null((await db.CharacteristicRevisions.SingleAsync()).CategoryName); // History is not invented.

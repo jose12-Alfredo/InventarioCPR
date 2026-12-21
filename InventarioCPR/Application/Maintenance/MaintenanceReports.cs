@@ -4,10 +4,10 @@ using InventarioCPR.Application.Inventory;
 
 namespace InventarioCPR.Application.Maintenance;
 
-public enum MaintenanceReport { Monthly, Annual, Projected, Compliance, Overdue, Unplanned, History, CostsByAsset, CostsByCompany, CostsByCategory }
+public enum MaintenanceReport { Monthly, Annual, Projected, Compliance, Overdue, InProgress, Unplanned, History, CostsByAsset, CostsByCompany, CostsByCategory }
 
 public sealed record MaintenanceReportRequest(MaintenanceReport Report, int Year, int Month, MaintenanceFilter? Filter,
-    DateOnly? From = null, DateOnly? To = null);
+    DateOnly? From = null, DateOnly? To = null, bool BeforeMonth = false);
 
 /// <summary>
 /// Reports as CSV that Excel opens directly (UTF-8 with BOM, «;» separator, decimal comma). No new dependency.
@@ -22,6 +22,7 @@ public sealed class MaintenanceReports(MaintenanceQueries queries)
         MaintenanceReport.Monthly => "Planificación mensual", MaintenanceReport.Annual => "Planificación anual",
         MaintenanceReport.Projected => "Preventivos proyectados del año",
         MaintenanceReport.Compliance => "Cumplimiento por empresa", MaintenanceReport.Overdue => "Mantenimientos vencidos",
+        MaintenanceReport.InProgress => "Mantenimientos en proceso",
         MaintenanceReport.Unplanned => "Activos sin planificación", MaintenanceReport.History => "Historial de mantenimientos",
         MaintenanceReport.CostsByAsset => "Gastos por activo", MaintenanceReport.CostsByCompany => "Gastos por empresa", _ => "Gastos por categoría"
     };
@@ -38,7 +39,13 @@ public sealed class MaintenanceReports(MaintenanceQueries queries)
                 Records(rows, await queries.MonthRowsAsync(request.Year, request.Month, MaintenanceListScope.Month, request.Filter, ct: ct));
                 break;
             case MaintenanceReport.Overdue:
-                Records(rows, await queries.OverdueRowsAsync(request.Filter, ct));
+                // From the monthly plan the file holds the same rows as the list on screen: only earlier months.
+                Records(rows, request.BeforeMonth ? await queries.MonthRowsAsync(request.Year, request.Month, MaintenanceListScope.OverdueBefore, request.Filter, ct: ct)
+                    : await queries.OverdueRowsAsync(request.Filter, ct));
+                break;
+            case MaintenanceReport.InProgress:
+                Records(rows, request.BeforeMonth ? await queries.MonthRowsAsync(request.Year, request.Month, MaintenanceListScope.InProgressBefore, request.Filter, ct: ct)
+                    : await queries.InProgressRowsAsync(request.Filter, ct));
                 break;
             case MaintenanceReport.History:
                 Records(rows, await queries.HistoryRowsAsync(new MaintenanceHistoryQuery(request.From, request.To, request.Filter), ct));
@@ -73,7 +80,7 @@ public sealed class MaintenanceReports(MaintenanceQueries queries)
                 if (group != "asset") for (var i = 0; i < rows.Count; i++) rows[i] = rows[i].Where((_, j) => j != 1).ToArray();
                 break;
         }
-        var name = $"mantenimiento-{Slug(Title(request.Report))}-{request.Year}{(request.Report is MaintenanceReport.Monthly ? $"-{request.Month:00}" : "")}.csv";
+        var name = $"mantenimiento-{Slug(Title(request.Report))}{(request.BeforeMonth ? "-anteriores-a" : "")}-{request.Year}{(request.BeforeMonth || request.Report is MaintenanceReport.Monthly ? $"-{request.Month:00}" : "")}.csv";
         return (name, Csv(rows));
     }
 

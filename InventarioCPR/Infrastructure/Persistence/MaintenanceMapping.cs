@@ -13,6 +13,7 @@ public sealed partial class InventoryDbContext
     public DbSet<MaintenanceActivity> MaintenanceActivities => Set<MaintenanceActivity>();
     public DbSet<MaintenanceCost> MaintenanceCosts => Set<MaintenanceCost>();
     public DbSet<MaintenanceAttachment> MaintenanceAttachments => Set<MaintenanceAttachment>();
+    public DbSet<MaintenanceUpload> MaintenanceUploads => Set<MaintenanceUpload>();
 
     // Seeded frequency catalog; the names and intervals stay editable from Configuración.
     public static readonly (Guid Id, string Name, int Months)[] DefaultFrequencies =
@@ -28,7 +29,7 @@ public sealed partial class InventoryDbContext
     private void ProtectMaintenanceHistory()
     {
         foreach (var entry in ChangeTracker.Entries().Where(x => x.State == EntityState.Deleted))
-            if (entry.Entity is MaintenanceRecord or MaintenanceActivity or MaintenanceCost or MaintenanceAttachment
+            if (entry.Entity is MaintenanceRecord or MaintenanceActivity or MaintenanceCost or MaintenanceAttachment or MaintenanceUpload
                 or MaintenanceFrequency or MaintenancePolicy or MaintenanceTemplate or MaintenanceTemplateItem)
                 throw new InvalidOperationException("Los mantenimientos y su configuración no se eliminan: se cancelan, anulan o desactivan.");
         foreach (var entry in ChangeTracker.Entries<MaintenanceAttachment>())
@@ -204,6 +205,24 @@ public sealed partial class InventoryDbContext
             e.HasIndex(x => new { x.EquipmentId, x.UploadedAtUtc });
             e.HasOne(x => x.Maintenance).WithMany().HasForeignKey(x => x.MaintenanceId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        model.Entity<MaintenanceUpload>(e =>
+        {
+            e.ToTable("maintenance_uploads", t =>
+            {
+                // The database itself refuses to note, and therefore to remove, anything outside the evidence folder.
+                t.HasCheckConstraint("CK_maintenance_upload_folder", "\"StorageId\" LIKE 'inventario/mantenimientos/%'");
+                t.HasCheckConstraint("CK_maintenance_upload_state", "\"State\" IN ('Sending','Confirmed','Removing','Removed') AND (\"ResolvedAtUtc\" IS NOT NULL) = (\"State\" IN ('Confirmed','Removed'))");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.StorageId).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Kind).HasMaxLength(10).IsRequired();
+            e.Property(x => x.Format).HasMaxLength(10).IsRequired();
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.StorageId).IsUnique();
+            e.HasIndex(x => x.RequestId);
+            e.HasIndex(x => x.StartedAtUtc).HasFilter("\"State\" IN ('Sending','Removing')");
+            e.HasOne<MaintenanceRecord>().WithMany().HasForeignKey(x => x.MaintenanceId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

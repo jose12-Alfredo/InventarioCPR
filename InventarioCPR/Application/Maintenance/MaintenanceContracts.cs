@@ -12,7 +12,8 @@ public static class MaintenanceStatusFilter
     public static readonly string[] All = [Pending, InProgress, Completed, Cancelled, Overdue];
 }
 
-public enum MaintenanceListScope { Month, OverdueBefore, Unplanned, Projected }
+/// <summary>What the monthly plan lists. The two «Before» scopes are the backlog of earlier months: never part of the month's own figures.</summary>
+public enum MaintenanceListScope { Month, OverdueBefore, Unplanned, Projected, InProgressBefore }
 
 public sealed record MaintenanceListQuery(int Year, int Month, MaintenanceListScope Scope = MaintenanceListScope.Month,
     MaintenanceFilter? Filter = null, string Sort = "date", bool Descending = false, int Page = 0, int PageSize = 25);
@@ -28,7 +29,10 @@ public sealed record UnplannedAssetRow(Guid EquipmentId, string Code, string Nam
 
 public sealed record MaintenancePage(IReadOnlyList<MaintenanceRow> Rows, IReadOnlyList<UnplannedAssetRow> Unplanned,
     int Total, int Page, int PageSize, MaintenancePeriodStats Month, int OverdueBefore, int UnplannedCount,
-    IReadOnlyList<ProjectedMaintenance> Projected, int ProjectedCount);
+    IReadOnlyList<ProjectedMaintenance> Projected, int ProjectedCount, int InProgressBefore);
+
+/// <summary>What a month of the annual summary holds: its maintenances and its projections, both cut to the first ones with their totals.</summary>
+public sealed record MaintenanceMonthDetail(IReadOnlyList<MaintenanceRow> Rows, int Total, IReadOnlyList<ProjectedMaintenance> Projected, int ProjectedTotal);
 
 /// <summary>
 /// A future preventive calculated from the asset's open one and its frequency. It is not a maintenance: it has no identifier,
@@ -50,14 +54,29 @@ public sealed record AnnualPlanRow(Guid EquipmentId, string Code, string Name, s
 /// <summary>Preventives of the year by asset; <see cref="WithoutBase"/> counts periodic assets that cannot be projected (no open preventive).</summary>
 public sealed record AnnualPlan(IReadOnlyList<AnnualPlanRow> Rows, int Total, int Page, int PageSize, IReadOnlyList<int> ProjectedByMonth, int WithoutBase);
 
+/// <summary><see cref="Scheduled"/> already leaves out the cancelled ones and is the sum of pending, in progress, completed and overdue.</summary>
 public sealed record MaintenancePeriodStats(int Scheduled, int Pending, int InProgress, int Completed, int Cancelled, int Overdue,
-    decimal? Compliance, decimal Cost);
+    decimal? Compliance, decimal Cost)
+{
+    /// <summary>Totals of several periods; compliance is computed again from the counts, never averaged.</summary>
+    public static MaintenancePeriodStats Total(IEnumerable<MaintenancePeriodStats> periods)
+    {
+        var all = periods.ToList();
+        int scheduled = all.Sum(x => x.Scheduled), completed = all.Sum(x => x.Completed);
+        return new(scheduled, all.Sum(x => x.Pending), all.Sum(x => x.InProgress), completed, all.Sum(x => x.Cancelled), all.Sum(x => x.Overdue),
+            MaintenanceSchedule.Compliance(completed, scheduled), all.Sum(x => x.Cost));
+    }
+}
 
 public sealed record MaintenanceMonthStats(int Month, MaintenancePeriodStats Stats);
 
 public sealed record MaintenanceChartItem(string Label, decimal Value, decimal? Secondary = null);
 
-public sealed record MaintenanceSummary(int Year, int Month, MaintenancePeriodStats Current, int OverdueAll, int InProgressAll,
+/// <summary>
+/// <see cref="Current"/> is only the chosen month; the «Before» counts are only earlier months. They never overlap.
+/// The «All» counts cover every month and serve to tell how many open ones belong to later months.
+/// </summary>
+public sealed record MaintenanceSummary(int Year, int Month, MaintenancePeriodStats Current, int OverdueBefore, int InProgressBefore, int OverdueAll, int InProgressAll,
     int Unplanned, decimal YearCost, IReadOnlyList<MaintenanceMonthStats> Months, IReadOnlyList<MaintenanceChartItem> ByCompany,
     IReadOnlyList<MaintenanceChartItem> ByType);
 

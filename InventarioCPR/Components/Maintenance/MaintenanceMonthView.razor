@@ -1,4 +1,5 @@
-@* Planificación mensual: lo programado del mes, los vencidos de meses anteriores y los activos sin planificación.
+@* Planificación mensual: lo programado del mes, lo abierto de meses anteriores (vencidos y en proceso) y los activos sin planificación.
+   Los indicadores del mes y los acumulados van en bloques distintos y nunca se suman. En celular se ven los prioritarios y el resto se abre.
    Tabla en escritorio (columnas a elección), tabla priorizada en tablet y tarjetas en celular, según el ancho real del listado. *@
 @implements IAsyncDisposable
 @inject MaintenanceQueries Queries
@@ -6,22 +7,38 @@
 
 <section class="mnt-view" aria-labelledby="mnt-month-title">
     <div class="mnt-view__head">
-        <h2 id="mnt-month-title" class="mnt-view__title">Planificación de @MaintenanceUi.Period(Year, Month)</h2>
+        <h2 id="mnt-month-title" class="mnt-view__title mnt-view__title--period">Planificación de @MaintenanceUi.Period(Year, Month)</h2>
         <MonthNavigator Id="mnt-month-period" Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
     </div>
 
     @if (data is { } d)
     {
         var s = d.Month;
-        <dl class="mnt-stats" aria-label="@($"Indicadores de {MaintenanceUi.Period(Year, Month)}")">
-            <div><dt>Programados</dt><dd>@s.Scheduled</dd></div>
-            <div><dt>Completados</dt><dd>@s.Completed</dd></div>
-            <div><dt>Pendientes</dt><dd>@s.Pending</dd></div>
-            <div><dt>En proceso</dt><dd>@s.InProgress</dd></div>
-            <div class="@(s.Overdue > 0 ? "is-danger" : null)"><dt>Vencidos del mes</dt><dd>@if (s.Overdue > 0) { <AppIcon Name="triangle-alert" /> }@s.Overdue</dd></div>
-            <div><dt>Cumplimiento</dt><dd>@MaintenanceUi.Percent(s.Compliance)</dd></div>
-            <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(s.Cost)</dd></div>
-        </dl>
+        <div class="mnt-indicators @(moreStats ? "is-open" : null)" aria-busy="@(loading ? "true" : "false")">
+            <section class="mnt-ind" aria-labelledby="mnt-ind-month">
+                <div class="mnt-ind__head">
+                    <h3 id="mnt-ind-month" class="mnt-ind__title">Del mes: @MaintenanceUi.Period(Year, Month)</h3>
+                    <button type="button" class="mnt-ind__toggle" aria-expanded="@(moreStats ? "true" : "false")" aria-controls="mnt-ind-cells" @onclick="() => moreStats = !moreStats">@(moreStats ? "Ver menos" : "Ver todos")<AppIcon Name="chevron-down" /></button>
+                    <p class="mnt-ind__note">Programados = completados + pendientes + en proceso + vencidos</p>
+                </div>
+                <dl id="mnt-ind-cells" class="mnt-stats">
+                    <div class="mnt-stats__extra"><dt>Programados</dt><dd>@s.Scheduled</dd></div>
+                    <div class="mnt-stats__extra"><dt>Completados</dt><dd>@s.Completed</dd></div>
+                    <div><dt>Pendientes<span class="mnt-long"> del mes</span></dt><dd>@s.Pending</dd></div>
+                    <div><dt>En proceso<span class="mnt-long"> del mes</span></dt><dd>@s.InProgress</dd></div>
+                    <div class="@(s.Overdue > 0 ? "is-danger" : null)"><dt>Vencidos<span class="mnt-long"> del mes</span></dt><dd>@if (s.Overdue > 0) { <AppIcon Name="triangle-alert" /> }@s.Overdue</dd></div>
+                    <div><dt>Cumplimiento<span class="mnt-long"> mensual</span></dt><dd>@MaintenanceUi.Percent(s.Compliance)</dd></div>
+                    <div class="mnt-stats__extra mnt-stats__wide"><dt>Gasto<span class="mnt-long"> del mes</span></dt><dd>@MaintenanceUi.Money(s.Cost)</dd></div>
+                </dl>
+            </section>
+            <section class="mnt-ind mnt-ind--before" aria-labelledby="mnt-ind-before">
+                <div class="mnt-ind__head"><h3 id="mnt-ind-before" class="mnt-ind__title">Acumulado de meses anteriores</h3></div>
+                <div class="mnt-ind__cells">
+                    @BeforeCell("En proceso", d.InProgressBefore, MaintenanceListScope.InProgressBefore, null, "wrench")
+                    @BeforeCell("Vencidos", d.OverdueBefore, MaintenanceListScope.OverdueBefore, "is-danger", "triangle-alert")
+                </div>
+            </section>
+        </div>
     }
 
     <nav class="ds-tabs mnt-scopes" aria-label="Qué mostrar">
@@ -29,9 +46,21 @@
         <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.OverdueBefore ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.OverdueBefore)">
             @if (data?.OverdueBefore > 0) { <AppIcon Name="triangle-alert" /> }Vencidos de meses anteriores@(Count(data?.OverdueBefore))
         </button>
+        <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.InProgressBefore ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.InProgressBefore)">En proceso de meses anteriores@(Count(data?.InProgressBefore))</button>
         <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.Unplanned ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.Unplanned)">Sin planificación@(Count(data?.UnplannedCount))</button>
         <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.Projected ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.Projected)">Proyectados@(Count(data?.ProjectedCount))</button>
     </nav>
+    @* En celular las cinco listas caben en un solo selector nativo en lugar de tres filas de pestañas. *@
+    <div class="mnt-scope-select">
+        <label class="sr-only" for="mnt-scope">Qué mostrar</label>
+        <select id="mnt-scope" class="ds-select" value="@Scope.ToString()" @onchange="e => ScopeChanged.InvokeAsync(Enum.Parse<MaintenanceListScope>((string)e.Value!))">
+            <option value="@nameof(MaintenanceListScope.Month)">Programados del mes@(Count(data?.Month.Scheduled))</option>
+            <option value="@nameof(MaintenanceListScope.OverdueBefore)">Vencidos de meses anteriores@(Count(data?.OverdueBefore))</option>
+            <option value="@nameof(MaintenanceListScope.InProgressBefore)">En proceso de meses anteriores@(Count(data?.InProgressBefore))</option>
+            <option value="@nameof(MaintenanceListScope.Unplanned)">Sin planificación@(Count(data?.UnplannedCount))</option>
+            <option value="@nameof(MaintenanceListScope.Projected)">Proyectados@(Count(data?.ProjectedCount))</option>
+        </select>
+    </div>
 
     <div class="mnt-toolbar">
         <p class="mnt-toolbar__count" role="status">@StatusText</p>
@@ -40,16 +69,16 @@
             {
                 <button type="button" class="btn btn-primary" disabled="@(selected.Count == 0)" @onclick="BulkSelected"><AppIcon Name="calendar" />Programar seleccionados@(selected.Count > 0 ? $" ({selected.Count})" : "")</button>
             }
-            @if (Scope is MaintenanceListScope.Month or MaintenanceListScope.OverdueBefore)
+            @if (IsRecords)
             {
-                <button type="button" class="btn btn-secondary" aria-expanded="@(columnsOpen ? "true" : "false")" aria-controls="mnt-columns-panel" @onclick="() => columnsOpen = !columnsOpen"><AppIcon Name="columns" />Columnas</button>
+                <button type="button" class="btn btn-secondary mnt-wide-only" aria-expanded="@(columnsOpen ? "true" : "false")" aria-controls="mnt-columns-panel" @onclick="() => columnsOpen = !columnsOpen"><AppIcon Name="columns" />Columnas</button>
             }
-            <button type="button" class="btn btn-secondary" disabled="@(loading || exporting)" @onclick="ExportAsync"><AppIcon Name="download" />@(exporting ? "Preparando…" : Scope == MaintenanceListScope.Projected ? "Exportar el año" : "Exportar")</button>
+            <button type="button" class="btn btn-secondary mnt-wide-only" disabled="@(loading || exporting)" @onclick="ExportAsync"><AppIcon Name="download" />@(exporting ? "Preparando…" : Scope == MaintenanceListScope.Projected ? "Exportar el año" : "Exportar")</button>
         </div>
     </div>
-    @if (columnsOpen && Scope is MaintenanceListScope.Month or MaintenanceListScope.OverdueBefore)
+    @if (columnsOpen && IsRecords)
     {
-        <fieldset id="mnt-columns-panel" class="mnt-columns-panel">
+        <fieldset id="mnt-columns-panel" class="mnt-columns-panel mnt-wide-only">
             <legend>Columnas visibles en escritorio</legend>
             @foreach (var (key, label) in Optional)
             {
@@ -169,13 +198,14 @@
             @if (data.Rows.Count == 0)
             {
                 @if (Scope == MaintenanceListScope.OverdueBefore) { @Empty("circle-check", "No hay vencidos de meses anteriores", "Los mantenimientos pendientes con fecha anterior a este mes aparecerán aquí hasta que se realicen, reprogramen o cancelen.") }
+                else if (Scope == MaintenanceListScope.InProgressBefore) { @Empty("circle-check", "No hay trabajos en proceso de meses anteriores", "Los iniciados que estaban programados antes de este mes aparecerán aquí hasta que se completen o cancelen.") }
                 else if (MaintenanceUi.ActiveFilters(Filter) > 0) { @Empty("search", "Ningún mantenimiento coincide con los filtros", "Cambie la búsqueda o limpie los filtros para ver todo el mes.") }
                 else { @Empty("calendar", $"Sin mantenimientos programados en {MaintenanceUi.Period(Year, Month)}", "Programe desde «Sin planificación», con «Programación masiva» en la planificación anual o registre un mantenimiento no programado." + (data.ProjectedCount == 0 ? "" : $" Hay {data.ProjectedCount} en «Proyectados» para este mes.")) }
             }
             else
             {
                 <table class="mnt-table">
-                    <caption class="sr-only">@(Scope == MaintenanceListScope.OverdueBefore ? "Vencidos de meses anteriores" : $"Mantenimientos de {MaintenanceUi.Period(Year, Month)}") · página @(data.Page + 1)</caption>
+                    <caption class="sr-only">@(Scope == MaintenanceListScope.OverdueBefore ? "Vencidos de meses anteriores" : Scope == MaintenanceListScope.InProgressBefore ? "En proceso de meses anteriores" : $"Mantenimientos de {MaintenanceUi.Period(Year, Month)}") · página @(data.Page + 1)</caption>
                     <thead>
                         <tr>
                             @Header("Código", "code")
@@ -287,7 +317,7 @@
     [Parameter] public int Version { get; set; }
     [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
     [Parameter] public EventCallback<MaintenanceListScope> ScopeChanged { get; set; }
-    [Parameter] public EventCallback<MaintenanceReport> Export { get; set; }
+    [Parameter] public EventCallback Export { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
 
     private static readonly (string Key, string Label)[] Optional =
@@ -296,7 +326,7 @@
 
     private MaintenancePage? data;
     private string? error, notice;
-    private bool loading, exporting, columnsOpen, bulkOpen;
+    private bool loading, exporting, columnsOpen, bulkOpen, moreStats;
     private int page;
     private string sort = "date";
     private bool descending;
@@ -313,6 +343,7 @@
         Scope == MaintenanceListScope.Unplanned ? $"{data.Total} {(data.Total == 1 ? "activo sin planificación" : "activos sin planificación")}" :
         $"{data.Total} {(data.Total == 1 ? "mantenimiento" : "mantenimientos")}";
 
+    private bool IsRecords => Scope is MaintenanceListScope.Month or MaintenanceListScope.OverdueBefore or MaintenanceListScope.InProgressBefore;
     private bool AllSelected => data is { Unplanned.Count: > 0 } && data.Unplanned.All(r => selected.Contains(r.EquipmentId));
     private bool Show(string key) => visible.Contains(key);
     private static string Count(int? value) => value is null ? "" : $" ({value})";
@@ -424,16 +455,17 @@
         exporting = true;
         try
         {
-            await Export.InvokeAsync(Scope switch
-            {
-                MaintenanceListScope.OverdueBefore => MaintenanceReport.Overdue,
-                MaintenanceListScope.Unplanned => MaintenanceReport.Unplanned,
-                MaintenanceListScope.Projected => MaintenanceReport.Projected,
-                _ => MaintenanceReport.Monthly
-            });
+            await Export.InvokeAsync();
         }
         finally { exporting = false; }
     }
+
+    /// <summary>An accumulated count is also the way into its list; pressing it again goes back to the month.</summary>
+    private RenderFragment BeforeCell(string label, int value, MaintenanceListScope target, string? tone, string icon) =>
+        @<button type="button" class="mnt-ind__cell @(value > 0 ? tone : null)" aria-pressed="@(Scope == target ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(Scope == target ? MaintenanceListScope.Month : target)">
+            <span class="mnt-ind__label">@label<span class="mnt-long"> de meses anteriores</span></span>
+            <strong>@if (value > 0) { <AppIcon Name="@icon" /> }@value</strong>
+        </button>;
 
     private RenderFragment Header(string label, string key, bool optional = false, bool wide = false)
     {

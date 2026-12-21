@@ -1,6 +1,6 @@
 # Módulo de Mantenimiento — 18/12/2026
 
-Estado: **implementado y verificado solo en local.** Sin commit, sin push, sin Render, sin Neon. La migración se probó únicamente en bases PostgreSQL locales desechables (127.0.0.1:55443).
+Estado: **implementado y verificado solo en local.** Commit local `25b6c7d` (21/12/2026), sin push, sin Render, sin Neon. Las mejoras de la sección 12 son posteriores a ese commit. La migración se probó únicamente en bases PostgreSQL locales desechables (127.0.0.1:55443).
 
 ## 1. Qué hace
 
@@ -214,6 +214,69 @@ Todo en local, con datos ficticios. Sin commit, push, Render ni Neon.
 
 ### Límites
 
-- **Los respaldos aún no incluyen los archivos de evidencias.** `InventarioCPR.Operations` copia las tablas del módulo, pero solo descarga las fotografías de activos (`photo_evidence`). Conviene resolverlo antes de guardar evidencias reales.
-- Si el servidor se apaga justo después de guardar un archivo y nadie reintenta, puede quedar un archivo privado sin referencia: la lista de limpieza está en memoria (la clave queda en el registro del servidor).
+- *(Resuelto el 21/12, sección 12.)* **Los respaldos aún no incluyen los archivos de evidencias.** `InventarioCPR.Operations` copia las tablas del módulo, pero solo descarga las fotografías de activos (`photo_evidence`). Conviene resolverlo antes de guardar evidencias reales.
+- *(Resuelto el 21/12, sección 12.)* Si el servidor se apaga justo después de guardar un archivo y nadie reintenta, puede quedar un archivo privado sin referencia: la lista de limpieza está en memoria (la clave queda en el registro del servidor).
 - El borrado y la subida en Cloudinary real no se ejecutaron; tampoco Safari real, iPhone ni cámara física.
+
+## 12. Mejoras previas a la integración, 21/12/2026
+
+Pedidas por el usuario tras autorizar el commit local. Todo en local, con datos ficticios.
+
+**1. Respaldo de evidencias.** `InventarioCPR.Operations` respalda fotos iniciales, durante y finales, facturas, comprobantes, informes y PDF.
+- Van cifradas en la carpeta compartida `evidencias`, junto a `fotos`; cada una se descarga una sola vez.
+- El respaldo guarda a qué mantenimiento pertenece cada archivo, su tipo, tamaño y huella SHA-256.
+- `verificar` abre cada archivo y nombra el que falta o está dañado, con su mantenimiento.
+- `restaurar` recupera la base y los vínculos. `comprobar-archivos` compara la base con el almacenamiento y `reponer-archivos` vuelve a subir solo lo que falta, sin reemplazar nada.
+- Un respaldo con un solo archivo ausente termina con «ADVERTENCIA: RESPALDO INCOMPLETO» y código de salida 2, nunca 0.
+
+**2. Archivos sueltos.** La lista de limpieza ya no está en memoria: es la tabla `maintenance_uploads` (migración aditiva `20261221144956_MaintenanceUploadJournal`).
+- Cada archivo se anota **antes** de enviarlo. Al guardar la evidencia, la anotación se confirma en la misma transacción.
+- Un proceso en segundo plano revisa las anotaciones sin confirmar con más de 24 horas y elimina el archivo solo si ninguna evidencia lo usa. La anotación queda marcada, así que una subida lenta que llegue tarde no puede vincular un archivo ya eliminado: usa otro nombre.
+- Lo que no está anotado no se toca. Los archivos anteriores a esta versión y los vinculados quedan fuera de la limpieza.
+
+**3. Celular.**
+
+| Pantalla (390 × 844) | Antes | Después |
+|---|---|---|
+| Mensual: distancia hasta el primer mantenimiento | 1343 px | 734 px |
+| Anual: alto total | 11293 px | 1500 px |
+
+- Cabecera con «Programar» y «Registrar» juntos; Reportes, Exportar y Programación masiva en el menú ⋮.
+- Búsqueda y «Filtros (n)»; los demás filtros se abren en un panel y conservan su valor al cerrarlo o girar el equipo.
+- Cuatro indicadores prioritarios y «Ver todos». Las cinco listas se eligen en un selector.
+- Anual: «Resumen por mes» (doce filas que se abren con sus activos) y «Vista detallada» con las tarjetas anteriores.
+- En computadora y tablet solo cambian los indicadores: el primer mantenimiento queda 27 px más abajo a 1440 y 52 px a 768.
+
+**4. Indicadores.** Bloques separados «Del mes» y «Acumulado de meses anteriores». Antes, el resumen mostraba «En proceso 4» y «Vencidos 10» junto a los datos de diciembre, aunque del mes eran 3 y 1. Los acumulados abren su lista (`lista=en-proceso`, `lista=vencidos`).
+
+**Errores encontrados y corregidos**
+- Los cancelados se restaban dos veces en los gráficos del resumen y en el total anual, lo que inflaba el cumplimiento.
+- «Exportar» desde «Vencidos de meses anteriores» incluía también los del mes en curso.
+- En el resumen por mes, un trabajo de agosto hecho en septiembre mostraba solo la fecha de septiembre; ahora dice «realizado 01/09/2026».
+
+### Verificación
+
+- **Suite completa Release conjunta** (incluye Historial de asignaciones): 277 aprobadas, 0 fallidas y 10 remotas omitidas, tanto en modo normal como en UTC. Detalle de la revisión posterior en §13.
+- **Ciclo real con la herramienta**, sobre una copia local con 12 evidencias de las seis etapas y 38 fotos sin origen: respaldo anunciado incompleto por las fotos (salida 2); base nueva recuperada con filas y contadores idénticos; almacenamiento vacío detectado (12 ausentes, con su mantenimiento); 12 repuestas, idénticas byte por byte y con los mismos vínculos; un archivo dañado y otro borrado, detectados por nombre; un respaldo alterado, rechazado.
+- **Interrupción real:** se subieron evidencias y se terminó el proceso del servidor a la fuerza con dos cargas en curso, una con el archivo ya guardado. Quedó 1 archivo suelto y ningún registro a medias. Al reiniciar, la limpieza lo eliminó y conservó los 10 vinculados. Los mismos envíos se reintentaron sin duplicarse. Para la prueba se redujo el margen de 24 horas a 5 segundos.
+- **Migración nueva** sobre una copia de una base existente: 51 tablas iguales por contenido.
+- **Matriz por elemento** (contención, solapamientos, Axe), 18 pantallas × 6 tamaños: Chromium 108/108, más 36/36 a 320 y 640. WebKit 106/108: las dos diferencias son el botón «Exportar» medido mientras estaba desactivado por la carga.
+- **Recorrido en celular** en Chromium y WebKit con administrador, y en WebKit con Consulta: filtros, giro de pantalla, cinco listas con la misma cantidad que su indicador, descarga, teclado y regreso. Sin errores de página.
+
+### Límites
+
+- **Cloudinary real no probado** en respaldo, reposición ni limpieza: se usó almacenamiento local. Probarlo con archivos ficticios antes de guardar evidencias reales.
+- Tampoco iPhone físico, Safari real ni cámara. WebKit es el de Playwright.
+- **Dos bases no deben compartir el mismo almacenamiento.** Si se clona la base (rama de Neon o vuelta atrás) y ambas usan el mismo Cloudinary, la limpieza de la copia podría tomar por suelto un archivo que la otra confirmó después. La copia debe usar otra carpeta o cuenta.
+- Las anotaciones de subida no viajan en el respaldo: un archivo suelto anterior a una recuperación queda en el almacenamiento, sin afectar a ningún registro.
+
+## 13. Auditoría conjunta local — 21/12/2026
+
+Se compiló una copia aislada de los tres proyectos, incluidos los archivos nuevos de ambas sesiones. Release: 0 advertencias y 0 errores. PostgreSQL de pruebas en 127.0.0.1:55443 y almacenamiento ficticio.
+
+- **Limpieza periódica:** el código usaba una hora. Ahora espera más de 24 horas tanto para envíos interrumpidos como para retiros pendientes y vuelve a comprobar la antigüedad bajo bloqueo por si hubo un reintento. Las pruebas comprueban el límite exacto y el minuto siguiente. La compensación inmediata de un envío fallido o duplicado es independiente de la revisión periódica.
+- **Concurrencia:** con 59 evidencias, dos envíos distintos podían ocupar la última plaza. Se vuelve a comprobar el límite bajo el bloqueo del mantenimiento después de descartar duplicados. La prueba con dos instancias verifica 60 vínculos y 60 archivos.
+- **Respaldo y migraciones:** pasaron las pruebas de recuperación, archivos dañados y faltantes, permisos, comparación y doble ejecución de los dos scripts de mantenimiento, sin migraciones ni cambios de modelo pendientes. La prueba de rutas de respaldo usa un directorio Git simulado y un destino externo; antes dependía de ejecutar la suite dentro del repositorio. Los ensayos manuales de consola y terminación del servidor de §12 son evidencia anterior, no se repitieron en esta ronda.
+- **Después de la suite completa:** se corrigió la flecha aislada del mes a 360 px, se ajustó el tamaño de los indicadores móviles a la escala de diseño y se reutilizaron las etiquetas de Mantenimiento para los movimientos del historial de asignaciones. Nueva compilación limpia y 49/49 pruebas dirigidas de ambos módulos.
+- **Navegadores:** 8 estados (resumen, mensual, anual, vencidos anteriores, en proceso anteriores, filtros abiertos, año expandido y vista detallada) × 7 anchos (320, 360, 390, 768, 1024, 1440 y 1920) × Chromium/WebKit: 112/112 sin hallazgos de contención, solapamientos o Axe tras estabilizar la carga. En WebKit se observó el aviso `_session` al navegar. Recorridos táctiles emulados con Administrador en ambos motores y Consulta en WebKit: filtros, rotación, coincidencia de las cinco listas, agosto por teclado y regreso. Descarga comprobada con Administrador. Historial de un activo ocupado y apertura de movimientos por teclado: 12/12 sin desbordes internos ni alertas de historial. El anfitrión reutilizado no conserva las fotos ficticias en memoria al reiniciar; esas miniaturas no se validaron en el recorrido de historial.
+- Capturas locales temporales: `%TEMP%\opencode\icpr-visual\shots`. Siguen vigentes los límites de §12.

@@ -44,17 +44,22 @@ public sealed class CloudinaryMaintenanceStorage(IPhotoStorage photos, IConfigur
     {
         if (kind == "image") return await photos.ReadAsync(storageId, version, format, ct);
         var client = Client();
-        if (version is null)
-        {
-            var resource = await client.GetResourceAsync(new GetResourceParams(storageId) { Type = "authenticated", ResourceType = ResourceType.Raw }, ct);
-            if (resource.Error is not null) throw new PhotoException("El documento privado no está disponible.", 502);
-            version = long.Parse(resource.Version, System.Globalization.CultureInfo.InvariantCulture);
-        }
+        if (version is not null && await DownloadAsync(client, storageId, version.Value, ct) is { } original) return original;
+        // No version recorded, or the document was uploaded again from a backup and has a new one. Callers compare the SHA-256.
+        var resource = await client.GetResourceAsync(new GetResourceParams(storageId) { Type = "authenticated", ResourceType = ResourceType.Raw }, ct);
+        if (resource.Error is not null) throw new PhotoException("El documento privado no está disponible.", 502);
+        return await DownloadAsync(client, storageId, long.Parse(resource.Version, System.Globalization.CultureInfo.InvariantCulture), ct)
+            ?? throw new PhotoException("No se pudo recuperar el documento privado.", 502);
+    }
+
+    private async Task<byte[]?> DownloadAsync(Cloudinary client, string storageId, long version, CancellationToken ct)
+    {
         var url = client.Api.Url.ResourceType("raw").Type("authenticated").Signed(true).Secure(true)
-            .Version(version.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).BuildUrl(storageId);
+            .Version(version.ToString(System.Globalization.CultureInfo.InvariantCulture)).BuildUrl(storageId);
         var uri = new Uri(url);
         if (uri.Scheme != "https" || uri.Host != "res.cloudinary.com") throw new PhotoException("Destino de almacenamiento no permitido.", 502);
         using var response = await clients.CreateClient("private-photos").GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw new PhotoException("No se pudo recuperar el documento privado.", 502);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         return await MaintenanceAttachmentService.ReadBoundedAsync(stream, ct);

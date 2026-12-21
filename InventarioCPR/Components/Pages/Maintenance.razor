@@ -14,17 +14,26 @@
 
 <PageTitle>Mantenimiento | InventarioCPR</PageTitle>
 <PageHeader Title="Mantenimiento" Description="Planifique, registre y consulte el mantenimiento de los activos definitivos.">
-    <div class="ds-menu" style="anchor-name:--mnt-export">
-        <button type="button" class="btn btn-secondary" popovertarget="mnt-export-menu" disabled="@(!ready || exporting)"><AppIcon Name="download" />@(exporting ? "Preparando…" : "Reportes")</button>
+    @* En celular este menú queda junto al título y agrupa las acciones secundarias; Programar y Registrar siguen a la vista. *@
+    <div class="ds-menu mnt-more" style="anchor-name:--mnt-export">
+        <button type="button" class="btn btn-secondary mnt-more__button" popovertarget="mnt-export-menu" title="Reportes y más acciones" disabled="@(!ready || exporting)"><AppIcon Name="download" Class="mnt-wide-only" /><AppIcon Name="ellipsis-vertical" Class="mnt-phone-only" /><span class="mnt-more__label">@(exporting ? "Preparando…" : "Reportes")</span></button>
     </div>
     @if (canWrite)
     {
-        <button type="button" class="btn btn-secondary" disabled="@(!ready)" @onclick="ScheduleAny"><AppIcon Name="calendar" />Programar mantenimiento</button>
-        <a class="btn btn-primary" href="mantenimiento/registrar"><AppIcon Name="plus" />Registrar mantenimiento</a>
+        <button type="button" class="btn btn-secondary" disabled="@(!ready)" @onclick="ScheduleAny"><AppIcon Name="calendar" /><span>Programar<span class="mnt-long"> mantenimiento</span></span></button>
+        <a class="btn btn-primary" href="mantenimiento/registrar"><AppIcon Name="plus" /><span>Registrar<span class="mnt-long"> mantenimiento</span></span></a>
     }
 </PageHeader>
 <MaintenanceActionDialog Request="scheduleRequest" Technicians="@(options?.Technicians ?? [])" OnClose="() => scheduleRequest = null" OnDone="ScheduledAsync" />
 <div id="mnt-export-menu" popover="auto" class="ds-menu__panel mnt-export-menu" style="position-anchor:--mnt-export">
+    @if (view == "anual" && canWrite)
+    {
+        <button type="button" class="ds-menu__item mnt-phone-only" popovertarget="mnt-export-menu" popovertargetaction="hide" @onclick="() => bulkRequest++"><AppIcon Name="calendar" />Programación masiva</button>
+    }
+    @if (view == "mensual")
+    {
+        <button type="button" class="ds-menu__item mnt-phone-only" popovertarget="mnt-export-menu" popovertargetaction="hide" @onclick="ExportListAsync"><AppIcon Name="download" />Exportar la lista en pantalla</button>
+    }
     <p class="mnt-export-menu__note">CSV para Excel, con los filtros aplicados.</p>
     @foreach (var report in Enum.GetValues<MaintenanceReport>())
     {
@@ -68,10 +77,10 @@
         {
             case "mensual":
                 <MaintenanceMonthView Year="year" Month="month" Scope="scope" Filter="filter" Options="options" Categories="categories" CanWrite="canWrite" Version="version"
-                                      PeriodChanged="p => SetPeriod(p.Year, p.Month)" ScopeChanged="s => { scope = s; Sync(); }" Export="ExportAsync" Changed="() => version++" />
+                                      PeriodChanged="p => SetPeriod(p.Year, p.Month)" ScopeChanged="s => { scope = s; Sync(); }" Export="ExportListAsync" Changed="() => version++" />
                 break;
             case "anual":
-                <MaintenanceYearView Year="year" Month="month" Filter="filter" Options="options" Categories="categories" CanWrite="canWrite" Version="version"
+                <MaintenanceYearView Year="year" Month="month" Filter="filter" Options="options" Categories="categories" CanWrite="canWrite" Version="version" BulkRequest="bulkRequest"
                                      PeriodChanged="p => SetPeriod(p.Year, month)" OpenMonth="p => OpenMonth(p.Year, p.Month)" OpenUnplanned="OpenUnplanned" Changed="() => version++" />
                 break;
             case "historial":
@@ -112,7 +121,7 @@
     }
 
     private string view = "resumen";
-    private int year, month, version;
+    private int year, month, version, bulkRequest;
     private MaintenanceListScope scope;
     private MaintenanceFilter filter = new();
     private DateOnly? from, to;
@@ -128,7 +137,7 @@
         view = Views.Any(v => v.Key == View) ? View! : "resumen";
         year = Year is >= 2000 and <= 2100 ? Year.Value : today.Year;
         month = Month is >= 1 and <= 12 ? Month.Value : today.Month;
-        scope = List switch { "vencidos" => MaintenanceListScope.OverdueBefore, "sin-planificar" => MaintenanceListScope.Unplanned, "proyectados" => MaintenanceListScope.Projected, _ => MaintenanceListScope.Month };
+        scope = List switch { "vencidos" => MaintenanceListScope.OverdueBefore, "sin-planificar" => MaintenanceListScope.Unplanned, "proyectados" => MaintenanceListScope.Projected, "en-proceso" => MaintenanceListScope.InProgressBefore, _ => MaintenanceListScope.Month };
     }
 
     protected override async Task OnInitializedAsync()
@@ -185,21 +194,33 @@
             ["vista"] = view == "resumen" ? null : view,
             ["anio"] = year == Queries.Today.Year ? null : year,
             ["mes"] = month == Queries.Today.Month && year == Queries.Today.Year ? null : month,
-            ["lista"] = view != "mensual" ? null : scope switch { MaintenanceListScope.OverdueBefore => "vencidos", MaintenanceListScope.Unplanned => "sin-planificar", MaintenanceListScope.Projected => "proyectados", _ => null }
+            ["lista"] = view != "mensual" ? null : scope switch { MaintenanceListScope.OverdueBefore => "vencidos", MaintenanceListScope.Unplanned => "sin-planificar", MaintenanceListScope.Projected => "proyectados", MaintenanceListScope.InProgressBefore => "en-proceso", _ => null }
         });
         Navigation.NavigateTo(uri, replace: false);
     }
 
     private static string ReportLabel(MaintenanceReport report) => MaintenanceReports.Title(report);
 
-    private async Task ExportAsync(MaintenanceReport report)
+    /// <summary>Exports the monthly list exactly as shown: the backlog lists only hold earlier months.</summary>
+    private Task ExportListAsync() => ExportAsync(scope switch
+    {
+        MaintenanceListScope.OverdueBefore => MaintenanceReport.Overdue,
+        MaintenanceListScope.InProgressBefore => MaintenanceReport.InProgress,
+        MaintenanceListScope.Unplanned => MaintenanceReport.Unplanned,
+        MaintenanceListScope.Projected => MaintenanceReport.Projected,
+        _ => MaintenanceReport.Monthly
+    }, scope is MaintenanceListScope.OverdueBefore or MaintenanceListScope.InProgressBefore);
+
+    private Task ExportAsync(MaintenanceReport report) => ExportAsync(report, false);
+
+    private async Task ExportAsync(MaintenanceReport report, bool beforeMonth)
     {
         if (exporting) return;
         exporting = true; message = null; messageError = false;
         try
         {
             var range = view == "historial" ? (from, to) : (null, null);
-            var (name, content) = await Reports.BuildAsync(new MaintenanceReportRequest(report, year, month, filter with { Status = report == MaintenanceReport.History ? filter.Status : null }, range.Item1, range.Item2));
+            var (name, content) = await Reports.BuildAsync(new MaintenanceReportRequest(report, year, month, filter with { Status = report == MaintenanceReport.History ? filter.Status : null }, range.Item1, range.Item2, beforeMonth));
             module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/maintenance.js"]);
             using var stream = new MemoryStream(content);
             using var reference = new DotNetStreamReference(stream);

@@ -21,6 +21,23 @@ export function saveColumns(key, columns) {
     try { localStorage.setItem(key, JSON.stringify(columns)); } catch { /* almacenamiento no disponible: solo esta sesión */ }
 }
 
+/** Tells the filter bar whether it has phone width (under 40rem), now and whenever it changes. */
+export function watchCompact(element, callback) {
+    let previous;
+    const measure = () => {
+        const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        if (!element.isConnected || !element.clientWidth) return;
+        const compact = element.getBoundingClientRect().width < 40 * root;
+        if (compact === previous) return;
+        previous = compact;
+        callback.invokeMethodAsync("SetCompact", compact).catch(() => { });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return { dispose: () => observer.disconnect() };
+}
+
 const limit = 10 * 1024 * 1024;
 
 async function kindOf(file) {

@@ -149,11 +149,12 @@ Muestra un menú. Las conexiones y contraseñas se pegan, no se ven al escribir 
 | Tarea | Qué hace |
 |---|---|
 | `estado` | Muestra a qué base se conecta, su entorno y cuánto contiene. Solo lee |
-| `respaldar` | Copia la base, las fotografías originales y los certificados, todo cifrado, y lo vuelve a abrir para comprobarlo |
+| `respaldar` | Copia la base, las fotografías originales, las evidencias de mantenimiento y los certificados, todo cifrado, y lo vuelve a abrir para comprobarlo |
 | `verificar` | Abre un respaldo completo y revisa cada archivo. No necesita internet |
 | `restaurar` | Reconstruye la base en otra **vacía** y compara todo. Nunca escribe sobre información existente |
-| `extraer` | Saca las fotografías y los certificados a una carpeta |
-| `reponer-fotos` | Vuelve a subir a Cloudinary solo las que falten. Nunca reemplaza una existente |
+| `extraer` | Saca las fotografías, las evidencias y los certificados a una carpeta |
+| `comprobar-archivos` | Compara la base con el almacenamiento y nombra cada fotografía o evidencia perdida o alterada. Solo lee |
+| `reponer-archivos` | Vuelve a subir a Cloudinary solo las fotografías y evidencias que falten. Nunca reemplaza una existente. `reponer-fotos` sigue funcionando y hace lo mismo |
 | `actualizar` | Aplica los cambios de estructura de una versión nueva. En producción respalda antes, obligatoriamente, y compara cada fila anterior |
 | `preparar` | Prepara una base nueva y vacía |
 | `administrador` | Recupera el acceso cuando nadie puede entrar como administrador |
@@ -165,25 +166,26 @@ Muestra un menú. Las conexiones y contraseñas se pegan, no se ven al escribir 
 |---|---|
 | Todas las tablas: activos, características, categorías, formularios, empresas, personas, asignaciones, historiales, usuarios y permisos | Cantidad de filas y huella de cada tabla, leídas en un mismo instante |
 | Las **imágenes originales**, no solo sus referencias | Huella SHA-256 de cada una contra la registrada al subirla |
+| Las **evidencias de mantenimiento**: fotos, facturas, comprobantes, informes y PDF, con el mantenimiento al que pertenecen | Huella SHA-256 y tamaño de cada una contra los registrados al subirla |
 | Contadores de códigos, llavero y certificados | Huella de cada archivo |
 
 - **Cifrado** AES-256 con una contraseña de 16 caracteres o más. Detecta cualquier alteración. **Sin la contraseña no hay forma de abrirlos**: guardarla en el gestor de contraseñas y en un segundo lugar seguro.
-- **Las fotos se descargan una sola vez.** Los respaldos siguientes solo bajan las nuevas.
-- Si falta una fotografía, el respaldo se guarda pero se anuncia **incompleto** y el resultado es de error. `actualizar` no continúa con un respaldo incompleto.
+- **Las fotos y evidencias se descargan una sola vez.** Los respaldos siguientes solo bajan las nuevas.
+- Si falta una fotografía o evidencia, el respaldo se guarda pero se anuncia **incompleto** («ADVERTENCIA: RESPALDO INCOMPLETO») y el resultado es de error (código 2). `actualizar` no continúa con un respaldo incompleto.
 - La herramienta rechaza carpetas dentro del proyecto, y Git ignora `*.icpr`, `*.dump` y `*.backup`.
-- Copiar la carpeta **completa**, con `fotos`, a otro dispositivo o a la nube de la empresa. Una copia en la misma computadora no protege de perderla.
+- Copiar la carpeta **completa**, con `fotos` y `evidencias`, a otro dispositivo o a la nube de la empresa. Una copia en la misma computadora no protege de perderla.
 
 | Cuándo | Conservar |
 |---|---|
 | Cada día con cambios, dos veces durante la carga inicial y antes de toda actualización | 14 diarios, 8 semanales, 12 mensuales |
 
-Para borrar respaldos viejos se elimina su carpeta con fecha. **No borrar `fotos`**: la comparten todos.
+Para borrar respaldos viejos se elimina su carpeta con fecha. **No borrar `fotos` ni `evidencias`**: las comparten todos.
 
 Los planes gratuitos no bastan por sí solos: Neon permite volver atrás **6 horas** ([límites](https://neon.com/faqs/free-plan-limits-and-quotas)) y Cloudinary trae los respaldos **desactivados** ([respaldos](https://cloudinary.com/documentation/backups_and_version_management)).
 
 ### Comprobar la recuperación
 
-Antes del primer activo real, y después una vez por mes: `verificar`, `restaurar` en una base local vacía, `extraer` y abrir diez fotos. Anotar fecha y resultado, y borrar la base local y la carpeta extraída porque contienen datos reales.
+Antes del primer activo real, y después una vez por mes: `verificar`, `restaurar` en una base local vacía, `extraer` y abrir diez fotos y varias evidencias. Anotar fecha y resultado, y borrar la base local y la carpeta extraída porque contienen datos reales.
 
 ### Si algo falla de verdad
 
@@ -191,7 +193,7 @@ Antes del primer activo real, y después una vez por mes: `verificar`, `restaura
 2. `respaldar` el estado actual en una **carpeta distinta**, aunque esté dañado.
 3. Crear un proyecto Neon vacío y `restaurar --destino-remoto` el último respaldo bueno.
 4. `cuenta-base` para la aplicación en el proyecto recuperado. Las cuentas de base no viajan en el respaldo; las de las personas sí.
-5. Si se perdieron fotos en Cloudinary, `reponer-fotos`.
+5. `comprobar-archivos` y, si se perdieron fotos o evidencias en Cloudinary, `reponer-archivos`.
 6. Con autorización, cambiar solo `ConnectionStrings__Database`. El identificador es el mismo.
 
 ## 8. Rutina para cada actualización
@@ -240,6 +242,7 @@ Primer gasto que tendría sentido, solo si molesta la espera o se usa todo el d�
 
 - **Seguridad de Identity, resuelto en los paquetes el 10/12/2026.** [CVE-2026-136581](https://github.com/advisories/GHSA-47j5-f64q-w7xc), moderado, afecta a las llaves de acceso (passkeys), que InventarioCPR no usa. Se pasó de 10.0.9 a 10.0.16. Una parte del componente viene con el entorno de ASP.NET: en Render lo aporta la imagen `aspnet:10.0` al construir, así que la primera publicación debe hacerse con *Clear build cache & deploy* para tomar la más reciente. Esta computadora conserva el entorno 10.0.14, solo para desarrollo.
 - Respaldar y recuperar las **fotografías** con Cloudinary real: es el paso 12. La base de pruebas de Neon (PostgreSQL 18) sí se copió y se recuperó idéntica en esta computadora (PostgreSQL 17), sin sus 49 fotos.
+- Respaldar, reponer y limpiar **evidencias de mantenimiento** con Cloudinary real. El ciclo completo se probó el 21/12 solo con almacenamiento local (`MAINTENANCE.md` §12).
 - Que una foto repuesta en Cloudinary vuelva a verse en la aplicación. Está programado, pero solo se confirma con Cloudinary real.
 - La configuración del panel de Render y el estado de la rama `production` de Neon, que no se consultaron.
 - Que Cloudinary permita una segunda clave. Si no la permite, la separación queda solo por carpeta.

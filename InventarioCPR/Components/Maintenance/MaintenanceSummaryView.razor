@@ -1,9 +1,10 @@
-@* Resumen general: indicadores del mes elegido que llevan a su lista, y gráficos del año. Todo respeta los filtros. *@
+@* Resumen general: indicadores que llevan a su lista, en tres bloques que no se mezclan (el mes elegido, lo acumulado de meses
+   anteriores y el año o la situación de hoy), y gráficos del año. Todo respeta los filtros. *@
 @inject MaintenanceQueries Queries
 
 <section class="mnt-view" aria-labelledby="mnt-summary-title">
     <div class="mnt-view__head">
-        <h2 id="mnt-summary-title" class="mnt-view__title">Resumen de @MaintenanceUi.Period(Year, Month)</h2>
+        <h2 id="mnt-summary-title" class="mnt-view__title mnt-view__title--period">Resumen de @MaintenanceUi.Period(Year, Month)</h2>
         <MonthNavigator Id="mnt-summary-period" Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
     </div>
     @if (error is not null)
@@ -19,22 +20,40 @@
     {
         var s = summary.Current;
         <p class="sr-only" role="status">@(loading ? "Actualizando resumen…" : "Resumen actualizado.")</p>
-        <div class="mnt-kpis" aria-busy="@(loading ? "true" : "false")">
-            @Kpi("Programados", s.Scheduled.ToString(), "del mes", "calendar", new MaintenanceJump("mensual"))
-            @Kpi("Pendientes", s.Pending.ToString(), "por realizar en el mes", "rotate-ccw-clock", new MaintenanceJump("mensual", MaintenanceStatusFilter.Pending))
-            @Kpi("En proceso", summary.InProgressAll.ToString(), "iniciados, de cualquier mes", "wrench", new MaintenanceJump("historial", MaintenanceStatusFilter.InProgress, AllDates: true))
-            @Kpi("Completados", s.Completed.ToString(), "del mes", "circle-check", new MaintenanceJump("mensual", MaintenanceStatusFilter.Completed))
-            @Kpi("Vencidos", summary.OverdueAll.ToString(), "pendientes con fecha pasada", "triangle-alert", new MaintenanceJump("historial", MaintenanceStatusFilter.Overdue, AllDates: true), summary.OverdueAll > 0 ? "danger" : null)
-            @Kpi("Sin planificación", summary.Unplanned.ToString(), "activos sin preventivo abierto", "calendar-range", new MaintenanceJump("mensual", Scope: MaintenanceListScope.Unplanned), summary.Unplanned > 0 ? "warning" : null)
-            @Kpi("Cumplimiento", MaintenanceUi.Percent(s.Compliance), s.Compliance is null ? "sin programados en el mes" : $"{s.Completed} de {s.Scheduled - s.Cancelled} realizados", "list-checks", new MaintenanceJump("mensual"))
-            @Kpi("Gasto del mes", MaintenanceUi.Money(s.Cost), "completados en el mes", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed))
-            @Kpi($"Gasto {Year}", MaintenanceUi.Money(summary.YearCost), "acumulado del año", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed, WholeYear: true))
+        <section class="mnt-kpi-group" aria-labelledby="mnt-kpi-month" aria-busy="@(loading ? "true" : "false")">
+            <h3 id="mnt-kpi-month" class="mnt-kpi-group__title">Del mes: @MaintenanceUi.Period(Year, Month)</h3>
+            <div class="mnt-kpis">
+                @Kpi("Programados", s.Scheduled.ToString(), "sin contar cancelados", "calendar", new MaintenanceJump("mensual"))
+                @Kpi("Completados", s.Completed.ToString(), $"de {s.Scheduled} programados", "circle-check", new MaintenanceJump("mensual", MaintenanceStatusFilter.Completed))
+                @Kpi("Pendientes del mes", s.Pending.ToString(), "su fecha aún no pasó", "rotate-ccw-clock", new MaintenanceJump("mensual", MaintenanceStatusFilter.Pending))
+                @Kpi("En proceso del mes", s.InProgress.ToString(), "iniciados sin terminar", "wrench", new MaintenanceJump("mensual", MaintenanceStatusFilter.InProgress))
+                @Kpi("Vencidos del mes", s.Overdue.ToString(), "su fecha ya pasó", "triangle-alert", new MaintenanceJump("mensual", MaintenanceStatusFilter.Overdue), s.Overdue > 0 ? "danger" : null)
+                @Kpi("Cumplimiento mensual", MaintenanceUi.Percent(s.Compliance), s.Compliance is null ? "sin programados en el mes" : $"{s.Completed} de {s.Scheduled} completados", "list-checks", new MaintenanceJump("mensual"))
+                @Kpi("Gasto del mes", MaintenanceUi.Money(s.Cost), "por fecha de realización", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed), wide: true)
+            </div>
+        </section>
+        <div class="mnt-kpi-row">
+            <section class="mnt-kpi-group mnt-kpi-group--before" aria-labelledby="mnt-kpi-before" aria-busy="@(loading ? "true" : "false")">
+                <h3 id="mnt-kpi-before" class="mnt-kpi-group__title">Acumulado de meses anteriores</h3>
+                <div class="mnt-kpis">
+                    @Kpi("En proceso de meses anteriores", summary.InProgressBefore.ToString(), "aún sin terminar", "wrench", new MaintenanceJump("mensual", Scope: MaintenanceListScope.InProgressBefore))
+                    @Kpi("Vencidos de meses anteriores", summary.OverdueBefore.ToString(), "aún sin realizar", "triangle-alert", new MaintenanceJump("mensual", Scope: MaintenanceListScope.OverdueBefore), summary.OverdueBefore > 0 ? "danger" : null)
+                </div>
+                <p class="ds-help">No están incluidos en los indicadores del mes ni en su cumplimiento.@(Later is null ? "" : $" {Later}")</p>
+            </section>
+            <section class="mnt-kpi-group" aria-labelledby="mnt-kpi-year" aria-busy="@(loading ? "true" : "false")">
+                <h3 id="mnt-kpi-year" class="mnt-kpi-group__title">Año @Year y situación de hoy</h3>
+                <div class="mnt-kpis">
+                    @Kpi("Sin planificación", summary.Unplanned.ToString(), "sin preventivo abierto", "calendar-range", new MaintenanceJump("mensual", Scope: MaintenanceListScope.Unplanned), summary.Unplanned > 0 ? "warning" : null)
+                    @Kpi($"Gasto {Year}", MaintenanceUi.Money(summary.YearCost), "enero a diciembre", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed, WholeYear: true))
+                </div>
+            </section>
         </div>
 
         <div class="mnt-charts">
             <MaintenanceBarChart Id="mnt-chart-year" Title="@($"Distribución anual {Year}")" ValueLegend="Completados" TrackLegend="Programados"
                                  ValueHeader="Completados de programados" Empty="No hay mantenimientos programados en el año con estos filtros."
-                                 Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Completed, $"{m.Stats.Completed} de {m.Stats.Scheduled - m.Stats.Cancelled}", m.Stats.Scheduled - m.Stats.Cancelled, MaintenanceUi.MonthName(m.Month))).ToList()" />
+                                 Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Completed, $"{m.Stats.Completed} de {m.Stats.Scheduled}", m.Stats.Scheduled, MaintenanceUi.MonthName(m.Month))).ToList()" />
             <MaintenanceBarChart Id="mnt-chart-compliance" Title="Cumplimiento mensual" Max="100" Note="Porcentaje de programados que se completaron." ValueHeader="Cumplimiento"
                                  AxisFormat="@(v => $"{v:0} %")" Empty="Aún no hay meses con programación."
                                  Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Compliance, MaintenanceUi.Percent(m.Stats.Compliance), null, MaintenanceUi.MonthName(m.Month))).ToList()" />
@@ -81,8 +100,23 @@
         finally { loading = false; }
     }
 
-    private RenderFragment Kpi(string label, string value, string hint, string icon, MaintenanceJump jump, string? tone = null) =>
-        @<button type="button" class="mnt-kpi @(tone is null ? null : $"mnt-kpi--{tone}")" disabled="@loading" @onclick="() => Jump.InvokeAsync(jump)">
+    /// <summary>Looking at an earlier month, open work of later months would otherwise go unnoticed.</summary>
+    private string? Later
+    {
+        get
+        {
+            if (summary is null) return null;
+            var overdue = summary.OverdueAll - summary.Current.Overdue - summary.OverdueBefore;
+            var inProgress = summary.InProgressAll - summary.Current.InProgress - summary.InProgressBefore;
+            var parts = new List<string>();
+            if (overdue > 0) parts.Add(overdue == 1 ? "1 vencido" : $"{overdue} vencidos");
+            if (inProgress > 0) parts.Add($"{inProgress} en proceso");
+            return parts.Count == 0 ? null : $"Además hay {string.Join(" y ", parts)} de meses posteriores a {MaintenanceUi.Period(Year, Month)}.";
+        }
+    }
+
+    private RenderFragment Kpi(string label, string value, string hint, string icon, MaintenanceJump jump, string? tone = null, bool wide = false) =>
+        @<button type="button" class="mnt-kpi @(tone is null ? null : $"mnt-kpi--{tone}") @(wide ? "mnt-kpi--wide" : null)" disabled="@loading" @onclick="() => Jump.InvokeAsync(jump)">
             <span class="mnt-kpi__label"><AppIcon Name="@icon" />@label</span>
             <strong class="mnt-kpi__value">@value</strong>
             <span class="mnt-kpi__hint">@hint<span class="sr-only">. Ver detalle.</span></span>

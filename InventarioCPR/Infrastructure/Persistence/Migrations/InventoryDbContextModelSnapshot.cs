@@ -1828,6 +1828,70 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MaintenanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StorageId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaintenanceId");
+
+                    b.HasIndex("RequestId");
+
+                    b.HasIndex("StartedAtUtc")
+                        .HasFilter("\"State\" IN ('Sending','Removing')");
+
+                    b.HasIndex("StorageId")
+                        .IsUnique();
+
+                    b.ToTable("maintenance_uploads", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_upload_folder", "\"StorageId\" LIKE 'inventario/mantenimientos/%'");
+
+                            t.HasCheckConstraint("CK_maintenance_upload_state", "\"State\" IN ('Sending','Confirmed','Removing','Removed') AND (\"ResolvedAtUtc\" IS NOT NULL) = (\"State\" IN ('Confirmed','Removed'))");
+                        });
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.PhotoEvidence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2767,6 +2831,15 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceUpload", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("MaintenanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.PhotoEvidence", b =>

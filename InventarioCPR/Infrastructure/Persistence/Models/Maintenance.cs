@@ -180,6 +180,28 @@ public sealed class MaintenanceCost
 }
 
 /// <summary>Immutable photo or PDF evidence of a maintenance. Each file has its own storage key: nothing is overwritten.</summary>
+public enum MaintenanceUploadState { Sending, Confirmed, Removing, Removed }
+
+/// <summary>
+/// Journal of evidence files sent to the storage, written before each file leaves the server so a restart never forgets one.
+/// Technical data: it is not part of the maintenance history and backups do not carry its rows.
+/// </summary>
+public sealed class MaintenanceUpload
+{
+    public Guid Id { get; set; }
+    public Guid RequestId { get; set; }
+    public Guid MaintenanceId { get; set; }
+    /// <summary>Unique for ever: once its removal starts, a key is never sent or confirmed again.</summary>
+    public string StorageId { get; set; } = null!;
+    public string Kind { get; set; } = null!;
+    public string Format { get; set; } = null!;
+    public MaintenanceUploadState State { get; set; }
+    public DateTimeOffset StartedAtUtc { get; set; }
+    public DateTimeOffset? LastAttemptAtUtc { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset? ResolvedAtUtc { get; set; }
+}
+
 public sealed class MaintenanceAttachment
 {
     public Guid Id { get; set; }

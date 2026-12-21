@@ -1,13 +1,14 @@
 @* Planificación anual: los doce meses con programados, completados, pendientes, vencidos, cumplimiento y gasto.
-   Cada mes abre su planificación mensual. Debajo, el calendario por activo con los preventivos proyectados. La programación masiva se revisa antes de guardar. *@
+   Cada mes abre su planificación mensual. Debajo, el calendario por activo con los preventivos proyectados. La programación masiva se revisa antes de guardar.
+   En celular se muestra primero un resumen de doce filas que se abren para ver los activos de cada mes; «Detallada» deja ver las tarjetas y el calendario. *@
 @inject MaintenanceQueries Queries
 
-<section class="mnt-view" aria-labelledby="mnt-year-title">
+<section class="mnt-view mnt-yearview @(detailed ? "is-detailed" : null)" aria-labelledby="mnt-year-title">
     <div class="mnt-view__head">
-        <h2 id="mnt-year-title" class="mnt-view__title">Planificación @Year</h2>
+        <h2 id="mnt-year-title" class="mnt-view__title mnt-view__title--period">Planificación @Year</h2>
         <div class="mnt-view__tools">
             <MonthNavigator Id="mnt-year-period" YearOnly Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
-            @if (CanWrite) { <button type="button" class="btn btn-primary" @onclick="() => { notice = null; bulkOpen = true; }"><AppIcon Name="calendar" />Programación masiva</button> }
+            @if (CanWrite) { <button type="button" class="btn btn-primary mnt-wide-only" @onclick="OpenBulk"><AppIcon Name="calendar" />Programación masiva</button> }
         </div>
     </div>
     @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
@@ -23,6 +24,13 @@
     else
     {
         var totals = Total();
+        <div class="ds-tabs mnt-year-mode" role="group" aria-label="Cómo ver el año">
+            <button type="button" class="ds-tab" aria-pressed="@(detailed ? "false" : "true")" @onclick="() => detailed = false">Resumen por mes</button>
+            <button type="button" class="ds-tab" aria-pressed="@(detailed ? "true" : "false")" @onclick="() => detailed = true">Vista detallada</button>
+        </div>
+        <ol class="mnt-year-compact" aria-busy="@(loading ? "true" : "false")">
+            @foreach (var m in months) { <li @key="m.Month">@CompactMonth(m)</li> }
+        </ol>
         <p class="sr-only" role="status">@(loading ? "Actualizando…" : $"Año {Year}: {totals.Scheduled} programados, {totals.Completed} completados.")</p>
         <ol class="mnt-year" aria-busy="@(loading ? "true" : "false")">
             @foreach (var m in months)
@@ -40,7 +48,8 @@
                         <span class="mnt-month__data">
                             <span><small>Programados</small>@s.Scheduled</span>
                             <span><small>Completados</small>@s.Completed</span>
-                            <span><small>Pendientes</small>@(s.Pending + s.InProgress)</span>
+                            <span><small>Pendientes</small>@s.Pending</span>
+                            <span><small>En proceso</small>@s.InProgress</span>
                             <span class="@(s.Overdue > 0 ? "is-danger" : null)"><small>Vencidos</small>@if (s.Overdue > 0) { <AppIcon Name="triangle-alert" /> }@s.Overdue</span>
                             <span class="mnt-month__cost"><small>Gasto</small>@MaintenanceUi.Money(s.Cost)</span>
                         </span>
@@ -53,19 +62,24 @@
         <dl class="mnt-stats mnt-stats--total" aria-label="@($"Totales de {Year}")">
             <div><dt>Programados</dt><dd>@totals.Scheduled</dd></div>
             <div><dt>Completados</dt><dd>@totals.Completed</dd></div>
-            <div><dt>Pendientes</dt><dd>@(totals.Pending + totals.InProgress)</dd></div>
+            <div><dt>Pendientes</dt><dd>@totals.Pending</dd></div>
+            <div><dt>En proceso</dt><dd>@totals.InProgress</dd></div>
             <div class="@(totals.Overdue > 0 ? "is-danger" : null)"><dt>Vencidos</dt><dd>@totals.Overdue</dd></div>
-            <div><dt>Cumplimiento</dt><dd>@MaintenanceUi.Percent(totals.Compliance)</dd></div>
-            <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(totals.Cost)</dd></div>
+            <div><dt>Cumplimiento<span class="mnt-long"> del año</span></dt><dd>@MaintenanceUi.Percent(totals.Compliance)</dd></div>
+            <div class="mnt-stats__wide"><dt>Gasto</dt><dd>@MaintenanceUi.Money(totals.Cost)</dd></div>
         </dl>
     }
-    <MaintenanceYearPlan Year="Year" Filter="Filter" Version="Version" OpenUnplanned="OpenUnplanned" />
+    <div class="mnt-year-detail"><MaintenanceYearPlan Year="Year" Filter="Filter" Version="Version" OpenUnplanned="OpenUnplanned" /></div>
 </section>
 
 <MaintenanceBulkDialog Open="bulkOpen" Filter="Filter" Options="Options" Categories="Categories" Date="@(Year == Queries.Today.Year ? Queries.Today : new DateOnly(Year, 1, 1))"
                        OnClose="() => bulkOpen = false" OnDone="BulkDoneAsync" />
 
 @code {
+    // Un trabajo cuenta en el mes en que se programó: si se hizo en otro, la fila lo dice para que la fecha no parezca un error.
+    private static string DateOf(MaintenanceRow row) => row.CompletedDate is not { } done ? MaintenanceUi.Date(row.ScheduledDate)
+        : (done.Year, done.Month) == (row.ScheduledDate.Year, row.ScheduledDate.Month) ? MaintenanceUi.Date(done) : $"realizado {MaintenanceUi.Date(done)}";
+
     [Parameter] public int Year { get; set; }
     [Parameter] public int Month { get; set; }
     [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
@@ -73,6 +87,8 @@
     [Parameter] public IReadOnlyList<CategoryItem> Categories { get; set; } = [];
     [Parameter] public bool CanWrite { get; set; }
     [Parameter] public int Version { get; set; }
+    /// <summary>Each new value opens the bulk dialog: on phones that action lives in the page menu.</summary>
+    [Parameter] public int BulkRequest { get; set; }
     [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
     [Parameter] public EventCallback<(int Year, int Month)> OpenMonth { get; set; }
     [Parameter] public EventCallback OpenUnplanned { get; set; }
@@ -82,15 +98,42 @@
     private IReadOnlyList<int> projections = [];
     private int Projected(int month) => projections.Count == 12 ? projections[month - 1] : 0;
     private string? error, notice;
-    private bool loading, bulkOpen;
+    private bool loading, bulkOpen, detailed;
+    private int? bulkSeen;
     private (int, MaintenanceFilter, int)? loaded;
+
+    private sealed record OpenedMonth(MaintenanceMonthDetail? Data = null, bool Failed = false);
+    private readonly Dictionary<int, OpenedMonth> opened = [];
+
+    private void OpenBulk() { notice = null; bulkOpen = true; }
+
+    private async Task ToggleMonthAsync(int month)
+    {
+        if (!opened.Remove(month)) await LoadMonthAsync(month);
+    }
+
+    private async Task LoadMonthAsync(int month)
+    {
+        var key = loaded;
+        opened[month] = new();
+        StateHasChanged();
+        OpenedMonth result;
+        try { result = new(await Queries.MonthDetailAsync(Year, month, Filter with { Status = null })); }
+        catch (Exception) { result = new(Failed: true); }
+        // The year or the filters may have changed, or the month been closed, while it was being asked for.
+        if (loaded == key && opened.ContainsKey(month)) opened[month] = result;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
+        if (bulkSeen is not null && bulkSeen != BulkRequest) OpenBulk();
+        bulkSeen = BulkRequest;
         var key = (Year, Filter, Version);
         if (loaded == key) return;
+        if (loaded is { } previous && previous.Item1 != Year) opened.Clear();
         loaded = key;
         await LoadAsync();
+        foreach (var month in opened.Keys.ToList()) await LoadMonthAsync(month);
     }
 
     private async Task LoadAsync()
@@ -106,13 +149,7 @@
         finally { loading = false; }
     }
 
-    private MaintenancePeriodStats Total()
-    {
-        var all = months!.Select(m => m.Stats).ToList();
-        int scheduled = all.Sum(x => x.Scheduled), cancelled = all.Sum(x => x.Cancelled), completed = all.Sum(x => x.Completed);
-        return new(scheduled, all.Sum(x => x.Pending), all.Sum(x => x.InProgress), completed, cancelled, all.Sum(x => x.Overdue),
-            MaintenanceSchedule.Compliance(completed, scheduled - cancelled), all.Sum(x => x.Cost));
-    }
+    private MaintenancePeriodStats Total() => MaintenancePeriodStats.Total(months!.Select(m => m.Stats));
 
     private async Task BulkDoneAsync(string message)
     {
@@ -121,4 +158,67 @@
         await LoadAsync();
         await Changed.InvokeAsync();
     }
+
+    private RenderFragment CompactMonth(MaintenanceMonthStats m)
+    {
+        var s = m.Stats;
+        var isOpen = opened.TryGetValue(m.Month, out var month);
+        var current = Year == Queries.Today.Year && m.Month == Queries.Today.Month;
+        var name = MaintenanceUi.MonthName(m.Month);
+        var projected = Projected(m.Month);
+        return @<div class="mnt-cm @(isOpen ? "is-open" : null)">
+            <button type="button" class="mnt-cm__head" aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@($"mnt-cm-{m.Month}")" @onclick="() => ToggleMonthAsync(m.Month)">
+                <AppIcon Name="chevron-down" />
+                <span class="mnt-cm__text">
+                    <strong>@name@if (current) { <span class="ds-badge ds-badge--primary">Mes actual</span> }</strong>
+                    <span class="mnt-cm__facts">
+                        <span>@(s.Scheduled == 0 ? "Sin programados" : $"{s.Completed} de {s.Scheduled} completados")</span>
+                        @if (s.InProgress > 0) { <span>@s.InProgress en proceso</span> }
+                        @if (s.Overdue > 0) { <span class="is-danger"><AppIcon Name="triangle-alert" />@s.Overdue @(s.Overdue == 1 ? "vencido" : "vencidos")</span> }
+                        @if (projected > 0) { <span>@projected @(projected == 1 ? "proyectado" : "proyectados")</span> }
+                    </span>
+                </span>
+                @if (s.Compliance is not null) { <span class="mnt-cm__pct"><span class="sr-only">Cumplimiento </span>@MaintenanceUi.Percent(s.Compliance)</span> }
+            </button>
+            @if (isOpen)
+            {
+                <div id="@($"mnt-cm-{m.Month}")" class="mnt-cm__body">
+                    <dl class="mnt-cm__stats">
+                        <div><dt>Pendientes</dt><dd>@s.Pending</dd></div>
+                        <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(s.Cost)</dd></div>
+                    </dl>
+                    @if (month!.Failed)
+                    {
+                        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>No se pudieron cargar los activos de @name.</p></div><button type="button" class="btn btn-secondary" @onclick="() => LoadMonthAsync(m.Month)"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+                    }
+                    else if (month.Data is not { } data) { <p class="mnt-cm__empty" role="status">Cargando activos…</p> }
+                    else if (data.Total + data.ProjectedTotal == 0) { <p class="mnt-cm__empty">Ningún activo tiene mantenimiento este mes.</p> }
+                    else
+                    {
+                        <ul class="mnt-cm__assets" aria-label="@($"Activos de {name}")">
+                            @foreach (var row in data.Rows)
+                            {
+                                var (text, tone, icon) = MaintenanceUi.State(row.Status, row.Overdue, row.Late);
+                                <li @key="row.Id"><a href="@($"mantenimiento/{row.Id}")">
+                                    <span class="mnt-cm__asset"><strong>@row.Name</strong><small>@row.Code · @MaintenanceSchedule.Label(row.Type) · @DateOf(row)</small></span>
+                                    <span class="mnt-mark mnt-mark--@tone"><AppIcon Name="@icon" />@text</span>
+                                </a></li>
+                            }
+                            @foreach (var row in data.Projected)
+                            {
+                                <li @key="(row.EquipmentId, row.Date)"><div>
+                                    <span class="mnt-cm__asset"><strong>@row.Name</strong><small>@row.Code · Preventivo · @MaintenanceUi.Date(row.Date)</small></span>
+                                    <span class="mnt-mark mnt-mark--projected"><AppIcon Name="circle-dashed" />Proyectado</span>
+                                </div></li>
+                            }
+                        </ul>
+                        @if (Remaining(data) is > 0 and var rest) { <p class="mnt-cm__empty">Hay @rest más en la planificación de @name.</p> }
+                    }
+                    <button type="button" class="btn btn-secondary" @onclick="() => OpenMonth.InvokeAsync((Year, m.Month))"><AppIcon Name="calendar" />Abrir planificación de @name</button>
+                </div>
+            }
+        </div>;
+    }
+
+    private static int Remaining(MaintenanceMonthDetail data) => data.Total - data.Rows.Count + data.ProjectedTotal - data.Projected.Count;
 }

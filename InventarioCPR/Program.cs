@@ -444,7 +444,9 @@ if (identityEnabled)
     builder.Services.AddScoped<IPhotoAccess, PhotoAccess>();
     builder.Services.AddScoped<EquipmentPhotoService>();
     builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceAttachmentService>();
-    builder.Services.AddSingleton<InventarioCPR.Application.Maintenance.MaintenanceUploadCleanup>();
+    builder.Services.AddSingleton(InventarioCPR.Application.Maintenance.MaintenanceUploadOptions.Default);
+    builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceUploadJournal>();
+    builder.Services.AddHostedService<InventarioCPR.Application.Maintenance.MaintenanceUploadSweeper>();
     if (builder.Environment.IsDevelopment() && builder.Configuration["Maintenance:LocalFileStorage"] is { Length: > 0 } maintenanceFolder)
         builder.Services.AddSingleton<InventarioCPR.Application.Maintenance.IMaintenanceFileStorage>(new InventarioCPR.Infrastructure.Maintenance.LocalMaintenanceStorage(maintenanceFolder));
     else builder.Services.AddScoped<InventarioCPR.Application.Maintenance.IMaintenanceFileStorage, InventarioCPR.Infrastructure.Maintenance.CloudinaryMaintenanceStorage>();

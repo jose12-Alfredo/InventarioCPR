@@ -168,12 +168,15 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
         var records = Records(db, filter is null ? null : filter with { Status = null });
         var overdue = await records.CountAsync(r => r.Status == MaintenanceStatus.Pending && r.ScheduledDate < today, ct);
         var inProgress = await records.CountAsync(r => r.Status == MaintenanceStatus.InProgress, ct);
+        var first = new DateOnly(year, month, 1);
+        var overdueBefore = await Backlog(db, filter, MaintenanceListScope.OverdueBefore, first).CountAsync(ct);
+        var inProgressBefore = await Backlog(db, filter, MaintenanceListScope.InProgressBefore, first).CountAsync(ct);
         var unplanned = (await UnplannedCore(db, filter, ct)).Count;
         var yearRecords = records.Where(r => r.ScheduledDate.Year == year && r.Status != MaintenanceStatus.Cancelled);
         var byCompany = await yearRecords.GroupBy(r => r.OwnerCompanyName).Select(g => new { g.Key, Count = g.Count(),
             Done = g.Count(x => x.Status == MaintenanceStatus.Completed) }).OrderByDescending(x => x.Count).Take(8).ToListAsync(ct);
         var byType = await yearRecords.GroupBy(r => r.Type).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
-        return new MaintenanceSummary(year, month, periods[(year, month)], overdue, inProgress, unplanned, periods.Values.Sum(x => x.Cost),
+        return new MaintenanceSummary(year, month, periods[(year, month)], overdueBefore, inProgressBefore, overdue, inProgress, unplanned, periods.Values.Sum(x => x.Cost),
             Enumerable.Range(1, 12).Select(m => new MaintenanceMonthStats(m, periods[(year, m)])).ToList(),
             byCompany.Select(x => new MaintenanceChartItem(x.Key ?? "Sin empresa propietaria", x.Count, x.Done)).ToList(),
             Enum.GetValues<MaintenanceType>().Select(t => new MaintenanceChartItem(MaintenanceSchedule.Label(t), byType.Where(x => x.Key == t).Sum(x => x.Count))).ToList());
@@ -188,27 +191,55 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
         if (q.Month is < 1 or > 12) throw new InventoryValidationException("Mes inválido.");
         var size = Math.Clamp(q.PageSize, 10, 100); var page = Math.Max(0, q.Page);
         await using var db = await contexts.CreateDbContextAsync(ct);
-        var today = Today;
         var (first, last) = MaintenanceSchedule.Month(q.Year, q.Month);
         var stats = (await Periods(db, q.Filter, first, last, ct))[(q.Year, q.Month)];
-        var overdueBefore = Records(db, q.Filter is null ? null : q.Filter with { Status = null })
-            .Where(r => r.Status == MaintenanceStatus.Pending && r.ScheduledDate < first && r.ScheduledDate < today);
-        var overdueCount = await overdueBefore.CountAsync(ct);
+        var overdueCount = await Backlog(db, q.Filter, MaintenanceListScope.OverdueBefore, first).CountAsync(ct);
+        var inProgressCount = await Backlog(db, q.Filter, MaintenanceListScope.InProgressBefore, first).CountAsync(ct);
         var unplanned = await UnplannedCore(db, q.Filter, ct);
         var projected = await ProjectCore(db, q.Filter, first, last, ct);
         if (q.Scope == MaintenanceListScope.Unplanned)
         {
             var slice = unplanned.Skip(page * size).Take(size).ToList();
-            return new MaintenancePage([], await UnplannedRows(db, slice, ct), unplanned.Count, page, size, stats, overdueCount, unplanned.Count, [], projected.Count);
+            return new MaintenancePage([], await UnplannedRows(db, slice, ct), unplanned.Count, page, size, stats, overdueCount, unplanned.Count, [], projected.Count, inProgressCount);
         }
         if (q.Scope == MaintenanceListScope.Projected)
             return new MaintenancePage([], [], projected.Count, page, size, stats, overdueCount, unplanned.Count,
-                await ProjectedRows(db, projected.Skip(page * size).Take(size).ToList(), ct), projected.Count);
-        var query = q.Scope == MaintenanceListScope.OverdueBefore ? overdueBefore
+                await ProjectedRows(db, projected.Skip(page * size).Take(size).ToList(), ct), projected.Count, inProgressCount);
+        var query = IsBacklog(q.Scope) ? Backlog(db, q.Filter, q.Scope, first)
             : Records(db, q.Filter).Where(r => r.ScheduledDate >= first && r.ScheduledDate <= last);
         var total = await query.CountAsync(ct);
         var rows = await Rows(db, Sort(db, query, q.Sort, q.Descending).Skip(page * size).Take(size), ct);
-        return new MaintenancePage(rows, [], total, page, size, stats, overdueCount, unplanned.Count, [], projected.Count);
+        return new MaintenancePage(rows, [], total, page, size, stats, overdueCount, unplanned.Count, [], projected.Count, inProgressCount);
+    }
+
+    private static bool IsBacklog(MaintenanceListScope scope) => scope is MaintenanceListScope.OverdueBefore or MaintenanceListScope.InProgressBefore;
+
+    /// <summary>Open work of the months before <paramref name="first"/>. The status filter does not apply: the scope already is a status.</summary>
+    private IQueryable<MaintenanceRecord> Backlog(InventoryDbContext db, MaintenanceFilter? filter, MaintenanceListScope scope, DateOnly first)
+    {
+        var today = Today;
+        var earlier = Records(db, filter is null ? null : filter with { Status = null }).Where(r => r.ScheduledDate < first);
+        return scope == MaintenanceListScope.InProgressBefore
+            ? earlier.Where(r => r.Status == MaintenanceStatus.InProgress)
+            : earlier.Where(r => r.Status == MaintenanceStatus.Pending && r.ScheduledDate < today);
+    }
+
+    /// <summary>The assets of one month of the annual plan, asked for only when that month is opened.</summary>
+    public async Task<MaintenanceMonthDetail> MonthDetailAsync(int year, int month, MaintenanceFilter? filter, int take = 20, CancellationToken ct = default)
+    {
+        await access.EnsureReadAsync();
+        CheckYear(year);
+        if (month is < 1 or > 12) throw new InventoryValidationException("Mes inválido.");
+        take = Math.Clamp(take, 1, 100);
+        await using var db = await contexts.CreateDbContextAsync(ct);
+        var (first, last) = MaintenanceSchedule.Month(year, month);
+        // Cancelled ones are not part of the month's «Programados», so the list and its figures always match.
+        var query = Records(db, filter is null ? null : filter with { Status = null })
+            .Where(r => r.ScheduledDate >= first && r.ScheduledDate <= last && r.Status != MaintenanceStatus.Cancelled);
+        var total = await query.CountAsync(ct);
+        var rows = await Rows(db, Sort(db, query, "date", false).Take(take), ct);
+        var projected = await ProjectCore(db, filter, first, last, ct);
+        return new MaintenanceMonthDetail(rows, total, await ProjectedRows(db, projected.Take(take).ToList(), ct), projected.Count);
     }
 
     // ---- Projections ---------------------------------------------------------------------------------------------------
@@ -379,13 +410,8 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
         CheckYear(year);
         await using var db = await contexts.CreateDbContextAsync(ct);
         var (first, last) = MaintenanceSchedule.Month(year, month);
-        var today = Today;
-        var query = scope switch
-        {
-            MaintenanceListScope.OverdueBefore => Records(db, filter is null ? null : filter with { Status = null })
-                .Where(r => r.Status == MaintenanceStatus.Pending && r.ScheduledDate < first && r.ScheduledDate < today),
-            _ => Records(db, filter).Where(r => r.ScheduledDate >= first && r.ScheduledDate <= last)
-        };
+        var query = IsBacklog(scope) ? Backlog(db, filter, scope, first)
+            : Records(db, filter).Where(r => r.ScheduledDate >= first && r.ScheduledDate <= last);
         return await Rows(db, Sort(db, query, sort, descending).Take(ExportLimit), ct);
     }
 
@@ -395,6 +421,14 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
         await using var db = await contexts.CreateDbContextAsync(ct);
         var today = Today;
         var query = Records(db, filter is null ? null : filter with { Status = null }).Where(r => r.Status == MaintenanceStatus.Pending && r.ScheduledDate < today);
+        return await Rows(db, Sort(db, query, "date", false).Take(ExportLimit), ct);
+    }
+
+    public async Task<IReadOnlyList<MaintenanceRow>> InProgressRowsAsync(MaintenanceFilter? filter, CancellationToken ct = default)
+    {
+        await access.EnsureReadAsync();
+        await using var db = await contexts.CreateDbContextAsync(ct);
+        var query = Records(db, filter is null ? null : filter with { Status = null }).Where(r => r.Status == MaintenanceStatus.InProgress);
         return await Rows(db, Sort(db, query, "date", false).Take(ExportLimit), ct);
     }
 
@@ -588,6 +622,8 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
         ["MaintenanceCostAdded"] = "Gasto agregado", ["MaintenanceCostVoided"] = "Gasto anulado", ["MaintenanceAttachmentAdded"] = "Evidencia adjuntada",
         ["MaintenanceContextCompleted"] = "Contexto completado manualmente"
     };
+
+    internal static string? ActionLabel(string action) => Actions.GetValueOrDefault(action);
 
     private static MaintenanceEventItem Event(EquipmentOperation op)
     {

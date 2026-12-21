@@ -1,38 +1,50 @@
 @* Un solo bloque de filtros, como Inventario: buscador, propietaria y categoría a la vista; el resto en «Más filtros».
+   En celular solo quedan el buscador y «Filtros»: todo lo demás se abre con ese botón. El ancho real lo mide el navegador.
    Los campos cerrados se retiran del DOM (CategoryPicker y WebKit 26). Se combinan entre sí y se aplican al instante. *@
-@implements IDisposable
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
-<div class="mnt-filters" role="search" aria-label="Buscar y filtrar mantenimientos">
+<div @ref="root" class="mnt-filters @(Compact ? "is-compact" : null)" role="search" aria-label="Buscar y filtrar mantenimientos">
     <div class="mnt-filters__row">
         <div class="ds-search mnt-filters__search">
             <AppIcon Name="search" />
             <label class="sr-only" for="mnt-search">Buscar por código, nombre o serie del activo</label>
-            <input id="mnt-search" class="ds-input" type="search" maxlength="100" placeholder="Buscar por código, nombre o serie…" autocomplete="off"
+            <input id="mnt-search" class="ds-input" type="search" maxlength="100" placeholder="@(Compact ? "Buscar activo…" : "Buscar por código, nombre o serie…")" autocomplete="off"
                    disabled="@Disabled" value="@search" @oninput="SearchChanged" />
         </div>
-        <div class="mnt-filters__field">
-            <label class="sr-only" for="mnt-owner">Empresa propietaria</label>
-            <select id="mnt-owner" class="ds-select" disabled="@Disabled" value="@(Filter.OwnerCompanyId?.ToString() ?? "")" @onchange="e => Set(Filter with { OwnerCompanyId = Parse(e) })">
-                <option value="">Todas las propietarias</option>
-                @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name@(c.Active ? "" : " (inactiva)")</option> }
-            </select>
-        </div>
-        <div class="mnt-filters__field mnt-filters__category">
-            <span id="mnt-category-label" class="sr-only">Categoría</span>
-            <CategoryPicker Id="mnt-category" LabelId="mnt-category-label" Items="Categories" Mode="CategoryPickerMode.Filter" Disabled="Disabled"
-                            Value="@(Filter.CategoryId?.ToString() ?? "")" ValueChanged="CategoryChanged" />
-        </div>
-        <button type="button" class="btn btn-secondary mnt-filters__more" aria-expanded="@(more ? "true" : "false")" aria-controls="mnt-more-filters" disabled="@Disabled" @onclick="() => more = !more">
-            <AppIcon Name="sliders-horizontal" />Más filtros@(MoreCount > 0 ? $" ({MoreCount})" : "")
+        @if (compact == false)
+        {
+            <div class="mnt-filters__field">
+                <label class="sr-only" for="mnt-owner">Empresa propietaria</label>
+                @OwnerSelect
+            </div>
+            <div class="mnt-filters__field mnt-filters__category">
+                <span id="mnt-category-label" class="sr-only">Categoría</span>
+                @CategoryField
+            </div>
+        }
+        <button type="button" class="btn btn-secondary mnt-filters__more @(PanelCount > 0 ? "is-active" : null)" aria-expanded="@(more ? "true" : "false")" aria-controls="mnt-more-filters" disabled="@Disabled" @onclick="() => more = !more">
+            <AppIcon Name="sliders-horizontal" />@(Compact ? "Filtros" : "Más filtros")@(PanelCount > 0 ? $" ({PanelCount})" : "")
         </button>
         @if (MaintenanceUi.ActiveFilters(Filter, ShowStatus) > 0)
         {
-            <button type="button" class="btn btn-ghost" disabled="@Disabled" @onclick="Clear"><AppIcon Name="x" />Limpiar</button>
+            <button type="button" class="btn btn-ghost" disabled="@Disabled" @onclick="Clear"><AppIcon Name="x" />@(Compact ? "Limpiar búsqueda y filtros" : "Limpiar")</button>
         }
     </div>
     @if (more)
     {
         <div id="mnt-more-filters" class="mnt-filters__panel">
+            @if (Compact)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-owner">Empresa propietaria</label>
+                    @OwnerSelect
+                </div>
+                <div class="ds-field">
+                    <span id="mnt-category-label" class="ds-label">Categoría</span>
+                    @CategoryField
+                </div>
+            }
             <div class="ds-field">
                 <label class="ds-label" for="mnt-using">Empresa usuaria</label>
                 <select id="mnt-using" class="ds-select" disabled="@Disabled" value="@(Filter.UsingCompanyId?.ToString() ?? "")" @onchange="e => Set(Filter with { UsingCompanyId = Parse(e) })">
@@ -87,6 +99,45 @@
     [Parameter] public bool ShowStatus { get; set; } = true;
     [Parameter] public bool Disabled { get; set; }
 
+    private RenderFragment OwnerSelect =>
+        @<select id="mnt-owner" class="ds-select" disabled="@Disabled" value="@(Filter.OwnerCompanyId?.ToString() ?? "")" @onchange="e => Set(Filter with { OwnerCompanyId = Parse(e) })">
+            <option value="">Todas las propietarias</option>
+            @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name@(c.Active ? "" : " (inactiva)")</option> }
+        </select>;
+
+    private RenderFragment CategoryField =>
+        @<CategoryPicker Id="mnt-category" LabelId="mnt-category-label" Items="Categories" Mode="CategoryPickerMode.Filter" Disabled="Disabled"
+                        Value="@(Filter.CategoryId?.ToString() ?? "")" ValueChanged="CategoryChanged" />;
+
+    private ElementReference root;
+    private bool? compact; // null until the browser reports the real width: nothing that would jump is shown before
+    private bool Compact => compact != false;
+    private IJSObjectReference? module, watcher;
+    private DotNetObjectReference<MaintenanceFilterBar>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/maintenance.js"]);
+            self = DotNetObjectReference.Create(this);
+            watcher = await module.InvokeAsync<IJSObjectReference>("watchCompact", root, self);
+        }
+        catch (JSException) { SetCompact(false); } // without the script every filter stays reachable
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    [JSInvokable]
+    public void SetCompact(bool value)
+    {
+        if (compact == value) return;
+        compact = value;
+        StateHasChanged();
+    }
+
     private bool more;
     private string search = "";
     private string? lastSearch;
@@ -94,6 +145,9 @@
 
     private int MoreCount => (Filter.UsingCompanyId is null ? 0 : 1) + (Filter.AreaId is null ? 0 : 1) + (Filter.WorkerId is null ? 0 : 1) +
         (Filter.Type is null ? 0 : 1) + (ShowStatus && !string.IsNullOrEmpty(Filter.Status) ? 1 : 0);
+
+    /// <summary>Filters set behind the button, so a closed panel never hides that something is being filtered.</summary>
+    private int PanelCount => MoreCount + (Compact ? (Filter.OwnerCompanyId is null ? 0 : 1) + (Filter.CategoryId is null ? 0 : 1) : 0);
 
     protected override void OnParametersSet()
     {
@@ -128,5 +182,17 @@
         return FilterChanged.InvokeAsync(new MaintenanceFilter());
     }
 
-    public void Dispose() => debounce?.Cancel();
+    public async ValueTask DisposeAsync()
+    {
+        debounce?.Cancel();
+        try
+        {
+            if (watcher is not null) { await watcher.InvokeVoidAsync("dispose"); await watcher.DisposeAsync(); }
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        self?.Dispose();
+    }
 }

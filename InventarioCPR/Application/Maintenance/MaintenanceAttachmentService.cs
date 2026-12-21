@@ -19,22 +19,15 @@ public interface IMaintenanceFileStorage
     Task DeleteAsync(string storageId, string kind, string format, CancellationToken ct = default);
 }
 
-public sealed record MaintenanceStoredFile(Guid RequestId, string StorageId, string Kind, string Format);
-
-/// <summary>Unconfirmed files that could not be removed yet because the database or the storage did not answer.</summary>
-public sealed class MaintenanceUploadCleanup
-{
-    public System.Collections.Concurrent.ConcurrentDictionary<Guid, MaintenanceStoredFile> Pending { get; } = new();
-}
-
 public sealed record MaintenanceUploadResult(Guid Id, bool AlreadyExisted);
 
 public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbContext> contexts, IPhotoAccess access,
-    IMaintenanceFileStorage storage, PhotoWorkGate work, IConfiguration configuration, MaintenanceUploadCleanup cleanup,
-    ILogger<MaintenanceAttachmentService>? logger = null)
+    IMaintenanceFileStorage storage, PhotoWorkGate work, IConfiguration configuration, MaintenanceUploadJournal journal)
 {
     /// <summary>Evidence uses the photo storage, so it follows the same activation switch (or the development folder).</summary>
-    public bool Enabled => configuration.GetValue<bool>("Inventory:PhotosEnabled") || !string.IsNullOrWhiteSpace(configuration["Maintenance:LocalFileStorage"]);
+    public bool Enabled => IsEnabled(configuration);
+    public static bool IsEnabled(IConfiguration configuration) =>
+        configuration.GetValue<bool>("Inventory:PhotosEnabled") || !string.IsNullOrWhiteSpace(configuration["Maintenance:LocalFileStorage"]);
 
     public const int MaxBytes = PhotoRules.MaxBytes;
     public const int MaxPerMaintenance = 60;
@@ -90,20 +83,17 @@ public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbCo
             bytes = prepared.Bytes; kind = "image"; format = prepared.Format; width = prepared.Width; height = prepared.Height;
         }
         var sha = Convert.ToHexString(SHA256.HashData(bytes));
-        // Each file gets its own storage key; nothing is ever overwritten. A retry with the same request recovers a stored file.
-        var file = new MaintenanceStoredFile(requestId, $"{StoragePrefix}{maintenanceId:N}/{requestId:N}", kind, format);
-        var sent = false;
+        MaintenanceUpload? sent = null; // Noted in the database before the file leaves the server.
+        var stored = false;
         MaintenanceUploadResult result;
         try { result = await SaveAsync(); }
-        catch (Exception) when (sent)
+        catch (Exception) when (sent is not null)
         {
             // The file may be stored without its record. The user keeps the file and retries; what was not confirmed is removed.
-            await DiscardAsync(file);
+            await journal.DiscardAsync(sent, stored);
             throw;
         }
-        if (sent && result.Id != requestId) await DiscardAsync(file); // Another request attached the same content first.
-        cleanup.Pending.TryRemove(result.Id, out _);
-        foreach (var pending in cleanup.Pending.Values.Take(3)) await DiscardAsync(pending);
+        if (sent is not null && result.Id != requestId) await journal.DiscardAsync(sent, stored); // Another request attached the same content first.
         return result;
 
         async Task<MaintenanceUploadResult> SaveAsync()
@@ -111,7 +101,7 @@ public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbCo
             await using var db = await contexts.CreateDbContextAsync(ct);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             // Held until the outcome is known, so a repeated send or a cleanup of this same request waits for it.
-            await LockRequestAsync(db, requestId, ct);
+            await MaintenanceUploadJournal.LockRequestAsync(db, requestId, ct);
             var record = await db.Maintenances.AsNoTracking().Where(x => x.Id == maintenanceId).Select(x => new { x.EquipmentId, x.Status }).SingleOrDefaultAsync(ct)
                 ?? throw new PhotoException("No se encontró el mantenimiento.", 404);
             if (record.Status == MaintenanceStatus.Cancelled) throw new PhotoException("Un mantenimiento cancelado no recibe evidencias.");
@@ -122,18 +112,24 @@ public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbCo
                 return new MaintenanceUploadResult(prior.Id, true);
             }
             if (await Same() is { } same) return new MaintenanceUploadResult(same, true);
-            if (await db.MaintenanceAttachments.CountAsync(x => x.MaintenanceId == maintenanceId, ct) >= MaxPerMaintenance)
-                throw new PhotoException($"Este mantenimiento ya tiene {MaxPerMaintenance} evidencias.");
-            sent = true;
-            var version = await storage.StoreAsync(file.StorageId, kind, format, bytes, ct);
+            async Task CheckCapacityAsync()
+            {
+                if (await db.MaintenanceAttachments.CountAsync(x => x.MaintenanceId == maintenanceId, ct) >= MaxPerMaintenance)
+                    throw new PhotoException($"Este mantenimiento ya tiene {MaxPerMaintenance} evidencias.");
+            }
+            await CheckCapacityAsync();
+            sent = await journal.OpenAsync(maintenanceId, requestId, kind, format, ct);
+            var version = await storage.StoreAsync(sent.StorageId, kind, format, bytes, ct);
+            stored = true;
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM maintenance_records WHERE \"Id\"={maintenanceId} FOR UPDATE", ct);
             if (await db.Maintenances.AsNoTracking().AnyAsync(x => x.Id == maintenanceId && x.Status == MaintenanceStatus.Cancelled, ct))
                 throw new PhotoException("El mantenimiento se canceló mientras se enviaba el archivo; no recibe evidencias.");
             if (await Same() is { } raced) return new MaintenanceUploadResult(raced, true);
+            await CheckCapacityAsync(); // Under the record lock: another upload may have taken the last slot.
             var now = DateTimeOffset.UtcNow;
             db.MaintenanceAttachments.Add(new MaintenanceAttachment
             {
-                Id = requestId, MaintenanceId = maintenanceId, EquipmentId = record.EquipmentId, Stage = stage, Kind = kind, StorageId = file.StorageId,
+                Id = requestId, MaintenanceId = maintenanceId, EquipmentId = record.EquipmentId, Stage = stage, Kind = kind, StorageId = sent.StorageId,
                 Format = format, StorageVersion = version, Sha256 = sha, ByteLength = bytes.Length, Width = width, Height = height,
                 FileName = name, Note = cleanNote, UploadedAtUtc = now, UploadedById = actor.Id, UploadedByName = actor.Name
             });
@@ -145,6 +141,9 @@ public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbCo
                     changes = new[] { new MaintenanceChange("Evidencia", null, MaintenanceSchedule.Label(stage) + " · " + name) } })
             });
             await db.SaveChangesAsync(ct);
+            // Same transaction as the evidence: either the file belongs to a record or it can still be removed, never both.
+            if (!await MaintenanceUploadJournal.ConfirmAsync(db, sent.Id, now, ct))
+                throw new PhotoException("El envío tardó demasiado y el archivo se retiró. Vuelva a guardarlo.");
             await tx.CommitAsync(ct);
             return new MaintenanceUploadResult(requestId, false);
 
@@ -155,33 +154,6 @@ public sealed class MaintenanceAttachmentService(IDbContextFactory<InventoryDbCo
 
     /// <summary>Only files under this prefix can ever be discarded; asset photos live elsewhere.</summary>
     public const string StoragePrefix = "inventario/mantenimientos/";
-
-    private static async Task LockRequestAsync(InventoryDbContext db, Guid request, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({"maintenance-file:" + request}, 0))", ct);
-
-    /// <summary>
-    /// Removes a stored file only after the database confirms that no evidence refers to it. When the database or the storage cannot
-    /// answer, nothing is removed: it stays noted and is retried after the next successful upload.
-    /// </summary>
-    private async Task DiscardAsync(MaintenanceStoredFile file)
-    {
-        try
-        {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            await using var db = await contexts.CreateDbContextAsync(limit.Token);
-            await using var tx = await db.Database.BeginTransactionAsync(limit.Token);
-            await LockRequestAsync(db, file.RequestId, limit.Token);
-            if (!await db.MaintenanceAttachments.AsNoTracking().AnyAsync(x => x.Id == file.RequestId || x.StorageId == file.StorageId, limit.Token))
-                await storage.DeleteAsync(file.StorageId, file.Kind, file.Format, limit.Token);
-            await tx.CommitAsync(limit.Token);
-            cleanup.Pending.TryRemove(file.RequestId, out _);
-        }
-        catch (Exception ex)
-        {
-            cleanup.Pending[file.RequestId] = file;
-            logger?.LogWarning("Archivo de evidencia sin confirmar pendiente de retirar: {StorageId} ({ErrorType}).", file.StorageId, ex.GetType().Name);
-        }
-    }
 
     public async Task<(byte[] Bytes, string ContentType, string FileName)> ReadAsync(ClaimsPrincipal user, Guid maintenanceId, Guid attachmentId,
         bool thumbnail, CancellationToken ct)
