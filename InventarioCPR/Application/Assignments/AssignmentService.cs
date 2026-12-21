@@ -133,7 +133,7 @@ public sealed partial class AssignmentService(IDbContextFactory<InventoryDbConte
         var actor = await ActorAsync();var hash = classificationCommand is not null?Hash(new{command,classificationCommand}):requireDifferentWorker?Hash(new{command,requireDifferentWorker}):Hash(command);
         Require(Enum.IsDefined(command.Action) && Enum.IsDefined(command.Kind), "Operación o modalidad inválida.");
         Require(command.Note?.Length is not > 4000, "La observación supera 4000 caracteres.");
-        Require(command.EffectiveAtUtc.Offset == TimeSpan.Zero && command.EffectiveAtUtc <= DateTimeOffset.UtcNow, "Indique una fecha efectiva UTC que no sea futura.","date");
+        Require(command.EffectiveAtUtc.Offset == TimeSpan.Zero && command.EffectiveAtUtc <= DateTimeOffset.UtcNow, "Indique una fecha y hora que no sea futura.","date");
         await using var db = await contexts.CreateDbContextAsync(ct);await using var tx = await db.Database.BeginTransactionAsync(ct);
         await RequestLock(db, command.RequestId, ct);
         var receipt = await Receipt(db, command.RequestId, hash, actor, ct);

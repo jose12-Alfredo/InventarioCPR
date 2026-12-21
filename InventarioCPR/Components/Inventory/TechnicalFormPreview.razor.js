@@ -57,18 +57,19 @@ export function disposeInventoryLayout(list) {
     if (detailState?.list === list) closeDetail(detailState.panel, list);
 }
 
-export function openDetail(panel, list, callback) {
+export function openDetail(panel, list, callback, fromHistory) {
     if (!panel || !list) return;
     if (detailState?.panel === panel && panel.open) return;
     if (detailState) closeDetail(detailState.panel, detailState.list);
 
-    const selectedTrigger = findSelectedTrigger(list);
+    const selectedTrigger = findSelectedTrigger(list, fromHistory);
     detailState = {
         panel,
         list,
         callback,
         previousFocus: selectedTrigger || document.activeElement,
-        equipmentId: selectedTrigger?.dataset.equipmentId ?? selectedTrigger?.dataset.equipmentMenu,
+        equipmentId: selectedTrigger?.dataset.equipmentId ?? selectedTrigger?.dataset.equipmentMenu ?? selectedTrigger?.dataset.equipmentHistory,
+        fromHistory,
         previousOverflow: document.body.style.overflow
     };
     detailState.onKeyDown = event => {
@@ -115,7 +116,22 @@ export function openDetail(panel, list, callback) {
     panel.querySelector('.inventory-workbench__detail-close')?.focus();
 }
 
-function findSelectedTrigger(list) {
+// Entering or leaving Asignaciones adds or removes the large photo. General starts at the top; any other section keeps its
+// tabs or selector at the top of the view.
+export function showDetailSection(panel) {
+    const body = panel?.querySelector('.inventory-workbench__detail-body');
+    if (!body) return;
+    const overview = body.querySelector('.inventory-workbench__detail-overview');
+    const general = body.querySelector('.inventory-workbench__detail-section select')?.value === '0';
+    body.scrollTop = 0;
+    if (overview && !general) body.scrollTop = body.querySelector('.inventory-workbench__detail-nav').getBoundingClientRect().top - body.getBoundingClientRect().top;
+}
+
+function findSelectedTrigger(list, fromHistory) {
+    if (fromHistory) {
+        const history = [...list.querySelectorAll('.is-selected [data-equipment-history]')].find(element => element.getClientRects().length);
+        if (history) return history;
+    }
     return [...list.querySelectorAll('tbody tr.is-selected .inv-open, tbody tr.is-selected .inv-menu-button, .inventory-workbench__cards li.is-selected [data-equipment-id]')]
         .find(element => element.getClientRects().length);
 }
@@ -131,11 +147,13 @@ export function closeDetail(panel, list) {
     // The visible "open" control of the same equipment; in the prioritized table only its menu button is shown.
     const id = detailState.equipmentId;
     const visible = element => element.getClientRects().length;
-    const currentTrigger = [...list.querySelectorAll('[data-equipment-id]')].find(element => element.dataset.equipmentId === id && visible(element))
+    const currentTrigger = (detailState.fromHistory ? [...list.querySelectorAll('[data-equipment-history]')].find(element => element.dataset.equipmentHistory === id && visible(element)) : null)
+        ?? [...list.querySelectorAll('[data-equipment-id]')].find(element => element.dataset.equipmentId === id && visible(element))
         ?? [...list.querySelectorAll('[data-equipment-menu]')].find(element => element.dataset.equipmentMenu === id && visible(element));
     const previousFocus = currentTrigger || detailState.previousFocus;
     detailState = undefined;
-    if (previousFocus?.isConnected && previousFocus.getClientRects().length) requestAnimationFrame(() => previousFocus.focus?.());
+    // At once and without scrolling: the list stays exactly where it was, even if the next card is tapped right away.
+    if (previousFocus?.isConnected && previousFocus.getClientRects().length) previousFocus.focus?.({ preventScroll: true });
 }
 
 export function confirmDiscard(message) {

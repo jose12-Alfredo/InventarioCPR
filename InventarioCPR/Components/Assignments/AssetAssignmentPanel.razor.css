@@ -19,6 +19,7 @@
 .asset-context__error { color:var(--cpr-danger); overflow-wrap:anywhere; }
 .asset-context__movements,.asset-context__catalog-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
 .asset-context__movements { margin:.75rem 0; }
+.asset-context__history { margin-block:.25rem .75rem; }
 .asset-context summary { cursor:pointer; min-height:2.75rem; padding:.65rem 0; color:var(--cpr-violet-dark); }
 .asset-context ol { padding-left:1.25rem; }
 .asset-context li { margin:.75rem 0; overflow-wrap:anywhere; }

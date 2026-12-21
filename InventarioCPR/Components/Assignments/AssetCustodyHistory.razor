@@ -1,0 +1,268 @@
+@* Historial de asignaciones de un activo: responsable actual, períodos anteriores y movimientos con frases sencillas.
+   Solo lectura. Los nombres de los períodos son los guardados al registrarlos; lo que falta se dice, no se completa. *@
+@using InventarioCPR.Application.Assignments
+@using InventarioCPR.Infrastructure.Persistence.Models
+@implements IDisposable
+@inject AssignmentService Service
+
+<section class="custody" aria-label="Historial de asignaciones" aria-busy="@(loading ? "true" : null)">
+    <header class="custody__head">
+        <h3><AppIcon Name="history" />Historial de asignaciones</h3>
+        <span>Hora de Bolivia</span>
+    </header>
+
+    @if (denied)
+    {
+        <div class="ds-alert ds-alert--warning" role="alert"><AppIcon Name="info" /><div><p><strong>No tienes permiso para ver las asignaciones de este activo.</strong> Pide acceso a un administrador.</p></div></div>
+    }
+    else if (failed)
+    {
+        <div class="ds-alert ds-alert--danger custody__failure" role="alert"><AppIcon Name="circle-alert" /><div><p><strong>No se pudo cargar el historial de asignaciones.</strong> No significa que esté vacío.</p></div><button type="button" class="btn btn-secondary" @onclick="ReloadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (missing)
+    {
+        <div class="ds-alert ds-alert--info" role="status"><AppIcon Name="info" /><div><p>Este activo ya no está disponible. Cierra el expediente y actualiza el listado.</p></div></div>
+    }
+    else if (history is null)
+    {
+        <p class="custody__loading" role="status">Consultando el historial de asignaciones…</p>
+    }
+    else
+    {
+        @if (history.Current is { } current)
+        {
+            <article class="custody__current">
+                <span class="custody__avatar custody__avatar--current" aria-hidden="true">@CustodyText.Initials(current.Worker)</span>
+                <div class="custody__person">
+                    <h4 class="custody__label">Responsable actual</h4>
+                    <strong class="custody__name">@current.Worker</strong>
+                    <p>@Place(current.Area, current.UsingCompany)</p>
+                    <p>@(current.Period.Reconciled ? "Confirmado en el sistema el" : "Desde el") <time datetime="@Iso(current.Period.FromUtc)">@CustodyText.At(current.Period.FromUtc)</time></p>
+                </div>
+                @DetailButton(current.Period, current.Worker)
+                @if (open.Contains(current.Period.Id)) { @Detail(current.Period, current) }
+            </article>
+        }
+        else
+        {
+            <article class="custody__current custody__current--free">
+                <span class="custody__avatar" aria-hidden="true"><AppIcon Name="user-minus" /></span>
+                <div class="custody__person">
+                    <h4 class="custody__name">Sin responsable actual</h4>
+                    @if (history.Previous.FirstOrDefault() is { Closure: CustodyClosure.Return, ToUtc: { } returned } last)
+                    {
+                        <p>Devolución el <time datetime="@Iso(returned)">@CustodyText.At(returned)</time>@(last.Closed is { } closed ? $", registrada por {closed.Actor}" : "")</p>
+                    }
+                    else { <p>No hay una asignación activa registrada.</p> }
+                </div>
+            </article>
+        }
+
+        @if (history.Empty)
+        {
+            <div class="ds-alert ds-alert--info custody__none"><AppIcon Name="info" /><div><p><strong>Sin asignaciones registradas.</strong> No hay datos para determinar quién lo tuvo antes.</p></div></div>
+        }
+        else if (history.PreviousTotal == 0)
+        {
+            <p class="custody__hint">No hay responsables anteriores registrados.</p>
+        }
+        else
+        {
+            <h4 class="custody__subtitle">Responsables anteriores <span class="custody__count">@history.PreviousTotal<span class="sr-only"> @(history.PreviousTotal == 1 ? "período" : "períodos")</span></span></h4>
+            <ol class="custody__periods">
+                @foreach (var period in history.Previous)
+                {
+                    <li @key="period.Id">
+                        <span class="custody__avatar" aria-hidden="true">@CustodyText.Initials(period.Worker)</span>
+                        <div class="custody__person">
+                            <strong class="custody__name">@period.Worker</strong>
+                            <p>@Place(period.Area, period.UsingCompany)</p>
+                            <p class="custody__dates">
+                                <span><b>Desde</b> <time datetime="@Iso(period.FromUtc)">@CustodyText.Short(period.FromUtc)</time></span>
+                                @if (period.ToUtc is { } end) { <span><b>Hasta</b> <time datetime="@Iso(end)">@CustodyText.Short(end)</time></span> }
+                            </p>
+                        </div>
+                        <p class="custody__duration">@DurationText(period)</p>
+                        @DetailButton(period, period.Worker)
+                        @if (open.Contains(period.Id)) { @Detail(period, null) }
+                    </li>
+                }
+            </ol>
+            @if (history.Previous.Count < history.PreviousTotal)
+            {
+                <button type="button" class="btn btn-secondary custody__more" disabled="@loading" @onclick="MorePeriodsAsync"><AppIcon Name="chevron-down" />Ver períodos anteriores<span class="custody__left">(@(history.PreviousTotal - history.Previous.Count) más)</span></button>
+            }
+            else if (periods > PeriodPage) { <p class="custody__hint" tabindex="-1" @ref="periodsEnd">Se muestran los @history.PreviousTotal períodos registrados.</p> }
+        }
+
+        <div class="custody__log">
+            <h4><button type="button" class="custody__log-toggle" aria-expanded="@(logOpen ? "true" : "false")" aria-controls="@(logOpen ? LogId : null)" @onclick="ToggleLogAsync"><AppIcon Name="clipboard-list" /><span>Movimientos y auditoría</span><AppIcon Name="chevron-down" /></button></h4>
+            @if (logOpen)
+            {
+                <div class="custody__log-body" id="@LogId">
+                    @if (logFailed) { <div class="ds-alert ds-alert--danger custody__failure" role="alert"><AppIcon Name="circle-alert" /><div><p>No se pudieron cargar los movimientos.</p></div><button type="button" class="btn btn-secondary" @onclick="LoadLogAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div> }
+                    else if (log is null) { <p class="custody__loading" role="status">Consultando los movimientos…</p> }
+                    else if (log.Total == 0) { <p class="custody__hint">No hay movimientos registrados.</p> }
+                    else
+                    {
+                        <ol class="custody__movements">
+                            @foreach (var movement in log.Items)
+                            {
+                                <li @key="movement.Id">
+                                    <strong>@CustodyText.Title(movement)</strong>
+                                    @if (CustodyText.Effective(movement) is { } effective) { <p>Cambio efectivo el <time datetime="@Iso(effective)">@CustodyText.At(effective)</time></p> }
+                                    <p>Registro de @movement.Actor el <time datetime="@Iso(movement.RecordedAtUtc)">@CustodyText.At(movement.RecordedAtUtc)</time></p>
+                                    @foreach (var change in CustodyText.Changes(movement)) { <p>@change</p> }
+                                    @if (!string.IsNullOrWhiteSpace(movement.Note)) { <p>Observación: @movement.Note</p> }
+                                    <details><summary>Registro original<span class="sr-only"> de @CustodyText.Title(movement)</span></summary>@if (movement.BeforeJson is not null) { <p>Antes</p><pre>@movement.BeforeJson</pre> }<p>Después</p><pre>@movement.AfterJson</pre></details>
+                                </li>
+                            }
+                        </ol>
+                        @if (log.Items.Count < log.Total)
+                        {
+                            <button type="button" class="btn btn-secondary custody__more" disabled="@loading" @onclick="MoreMovementsAsync"><AppIcon Name="chevron-down" />Ver movimientos anteriores<span class="custody__left">(@(log.Total - log.Items.Count) más)</span></button>
+                        }
+                        else if (movements > MovementPage) { <p class="custody__hint" tabindex="-1" @ref="movementsEnd">Se muestran los @log.Total movimientos registrados.</p> }
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private const int PeriodPage = 10, MovementPage = 5, More = 20;
+    [Parameter, EditorRequired] public Guid EquipmentId { get; set; }
+
+    private readonly HashSet<Guid> open = [];
+    private CustodyOverview? history;
+    private CustodyMovements? log;
+    private Guid? loadedId;
+    private int periods = PeriodPage, movements = MovementPage;
+    private bool loading, denied, failed, missing, logOpen, logFailed, focusPeriods, focusMovements;
+    private ElementReference periodsEnd, movementsEnd;
+    private CancellationTokenSource? query;
+    private string LogId => $"custody-log-{EquipmentId:N}";
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (loadedId == EquipmentId) return Task.CompletedTask;
+        loadedId = EquipmentId;
+        open.Clear(); history = null; log = null; logOpen = false; periods = PeriodPage; movements = MovementPage;
+        return ReloadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The «Ver … anteriores» button disappears with the last page: keep the keyboard where the person was reading.
+        if (focusPeriods) { focusPeriods = false; await periodsEnd.FocusAsync(); }
+        if (focusMovements) { focusMovements = false; await movementsEnd.FocusAsync(); }
+    }
+
+    /// <summary>Reads the history again, for example after an assignment is saved in the same dossier.</summary>
+    public async Task ReloadAsync()
+    {
+        query?.Cancel(); query?.Dispose();
+        var token = (query = new()).Token;
+        loading = true; denied = failed = missing = false;
+        StateHasChanged();
+        try
+        {
+            var result = await Service.CustodyHistoryAsync(EquipmentId, periods, token);
+            if (token.IsCancellationRequested) return;
+            history = result; missing = result is null;
+            if (logOpen && result is not null) await LoadLogAsync();
+        }
+        catch (Exception) when (token.IsCancellationRequested) { return; }
+        catch (UnauthorizedAccessException) { history = null; denied = true; }
+        catch { history = null; failed = true; }
+        loading = false;
+        StateHasChanged();
+    }
+
+    private async Task LoadLogAsync()
+    {
+        var token = query?.Token ?? default;
+        logFailed = false;
+        try
+        {
+            var result = await Service.CustodyMovementsAsync(EquipmentId, movements, token);
+            if (!token.IsCancellationRequested) log = result;
+        }
+        catch (Exception) when (token.IsCancellationRequested) { }
+        catch (UnauthorizedAccessException) { denied = true; }
+        catch { logFailed = true; }
+    }
+
+    private async Task ToggleLogAsync()
+    {
+        logOpen = !logOpen;
+        if (logOpen && log is null) await LoadLogAsync();
+    }
+
+    private async Task MorePeriodsAsync()
+    {
+        if (loading) return;
+        periods += More;
+        await ReloadAsync();
+        focusPeriods = history is { } h && h.Previous.Count >= h.PreviousTotal;
+    }
+
+    private async Task MoreMovementsAsync()
+    {
+        if (loading) return;
+        loading = true; movements += More;
+        await LoadLogAsync();
+        loading = false;
+        focusMovements = !logFailed && log is { } l && l.Items.Count >= l.Total;
+    }
+
+    private static string Iso(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Place(string? area, string? company) => $"{area ?? "Sin área registrada"} · {company ?? "Empresa usuaria sin registrar"}";
+    // A reconciled period starts when it was confirmed in the system: the person may have had the asset before.
+    private static string DurationText(CustodyPeriod period)
+    {
+        var text = CustodyText.Duration(period.FromUtc, period.ToUtc ?? period.FromUtc);
+        if (period.Reconciled) text = "Al menos " + char.ToLowerInvariant(text[0]) + text[1..];
+        return period.Closure == CustodyClosure.Return ? text + " · Devolución" : text;
+    }
+
+    private void Toggle(Guid id) { if (!open.Remove(id)) open.Add(id); }
+
+    private RenderFragment DetailButton(CustodyPeriod period, string person) =>
+        @<button type="button" class="custody__toggle" aria-expanded="@(open.Contains(period.Id) ? "true" : "false")" aria-controls="@(open.Contains(period.Id) ? $"custody-{period.Id:N}" : null)" @onclick="() => Toggle(period.Id)">@(open.Contains(period.Id) ? "Ocultar detalle" : "Ver detalle")<span class="sr-only"> de @person desde el @CustodyText.At(period.FromUtc)</span><AppIcon Name="chevron-down" /></button>;
+
+    private RenderFragment Detail(CustodyPeriod period, CurrentCustodian? current) =>
+        @<div class="custody__detail" id="@($"custody-{period.Id:N}")">
+            <dl>
+                <div><dt>Empresa propietaria</dt><dd>@(current is null ? period.OwnerCompany ?? "Sin registrar" : current.OwnerCompany ?? "Sin registrar")@if (current is not null && current.OwnerCompany != period.OwnerCompany) { <small>Al asignarlo: @(period.OwnerCompany ?? "sin registrar")</small> }</dd></div>
+                <div><dt>Empresa usuaria</dt><dd>@(current is null ? period.UsingCompany ?? "Sin registrar" : current.UsingCompany ?? "Sin registrar")@if (current is not null && current.UsingCompany != period.UsingCompany) { <small>Al asignarlo: @(period.UsingCompany ?? "sin registrar")</small> }</dd></div>
+                @if (current is not null && (current.Area != period.Area || current.Worker != period.Worker)) { <div><dt>Datos al asignarlo</dt><dd>@period.Worker<small>@(period.Area ?? "Sin área registrada")</small></dd></div> }
+                @if (period.Department is not null) { <div><dt>Departamento al asignarlo</dt><dd>@period.Department</dd></div> }
+                <div><dt>Tipo de asignación</dt><dd>@CustodyText.Kind(period)</dd></div>
+                @if (period.ToUtc is { } end)
+                {
+                    <div><dt>Cierre del período</dt><dd>@CustodyText.Closing(period)</dd></div>
+                    <div><dt>@(period.Reconciled ? "Duración mínima desde la confirmación" : "Duración del período")</dt><dd>@CustodyText.Duration(period.FromUtc, end, full: true)</dd></div>
+                }
+                @if (period.Reconciled) { <div><dt>Entrega original</dt><dd>@(period.OriginalDeliveryAtUtc is { } original ? CustodyText.At(original) : "Fecha desconocida")<small>El inicio es la fecha en que se confirmó en el sistema.</small></dd></div> }
+            </dl>
+            <div class="custody__records">
+                <AppIcon Name="user-round" />
+                <div>
+                    @Record("Asignación registrada", period.Opened)
+                    @if (period.ToUtc is not null) { @Record("Cierre registrado", period.Closed) }
+                </div>
+            </div>
+        </div>;
+
+    private static RenderFragment Record(string what, CustodyRecord? record) =>
+        @<text>@if (record is null) { <p>@what: sin datos de quién lo hizo.</p> }
+            else
+            {
+                <p>@what por @record.Actor el @CustodyText.At(record.RecordedAtUtc)</p>
+                @if (!string.IsNullOrWhiteSpace(record.Note)) { <p>Observación: @record.Note</p> }
+            }</text>;
+
+    public void Dispose() { query?.Cancel(); query?.Dispose(); query = null; }
+}

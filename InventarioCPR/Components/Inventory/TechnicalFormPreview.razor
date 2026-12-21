@@ -189,7 +189,7 @@
             {
                 var columns = Columns;
                 <div class="inv-table-scroll" tabindex="0" role="region" aria-label="Tabla de inventario">
-                    <table class="inv-table" style="@($"--additional:{columns.Count}")">
+                    <table class="inv-table" data-additional="@columns.Count" style="@($"--additional:{columns.Count}")">
                         <caption class="sr-only">@(showDrafts ? "Borradores" : "Equipos definitivos") · @CountText</caption>
                         <thead><tr>
                             <th scope="col" class="inv-col-code" aria-sort="@(string.IsNullOrWhiteSpace(search)?"ascending":null)">Código <AppIcon Name="arrow-up" /></th>
@@ -218,6 +218,7 @@
                                                 @if (!visible.Contains("categoryPath")) { <span class="inv-asset__model">@row.CategoryPath</span> }
                                                 <span class="inv-asset__extra">Serie · @row.SerialDisplay</span>
                                                 @if (row.Match != null) { <small class="inv-match">@row.Match</small> }
+                                                @if (!showDrafts) { @HistoryButton(row, "inv-history--under") }
                                             </div>
                                         </div>
                                     </td>
@@ -234,7 +235,7 @@
                                     <td class="inv-col-actions">
                                         <div class="inv-actions">
                                             <button type="button" class="ds-icon-button inv-open" data-equipment-id="@row.Id" disabled="@(!interactiveReady)" title="@(showDrafts ? "Retomar borrador" : "Ver expediente")" @onclick:stopPropagation="true" @onclick="() => OpenAsync(row.Id)"><AppIcon Name="@(showDrafts ? "pencil" : "eye")" /><span class="sr-only">@(showDrafts ? "Retomar borrador" : "Ver expediente") de @row.Code</span></button>
-                                            @if (!showDrafts) { @MenuButton(row, index) }
+                                            @if (!showDrafts) { @HistoryButton(row, "inv-history--inline") @MenuButton(row, index) }
                                         </div>
                                     </td>
                                 </tr>
@@ -251,7 +252,7 @@
                             <InventoryAssetCard Row="row" Detailed="true" Columns="columns" Action="@(showDrafts ? "Retomar borrador" : "Ver expediente")"
                                 PhotoIcon="@CategoryIconFor(row)" Draft="showDrafts" Disabled="@(!interactiveReady)" Selected="OpenAsync"
                                 Condition="@PrimaryConditionBadge(row.PhysicalCondition, row.OperationalCondition)"
-                                Menu="@(showDrafts ? null : MenuButton(row, index))" />
+                                Menu="@(showDrafts ? null : MenuButton(row, index))" History="@(showDrafts ? default : EventCallback.Factory.Create<Guid>(this, OpenHistoryAsync))" />
                         </li>
                     }
                 </ul>
@@ -280,8 +281,19 @@
             @if (details is not null)
             {
                 var detailPhotoUrl = details.PhotoUrl;
-                <header class="inventory-workbench__detail-header"><h2>Detalle del activo</h2><button type="button" class="inventory-workbench__detail-close" aria-label="Cerrar detalle" @onclick="BackToList"><AppIcon Name="close" /></button></header>
-                <div class="inventory-workbench__detail-body">
+                <header class="@($"inventory-workbench__detail-header{(detailTab == AssignmentsTab ? " is-compact" : "")}")">
+                    @if (detailTab == AssignmentsTab)
+                    {
+                        <span class="inventory-workbench__compact-icon"><AppIcon Name="@CategoryIcons.Resolve(categorySchema?.Category)" /></span>
+                        <div class="inventory-workbench__compact"><h2 id="equipment-detail-title">@details.Input.Name</h2><p><strong>@details.Input.Code</strong> · N.º de serie: @AssetSerial.Display(details.Input.Serial, details.Input.SerialStatus)</p></div>
+                        @if (details.Assignment is { } state) { <AssetAvailabilityBadge Occupied="@(state.CustodyId is not null)" /> }
+                    }
+                    else { <h2>Detalle del activo</h2> }
+                    <button type="button" class="inventory-workbench__detail-close" aria-label="Cerrar detalle" @onclick="BackToList"><AppIcon Name="close" /></button>
+                </header>
+                <div class="@($"inventory-workbench__detail-body{(detailTab == AssignmentsTab ? " is-compact" : "")}")">
+                    @if (detailTab != AssignmentsTab)
+                    {
                     <div class="inventory-workbench__detail-overview">
                         @if (PhotoAvailable(details.PhotoUrl))
                         {
@@ -305,14 +317,19 @@
                             <div class="inventory-workbench__condition-summary"><div><span>Condición física</span>@ConditionBadge(null, details.Input.PhysicalCondition)</div><div><span>Condición operativa</span>@ConditionBadge(null, details.Input.OperationalCondition)</div></div>
                         </div>
                     </div>
-                    <nav class="inventory-workbench__detail-tabs" aria-label="Secciones del expediente">@for (var i = 0; i < detailLabels.Length; i++) { var index = i; <button type="button" class="@(detailTab == index ? "is-active" : "")" aria-pressed="@(detailTab == index ? "true" : "false")" @onclick="() => detailTab = index">@DetailShortLabel(index)</button> }</nav>
+                    }
+                    @* Tabs, or one selector with the same sections when they do not fit (CSS shows only one). *@
+                    <div class="inventory-workbench__detail-nav">
+                        <nav class="inventory-workbench__detail-tabs" aria-label="Secciones del expediente">@foreach (var index in detailOrder) { <button type="button" class="@(detailTab == index ? "is-active" : "")" aria-pressed="@(detailTab == index ? "true" : "false")" @onclick="() => ShowDetail(index)">@DetailShortLabel(index)</button> }</nav>
+                        <label class="inventory-workbench__detail-section"><AppIcon Name="@DetailIcon(detailTab)" /><span class="sr-only">Sección del expediente</span><select value="@detailTab" @onchange="@(e => ShowDetail(int.Parse((string)e.Value!)))">@foreach (var index in detailOrder) { <option value="@index">@DetailShortLabel(index)</option> }</select><AppIcon Name="chevron-down" /></label>
+                    </div>
                     <div class="inventory-workbench__detail-content">
                     @if (detailTab == 0)
                     {
                         <h3>Identificación</h3>
                         @if (SerialCandidates.Any()) { <p class="ds-alert ds-alert--info">Posible serie en características · @string.Join(", ", SerialCandidates). Los valores se conservan por separado.</p> }
                         <dl class="inventory-workbench__summary-facts">@if(HasKind(FormKinds.Brand)||details.Input.Brand is not null){<div><dt>Marca</dt><dd>@(details.Input.Brand??"No registrada")</dd></div>}@if(HasKind(FormKinds.Model)||details.Input.Model is not null){<div><dt>Modelo</dt><dd>@(details.Input.Model??"No registrado")</dd></div>}<div><dt>N.º de serie</dt><dd>@AssetSerial.Display(details.Input.Serial,details.Input.SerialStatus)</dd></div></dl>
-                        @if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />}
+                        @if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" OpenHistory="@(() => ShowDetail(AssignmentsTab))" Changed="AssignmentContextChangedAsync" />}
                     }
                     else if (detailTab == 1) {
                         @if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0||details.Input.StorageUnits.Count>0||details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null||details.Input.OperatingSystem is not null){<h3>Datos especializados conservados</h3><dl class="inventory-workbench__facts">@if(details.Input.ProcessorName is not null||details.Input.ProcessorModel is not null){<div><dt>Procesador</dt><dd>@(details.Input.ProcessorName??details.Input.ProcessorModel)</dd></div>}@if(details.Input.TotalRamGb is not null||details.Input.RamModules.Count>0){<div><dt>RAM total</dt><dd>@FormatCapacity(details.Input.TotalRamGb)</dd></div><div><dt>Módulos de RAM</dt><dd>@string.Join(" + ",details.Input.RamModules.Select(x=>FormatCapacity(x.CapacityGb)))</dd></div>}@if(details.Input.StorageUnits.Count>0){<div><dt>Discos</dt><dd>@string.Join(" · ",details.Input.StorageUnits.Select(d=>$"{d.Technology} {FormatCapacity(d.Capacity,d.Unit)}"))</dd></div>}@if(details.Input.OperatingSystem is not null){<div><dt>Sistema operativo</dt><dd>@details.Input.OperatingSystem</dd></div>}</dl>}
@@ -322,13 +339,14 @@
                         @if(specializedHistory.Count>0){<details><summary>Historial especializado conservado</summary><ul>@foreach(var line in specializedHistory){<li>@line</li>}</ul></details>}
                         @if(canWrite){<ReclassifyAsset EquipmentId="details.Id" Changed="ReclassifiedAsync" />}
                     }
-                    else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl>@if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />} }
-                    else if (detailTab == 3) { <h3>Historial técnico</h3>@if (details.History.Count == 0) { <p>No hay revisiones ni observaciones registradas.</p> } else { <ul class="inventory-workbench__history">@foreach (var entry in details.History) { <li>@entry</li> }</ul> } }
+                    else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl>@if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" OpenHistory="@(() => ShowDetail(AssignmentsTab))" Changed="AssignmentContextChangedAsync" />} }
+                    else if (detailTab == 3) { <h3>Historial técnico</h3><p>Cambios técnicos y observaciones del activo. Los responsables están en Asignaciones.</p>@if (details.History.Count == 0) { <p>No hay revisiones ni observaciones registradas.</p> } else { <ul class="inventory-workbench__history">@foreach (var entry in details.History) { <li>@entry</li> }</ul> } }
                     else if (detailTab == 4) { <EquipmentPhotos @key="details.Id" EquipmentId="details.Id" Changed="PhotosChangedAsync" /> }
                     else if (detailTab == 6) { <InventarioCPR.Components.Maintenance.AssetMaintenanceSection @key="details.Id" EquipmentId="details.Id" Code="@details.Input.Code" Name="@details.Input.Name" /> }
                     else if (details.Assignment is { } assignment)
                     {
-                        <AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />
+                        <AssetCustodyHistory @key="details.Id" EquipmentId="details.Id" @ref="custodyHistory" />
+                        <div class="inventory-workbench__manage"><AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" ShowPerson="false" Changed="CustodyChangedAsync" /></div>
                     }
                     </div>
                 </div>
@@ -555,7 +573,12 @@
     private bool quick;
     private bool dirty;
     private int activeTab;
+    private const int AssignmentsTab = 5;
+    /// <summary>Order on screen; the numbers are the sections' permanent identifiers.</summary>
+    private static readonly int[] detailOrder = [0, 1, 2, AssignmentsTab, 3, 4, 6];
     private int detailTab;
+    private bool detailScrollRequested, openedFromHistory;
+    private AssetCustodyHistory? custodyHistory;
     private string search = "";
     private string categoryFilter = "";
     private string conditionFilter = "";
@@ -679,8 +702,13 @@
         {
             uiModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Inventory/TechnicalFormPreview.razor.js");
             dotNetRef ??= DotNetObjectReference.Create(this);
-            await uiModule.InvokeVoidAsync("openDetail", detailPanel, listPanel, dotNetRef);
+            await uiModule.InvokeVoidAsync("openDetail", detailPanel, listPanel, dotNetRef, openedFromHistory);
             detailOpenRequested = false;
+        }
+        if (detailScrollRequested && uiModule is not null)
+        {
+            detailScrollRequested = false;
+            await uiModule.InvokeVoidAsync("showDetailSection", detailPanel);
         }
     }
 
@@ -774,6 +802,22 @@
         workerOptions=await Assignments.OptionsAsync(DirectoryKind.Worker,true);
         await RefreshAsync();
     }
+
+    private async Task CustodyChangedAsync()
+    {
+        await AssignmentContextChangedAsync();
+        if (custodyHistory is not null) await custodyHistory.ReloadAsync();
+    }
+
+    private void ShowDetail(int section)
+    {
+        if (section == detailTab) return;
+        // The large photo is left out of Asignaciones: entering or leaving it moves everything below.
+        detailScrollRequested = section == AssignmentsTab || detailTab == AssignmentsTab;
+        detailTab = section;
+    }
+
+    private Task OpenHistoryAsync(Guid id) => OpenAsync(id, AssignmentsTab);
 
     private async Task OpenEditAsync()
     {
@@ -950,6 +994,10 @@
     private RenderFragment ClearButton =>
         @<button type="button" class="btn btn-secondary inv-filters__clear" disabled="@(!interactiveReady)" @onclick="ClearFiltersAsync"><AppIcon Name="rotate-ccw" />Limpiar<span class="sr-only"> filtros</span></button>;
 
+    // The visible one of the two is chosen by the width left for the columns (CSS), so a row never shows it twice.
+    private RenderFragment HistoryButton(EquipmentRow row, string placement) =>
+        @<button type="button" class="@($"inv-history {placement}")" data-equipment-history="@row.Id" disabled="@(!interactiveReady)" @onclick:stopPropagation="true" @onclick="() => OpenHistoryAsync(row.Id)"><AppIcon Name="history" />Historial de asignaciones<span class="sr-only"> de @row.Code</span></button>;
+
     private RenderFragment MenuButton(EquipmentRow row, int index) =>
         @<span class="ds-menu" style="@($"anchor-name:--inv-row-{index}")"><button type="button" class="ds-icon-button inv-menu-button" data-equipment-menu="@row.Id" popovertarget="@($"inv-menu-{row.Id}")" disabled="@(!interactiveReady)" aria-label="@($"Más acciones de {row.Code}")" title="Más acciones" @onclick:stopPropagation="true"><AppIcon Name="ellipsis-vertical" /></button></span>;
 
@@ -987,10 +1035,21 @@
         0 => "General",
         1 => "Características",
         2 => "Control",
-        3 => "Historial",
+        3 => "Historial técnico",
         4 => "Fotografías",
         6 => "Mantenimiento",
         _ => "Asignaciones"
+    };
+
+    private static string DetailIcon(int index) => index switch
+    {
+        0 => "info",
+        1 => "sliders-horizontal",
+        2 => "clipboard-check",
+        3 => "clipboard-list",
+        4 => "image",
+        6 => "maintenance",
+        _ => "history"
     };
 
     private static RenderFragment ConditionBadge(string? label, string? condition) => builder =>
@@ -1060,9 +1119,12 @@
         originalPending.Clear(); originalNotApplicable.Clear();
     }
 
-    private async Task OpenAsync(Guid id)
+    private Task OpenAsync(Guid id) => OpenAsync(id, 0);
+
+    private async Task OpenAsync(Guid id, int section)
     {
         error = success = null;
+        openedFromHistory = section == AssignmentsTab;
         try
         {
             details = await Inventory.GetAsync(id);
@@ -1070,7 +1132,7 @@
             detailOpenRequested = true;
             editingId = id;
             editingIsDraft = details.IsDraft; draftKey = id; draftRevision = details.RegistrationRevision; readiness = null;
-            detailTab = 0;
+            detailTab = section;
             var input = details.Input;
             serialEdited = false; serialWarning = null;
             categoryOptions=await CategoryCatalog.ListAsync();

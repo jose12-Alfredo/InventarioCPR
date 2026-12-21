@@ -1,5 +1,9 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Autorización posterior — 21/12/2026
+
+- El usuario autorizó guardar en Git local las mejoras de Mantenimiento (`f4839a3`) y el historial por activo con duración completa. Autorizó después desarrollar la consulta por persona (lámina 06) en local. Sin push ni servicios remotos. Esta autorización sustituye las restricciones anteriores solo en ese alcance.
+
 ## Módulo de Mantenimiento — en desarrollo local, 18/12/2026
 
 - El usuario pidió el módulo completo (resumen, planificación mensual y anual, historial, configuración, formulario, gastos, evidencias, reportes). **Solo local: sin commit ni push sin su autorización, sin Render ni Neon, sin despliegues.** La migración nueva se prueba solo en PostgreSQL local desechable.
@@ -24,8 +28,20 @@
   - migración y reversión probadas sobre copias locales: revertir = código anterior y conservar las tablas, nunca `Down` sin respaldo;
   - fallas de almacenamiento sin archivos sueltos ni pérdida de lo escrito;
   - aviso `_session` de WebKit: consulta cancelada al salir de la página, no es un fallo.
-  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11. **Pendiente: los respaldos de `InventarioCPR.Operations` no incluyen los archivos de evidencias; resolver antes de guardar evidencias reales.**
+  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11.
 - **Autorización del 21/12:** el usuario revisó las capturas y la documentación y autorizó **solo un commit local** del avance. **Push a `main` no autorizado todavía**; tampoco Render ni Neon. Antes de integrar pidió: respaldo y restauración de evidencias (crítico), limpieza persistente de archivos huérfanos, planificación mensual y anual más compacta en celular, e indicadores del mes separados de los acumulados.
+- Commit local hecho: `25b6c7d`. Las cuatro mejoras están implementadas y verificadas en local, **posteriores a ese commit y sin commit propio** hasta que el usuario lo autorice. Evidencia y límites en `MAINTENANCE.md` §12. Al continuar:
+  - un respaldo sin algún archivo es incompleto y debe advertirse; nunca devolver éxito;
+  - todo archivo de evidencia se anota en `maintenance_uploads` antes de enviarlo; no volver a una lista en memoria ni borrar archivos sin anotación;
+  - no sumar ni mezclar indicadores del mes con acumulados; un trabajo cuenta en el mes en que se programó;
+  - falta probar con Cloudinary real, con autorización y archivos ficticios, antes de guardar evidencias reales.
+
+## Historial de asignaciones por activo — local, 21/12/2026
+
+- El usuario pidió ver al responsable actual y a los anteriores sin abrir secciones adicionales (láminas 01 a 05). **Solo local: sin commit ni push, sin Render ni Neon, sin migraciones ni cambios en las reglas de custodia. Esperar su aprobación visual.**
+- Un solo componente, `AssetCustodyHistory`, para el expediente y la página Asignaciones; no crear otro historial. Solo lectura, con los datos guardados en cada período: nunca completar con datos actuales. Sin registros se dice «Sin asignaciones registradas», no que el activo nunca se usó.
+- Fechas en DD/MM/AAAA y hora de Bolivia, también al escribirlas. La fecha efectiva y la de registro se muestran por separado.
+- La consulta por persona (lámina 06) solo se revisó; no está implementada. Evidencia y límites en `ASSIGNMENT_HISTORY.md`.
 
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 

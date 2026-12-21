@@ -1,7 +1,10 @@
 # MEMORY — InventarioCPR
 
+- 21/12: autorizados commits locales de Mantenimiento (`f4839a3`) e historial por activo y desarrollo local de la consulta por persona. Sin push ni servicios externos.
+
 ## Módulo de Mantenimiento — en desarrollo local, 18/12/2026
 
+- **Estado al 21/12/2026:** commit local `25b6c7d`, sin push. Después, sin commit: respaldo y reposición de evidencias, limpieza persistente (`maintenance_uploads`, migración `20261221144956_MaintenanceUploadJournal`, solo local), celular compacto e indicadores del mes separados de los acumulados. Auditoría conjunta local: corregidos el margen de 24 horas, el límite concurrente de 60 evidencias, el selector móvil y las etiquetas del historial. Evidencia y límites en `MAINTENANCE.md` §§12–13. Pendiente: Cloudinary real antes de evidencias reales; push sin autorizar.
 - Pedido del usuario: módulo integral de mantenimiento. Análisis previo: no existía nada implementado (solo RN-040 a RN-054 como reglas propuestas). Decisiones del usuario registradas en `AGENTS.md`. Sin commit/push/Render/Neon. Estado, evidencia y límites en `MAINTENANCE.md`.
 - Implementado y verificado en local el 18/12: migración aditiva `20261218162649_MaintenanceModule` (8 tablas `maintenance_*`, probada solo en PostgreSQL local), servicios en `Application/Maintenance`, vistas en `Components/Maintenance`, regla RN-144. Suite Release 241/0/10; matriz Chromium y WebKit 9 anchos × 10 pantallas 180/180 sin desbordes, solapamientos ni violaciones Axe; diez recorridos reales como usuario.
 - Revisión del 18/12 autorizada por el usuario (puntos 1–3 de la auditoría de fechas y siete observaciones). Ya implementada:
@@ -15,9 +18,18 @@
   - migración y reversión probadas sobre copias locales: revertir = código anterior y conservar las tablas, nunca `Down` sin respaldo;
   - fallas de almacenamiento sin archivos sueltos ni pérdida de lo escrito;
   - aviso `_session` de WebKit: consulta cancelada al salir de la página, no es un fallo.
-  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11. **Pendiente: los respaldos de `InventarioCPR.Operations` no incluyen los archivos de evidencias; resolver antes de guardar evidencias reales.**
+  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11. Respaldo de evidencias incorporado posteriormente (§12).
 - **Autorización del 21/12:** el usuario revisó las capturas y la documentación y autorizó **solo un commit local** del avance. **Push a `main` no autorizado todavía**; tampoco Render ni Neon. Antes de integrar pidió: respaldo y restauración de evidencias (crítico), limpieza persistente de archivos huérfanos, planificación mensual y anual más compacta en celular, e indicadores del mes separados de los acumulados.
 - WebKit de Playwright en Windows no implementa `input type="date"`: no sirve para probar fechas. No se probó Safari real, iPhone ni Cloudinary real. Commit local autorizado el 21/12; push pendiente de autorización. No aplicar la migración en Neon sin su propia autorización.
+
+## Historial de asignaciones por activo — local, 21/12/2026
+
+- Fase 2 local: detalle con duración hasta el minuto para períodos cerrados, mínima desde la confirmación en conciliaciones. Resumen compacto. 102 pruebas dirigidas correctas, incluidos respaldo/restauración y migraciones; 572 + 35 comprobaciones de navegador correctas. Evidencia y agrupación propuesta para Git en `ASSIGNMENT_HISTORY.md`. Pendiente Cloudinary real con autorización.
+
+- Fase 1: repetición conjunta con Mantenimiento completada en local (276/0/10; 572 comprobaciones de matriz y 35 de recorrido correctas). Capturas `fase1-*` y límites en `ASSIGNMENT_HISTORY.md`. Pendiente de aprobación visual.
+
+- Implementado en local, pendiente de aprobación visual; sin commit, push, Render, Neon ni migraciones. Reglas en `AGENTS.md`; archivos, evidencia y límites en `ASSIGNMENT_HISTORY.md`.
+- Suite 269/0/10 sobre `25b6c7d` más esta fase, sin los cambios de Mantenimiento aún sin confirmar: repetirla al juntar ambos trabajos.
 
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 
