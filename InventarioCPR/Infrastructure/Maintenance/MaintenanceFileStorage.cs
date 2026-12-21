@@ -18,8 +18,8 @@ public sealed class CloudinaryMaintenanceStorage(IPhotoStorage photos, IConfigur
     public async Task<long> StoreAsync(string storageId, string kind, string format, byte[] bytes, CancellationToken ct = default)
     {
         if (kind == "image") return (await photos.StoreAsync(new PhotoContent(bytes, format, 0, 0), storageId, ct)).Version;
-        var client = Client();
-        var existing = await client.GetResourceAsync(new GetResourceParams(storageId) { Type = "authenticated", ResourceType = ResourceType.Raw }, ct);
+        var client = Client(); var publicId = RawId(storageId, format);
+        var existing = await client.GetResourceAsync(new GetResourceParams(publicId) { Type = "authenticated", ResourceType = ResourceType.Raw }, ct);
         if (existing.Error is null)
         {
             var version = long.Parse(existing.Version, System.Globalization.CultureInfo.InvariantCulture);
@@ -32,10 +32,10 @@ public sealed class CloudinaryMaintenanceStorage(IPhotoStorage photos, IConfigur
         using var stream = new MemoryStream(bytes, false);
         var result = await client.UploadAsync(new RawUploadParams
         {
-            File = new FileDescription("documento.pdf", stream), PublicId = storageId, Type = "authenticated",
+            File = new FileDescription("documento." + format, stream), PublicId = publicId, Type = "authenticated",
             Overwrite = false, UniqueFilename = false, AssetFolder = DatabaseEnvironment.PhotoFolder(configuration)
         }, type: "raw", cancellationToken: ct);
-        if (result.Error is not null || result.PublicId != storageId)
+        if (result.Error is not null || result.PublicId != publicId)
             throw new PhotoException("No se confirmó la subida del documento. Reintente el mismo archivo.", 502);
         return long.Parse(result.Version, System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -43,21 +43,19 @@ public sealed class CloudinaryMaintenanceStorage(IPhotoStorage photos, IConfigur
     public async Task<byte[]> ReadAsync(string storageId, string kind, string format, long? version, CancellationToken ct = default)
     {
         if (kind == "image") return await photos.ReadAsync(storageId, version, format, ct);
-        var client = Client();
-        if (version is not null && await DownloadAsync(client, storageId, version.Value, ct) is { } original) return original;
-        // No version recorded, or the document was uploaded again from a backup and has a new one. Callers compare the SHA-256.
-        var resource = await client.GetResourceAsync(new GetResourceParams(storageId) { Type = "authenticated", ResourceType = ResourceType.Raw }, ct);
-        if (resource.Error is not null) throw new PhotoException("El documento privado no está disponible.", 502);
-        return await DownloadAsync(client, storageId, long.Parse(resource.Version, System.Globalization.CultureInfo.InvariantCulture), ct)
-            ?? throw new PhotoException("No se pudo recuperar el documento privado.", 502);
+        // Always the current document: one uploaded again from a backup has a new version. Callers compare the SHA-256.
+        return await DownloadAsync(Client(), RawId(storageId, format), ct) ?? throw new PhotoException("El documento privado no está disponible.", 502);
     }
 
-    private async Task<byte[]?> DownloadAsync(Cloudinary client, string storageId, long version, CancellationToken ct)
+    /// <summary>
+    /// Cloudinary refuses PDFs on its delivery addresses, signed ones included («deny or ACL failure», a default of the account
+    /// that this application does not change). Its private download API, signed with the key and valid for a few minutes, delivers them.
+    /// </summary>
+    private async Task<byte[]?> DownloadAsync(Cloudinary client, string publicId, CancellationToken ct)
     {
-        var url = client.Api.Url.ResourceType("raw").Type("authenticated").Signed(true).Secure(true)
-            .Version(version.ToString(System.Globalization.CultureInfo.InvariantCulture)).BuildUrl(storageId);
+        var url = client.DownloadPrivate(publicId, null, "", "authenticated", DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds(), "raw");
         var uri = new Uri(url);
-        if (uri.Scheme != "https" || uri.Host != "res.cloudinary.com") throw new PhotoException("Destino de almacenamiento no permitido.", 502);
+        if (uri.Scheme != "https" || uri.Host != "api.cloudinary.com") throw new PhotoException("Destino de almacenamiento no permitido.", 502);
         using var response = await clients.CreateClient("private-photos").GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         if (!response.IsSuccessStatusCode) throw new PhotoException("No se pudo recuperar el documento privado.", 502);
@@ -69,12 +67,18 @@ public sealed class CloudinaryMaintenanceStorage(IPhotoStorage photos, IConfigur
     {
         if (!storageId.StartsWith(MaintenanceAttachmentService.StoragePrefix, StringComparison.Ordinal)) throw new PhotoException("Solo se retiran evidencias sin confirmar.");
         ct.ThrowIfCancellationRequested();
-        var result = await Client().DestroyAsync(new DeletionParams(storageId)
+        var result = await Client().DestroyAsync(new DeletionParams(kind == "image" ? storageId : RawId(storageId, format))
         {
             Type = "authenticated", ResourceType = kind == "image" ? ResourceType.Image : ResourceType.Raw, Invalidate = true
         });
         if (result.Error is not null || result.Result is not ("ok" or "not found")) throw new PhotoException("No se pudo retirar el archivo sin confirmar.", 502);
     }
+
+    /// <summary>
+    /// Cloudinary keeps a document's extension in its name: asked for «…/id» it stores «…/id.pdf». Every call uses that full name,
+    /// or the upload looks unconfirmed and the document can be neither read nor removed. Images keep their name without extension.
+    /// </summary>
+    public static string RawId(string storageId, string format) => storageId + "." + format;
 
     private Cloudinary Client()
     {

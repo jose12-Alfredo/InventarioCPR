@@ -34,7 +34,7 @@
   - un respaldo sin algún archivo es incompleto y debe advertirse; nunca devolver éxito;
   - todo archivo de evidencia se anota en `maintenance_uploads` antes de enviarlo; no volver a una lista en memoria ni borrar archivos sin anotación;
   - no sumar ni mezclar indicadores del mes con acumulados; un trabajo cuenta en el mes en que se programó;
-  - falta probar con Cloudinary real, con autorización y archivos ficticios, antes de guardar evidencias reales.
+  - Cloudinary real probado el 21/12 con archivos ficticios y autorización («Sí, empieza»): los PDF usan siempre su nombre con «.pdf» y se leen con la descarga privada. No volver a las direcciones de entrega para PDF ni cambiar la configuración de la cuenta. Evidencia en `MAINTENANCE.md` §14. Commit local autorizado el 21/12 («Sí, autorizo»); **push sin autorizar**.
 
 ## Historial de asignaciones por activo — local, 21/12/2026
 

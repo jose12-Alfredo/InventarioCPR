@@ -111,7 +111,7 @@ Capturas (no se suben al repositorio): `InventarioCPR/.impeccable/review/mainten
 
 - **WebKit de Playwright en Windows no implementa `input type="date"`** (lo convierte en texto). Por eso los campos de fecha no pudieron ejercitarse en WebKit; en Chromium sí. Safari de macOS/iOS sí implementa fechas, pero **no se probó en Safari real ni en un iPhone físico**. WebKit 26 no está instalado en esta máquina.
 - **Cámara física no probada:** «Tomar foto» usa `capture="environment"`; se probó con archivos.
-- **Cloudinary real no probado:** las evidencias usaron el almacenamiento local de desarrollo. La implementación de Cloudinary reutiliza la configuración autenticada existente, pero no se ejecutó.
+- **Cloudinary real:** probado el 21/12/2026 con archivos ficticios (sección 14). Encontró y corrigió dos fallos que impedían usar PDF.
 - **Reportes solo en CSV.** No hay PDF ni Excel nativo.
 - **Evidencias sin visor con zoom propio:** la miniatura abre el archivo en una pestaña nueva (zoom del navegador).
 - **Módulo de bajas:** aún no existe; `MaintenanceEligibility` es el punto donde agregarlo.
@@ -265,7 +265,7 @@ Pedidas por el usuario tras autorizar el commit local. Todo en local, con datos 
 
 ### Límites
 
-- **Cloudinary real no probado** en respaldo, reposición ni limpieza: se usó almacenamiento local. Probarlo con archivos ficticios antes de guardar evidencias reales.
+- **Cloudinary real:** probado después, con archivos ficticios: ver sección 14.
 - Tampoco iPhone físico, Safari real ni cámara. WebKit es el de Playwright.
 - **Dos bases no deben compartir el mismo almacenamiento.** Si se clona la base (rama de Neon o vuelta atrás) y ambas usan el mismo Cloudinary, la limpieza de la copia podría tomar por suelto un archivo que la otra confirmó después. La copia debe usar otra carpeta o cuenta.
 - Las anotaciones de subida no viajan en el respaldo: un archivo suelto anterior a una recuperación queda en el almacenamiento, sin afectar a ningún registro.
@@ -280,3 +280,43 @@ Se compiló una copia aislada de los tres proyectos, incluidos los archivos nuev
 - **Después de la suite completa:** se corrigió la flecha aislada del mes a 360 px, se ajustó el tamaño de los indicadores móviles a la escala de diseño y se reutilizaron las etiquetas de Mantenimiento para los movimientos del historial de asignaciones. Nueva compilación limpia y 49/49 pruebas dirigidas de ambos módulos.
 - **Navegadores:** 8 estados (resumen, mensual, anual, vencidos anteriores, en proceso anteriores, filtros abiertos, año expandido y vista detallada) × 7 anchos (320, 360, 390, 768, 1024, 1440 y 1920) × Chromium/WebKit: 112/112 sin hallazgos de contención, solapamientos o Axe tras estabilizar la carga. En WebKit se observó el aviso `_session` al navegar. Recorridos táctiles emulados con Administrador en ambos motores y Consulta en WebKit: filtros, rotación, coincidencia de las cinco listas, agosto por teclado y regreso. Descarga comprobada con Administrador. Historial de un activo ocupado y apertura de movimientos por teclado: 12/12 sin desbordes internos ni alertas de historial. El anfitrión reutilizado no conserva las fotos ficticias en memoria al reiniciar; esas miniaturas no se validaron en el recorrido de historial.
 - Capturas locales temporales: `%TEMP%\opencode\icpr-visual\shots`. Siguen vigentes los límites de §12.
+
+## 14. Prueba con Cloudinary real — 21/12/2026
+
+Pedida por el usuario («Sí, empieza») después del commit `69710c9`; commit local autorizado el 21/12 («Sí, autorizo»), sin push. Solo archivos ficticios, base PostgreSQL local desechable y cuentas ficticias. Sin Neon, sin Render y sin cambiar la configuración ni las claves de Cloudinary: el servidor de prueba leyó solo las tres claves de Cloudinary de los User Secrets del proyecto, sin mostrarlas.
+
+- **Carpeta:** `inventariocpr-pruebas/validacion-mantenimiento-20261221`, propia de esta prueba. Las fotos de los activos sembrados siguieron en memoria; solo las evidencias fueron a Cloudinary.
+- **Archivos:** una imagen de degradado de colores (`foto-final-ficticia.png`, 320×240) y un PDF vacío de una página (`factura-ficticia.pdf`, 193 bytes).
+
+### Dos fallos encontrados y corregidos (`MaintenanceFileStorage.cs`)
+
+1. **El nombre de los PDF.** Cloudinary guarda un documento pedido como `…/id` con el nombre `…/id.pdf`. La aplicación comparaba con el nombre sin extensión: daba la subida por no confirmada («No se confirmó la subida del documento»), dejaba el archivo suelto y tampoco habría podido leerlo ni borrarlo. Ahora todas las llamadas usan el nombre con extensión (`RawId`). Las imágenes no cambian.
+2. **La lectura de los PDF.** La cuenta rechaza los PDF en sus direcciones de entrega, aun firmadas (401, «deny or ACL failure»): es un bloqueo de seguridad que la cuenta trae por defecto y que **no se cambió**. Se leen ahora con la descarga privada de Cloudinary (`api.cloudinary.com`, firmada con la clave y válida cinco minutos). Esa dirección solo la usa el servidor.
+
+Ningún PDF se había guardado nunca en Cloudinary: el módulo no está publicado. La prueba `MaintenanceStorageNameTests` fija la regla del nombre.
+
+### Resultados, después de corregir
+
+- Subida desde la pantalla del mantenimiento: imagen y PDF registrados, **privados** (`authenticated`) y en la carpeta de validación. La base y Cloudinary tienen los mismos nombres.
+- **Respuesta perdida** (el archivo se guarda y la respuesta no llega): avisa, el reintento confirma uno nuevo sin errores y el archivo sin confirmar se borra solo. Al terminar quedan en Cloudinary solo los confirmados.
+- **Lectura** por la aplicación: imagen, miniatura y PDF con estado 200; el PDF vuelve idéntico al original y la imagen con el mismo SHA-256 guardado. Consulta puede verlos. Sin sesión no se entregan, y las direcciones públicas sin firma de Cloudinary los rechazan.
+- **Limpieza:** con el margen reducido a 20 segundos, borró de Cloudinary los dos PDF sueltos que dejó el primer intento, antes de corregir, y conservó los confirmados.
+- **Herramienta de operaciones** con Cloudinary real: el respaldo trajo las 5 evidencias, sin faltar ninguna; avisó como incompleto solo por las 38 fotos sembradas en memoria, como se esperaba. Se verificó y se recuperó en una base local vacía; «comprobar-archivos» encontró las 5. Se borraron en Cloudinary una imagen y un PDF: los detectó como faltantes y «reponer-archivos» los volvió a subir. La aplicación lee las 5 idénticas, también las repuestas, que tienen una versión nueva en Cloudinary.
+- Una comprobación hecha casi al mismo tiempo que un borrado todavía vio el PDF; minutos después lo vio faltar. Cloudinary tarda un momento en reflejar un borrado.
+- Suite completa: 294 aprobadas, 0 fallidas, 10 omitidas (remotas), con la prueba nueva.
+
+### Archivos ficticios que quedan en Cloudinary
+
+Se conservan, como pide la regla de fixtures, hasta que el usuario autorice retirarlos. Están en la carpeta de validación:
+
+- `inventario/mantenimientos/43b3d2381e5943a892a4fbfc8d36a125/5dbb255f5254446fb7c6221ec724b120-2` (imagen)
+- `inventario/mantenimientos/e6434c986b9b43c19bfb489af833c957/8d41af5d46554513b8e07a1c82033d93-2` (imagen)
+- `inventario/mantenimientos/e6434c986b9b43c19bfb489af833c957/7c1b5988a92c4f6193342a722afa5cfa-2.pdf` (PDF)
+- `inventario/mantenimientos/b42d219d123445eb84ace931b0ae3998/0824512d53de49f88e563695fa8addbd-2` (imagen)
+- `inventario/mantenimientos/b42d219d123445eb84ace931b0ae3998/3df484b20e364deb9d9ecd401f696f22-2.pdf` (PDF)
+
+### Límites
+
+- Solo Chromium en computadora para la subida; el almacenamiento no depende del navegador. Sin iPhone, Safari real ni cámara física.
+- Base local, no Neon: la migración de Mantenimiento sigue sin aplicarse en Neon de pruebas.
+- La cuenta de Cloudinary es la misma que usa Render para pruebas. Producción debe usar su propia carpeta, como ya exige `PRODUCTION_SETUP.md`.

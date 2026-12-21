@@ -1,6 +1,7 @@
 # MEMORY — InventarioCPR
 
 - 21/12: commits locales `f4839a3` y `03d9c9b`. Fase 3 (consulta por persona) en commit local, sin push: el usuario aprobó pasarla a la pestaña **Personas** de Asignaciones, con las correcciones de la auditoría. Suite 291/0/10. Evidencia, capturas y límites en `ASSIGNMENT_HISTORY.md`. Aprobada visualmente el 21/12 («Sí, apruebo»). Commits `6d2a06e` y `814c4e7`.
+- 21/12: Mantenimiento probado con Cloudinary real y archivos ficticios (base local). Corregidos dos fallos de PDF: nombre con «.pdf» y lectura por descarga privada. Cinco archivos ficticios quedan en `inventariocpr-pruebas/validacion-mantenimiento-20261221`. Commit local autorizado el 21/12; push sin autorizar. Detalle en `MAINTENANCE.md` §14.
 - 21/12: corregido en local, sin commit, el aviso de cambios sin guardar con el menú y «Atrás» (`UnsavedChanges`). Después: «Registrar equipo» avisa con «Atrás» y «Saltar al contenido» ya no lleva a Inicio. Commit local autorizado el 21/12 («Sí, autorizo»); push sin autorizar.
 
 - 21/12: autorizados commits locales de Mantenimiento (`f4839a3`) e historial por activo y desarrollo local de la consulta por persona. Sin push ni servicios externos.
