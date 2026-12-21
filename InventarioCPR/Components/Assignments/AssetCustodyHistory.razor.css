@@ -47,17 +47,6 @@
 .custody__left { color: var(--ds-text-secondary); font-weight: 400; }
 .custody__more { justify-self: start; }
 
-/* Detalle en el mismo lugar */
-.custody__detail { grid-column: 2 / -1; min-width: 0; padding: var(--ds-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); }
-.custody__detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-3) var(--ds-6); }
-.custody__detail dl > div { min-width: 0; }
-.custody__detail dt { color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); }
-.custody__detail dd { font-weight: 550; }
-.custody__detail small { display: block; color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); font-weight: 400; }
-.custody__records { display: flex; gap: var(--ds-2); margin-top: var(--ds-3); padding-top: var(--ds-3); border-top: 1px solid var(--ds-border); color: var(--ds-text-strong); }
-.custody__records ::deep .app-icon { flex: none; width: 16px; height: 16px; margin-top: 2px; }
-.custody__records > div { min-width: 0; }
-
 /* Movimientos y auditoría */
 .custody__log { min-width: 0; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); }
 .custody__log-toggle { display: flex; align-items: center; gap: var(--ds-3); width: 100%; min-height: 52px; padding: 0 var(--ds-4); border: 0; border-radius: var(--ds-radius); background: transparent; color: var(--ds-text); font: inherit; font-size: var(--ds-fs-md); font-weight: 600; text-align: start; cursor: pointer; }
@@ -75,17 +64,15 @@
 @container custody (max-width: 38rem) {
     .custody__current { grid-template-columns: 48px minmax(0, 1fr); align-items: start; row-gap: 0; }
     .custody__current:has(.custody__toggle) { padding-bottom: var(--ds-2); }
-    .custody__current .custody__detail { margin-block: var(--ds-1) var(--ds-2); }
+    .custody__current ::deep .custody__detail { margin-block: var(--ds-1) var(--ds-2); }
     .custody__current .custody__toggle { grid-column: 2; justify-self: end; }
     .custody__periods > li { grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--ds-1) var(--ds-3); }
     .custody__periods > li:not(:last-child)::before { left: 19.5px; }
     .custody__person { grid-column: 2 / -1; }
     .custody__duration { grid-column: 2; text-align: start; }
-    .custody__detail { grid-column: 1 / -1; z-index: 1; }
     .custody__dates span { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); }
     .custody__dates b { position: static; width: auto; height: auto; clip-path: none; color: var(--ds-text-secondary); font-weight: 400; }
     .custody__dates span + span::before { content: none; }
     .custody__more { justify-self: stretch; }
 }
-@container custody (max-width: 26rem) { .custody__detail dl { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .custody ::deep .app-icon { transition: none; } }

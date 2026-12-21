@@ -53,9 +53,9 @@
                     <Authorized Context="account">
                         @{ var user = account.User; var userName = user.Identity?.Name ?? "Cuenta"; }
                         <details class="user-menu" data-app-disclosure>
-                            <summary aria-label="@($"Opciones de la cuenta de {userName}")">
+                            <summary>
                                 <span class="ds-avatar" aria-hidden="true">@Initials(userName)</span>
-                                <span class="user-menu__name">@userName</span>
+                                <span class="user-menu__name"><span class="sr-only">Opciones de la cuenta de </span>@userName</span>
                                 <AppIcon Name="chevron-down" Class="user-menu__chevron" />
                             </summary>
                             <div class="user-menu__panel">

@@ -1,0 +1,44 @@
+@* «Ver detalle» de un período: el mismo en el historial de un activo y en el de una persona. Solo muestra lo guardado. *@
+@using InventarioCPR.Application.Assignments
+@using InventarioCPR.Infrastructure.Persistence.Models
+
+<div class="custody__detail" id="@Id">
+    <dl>
+        <div><dt>Empresa propietaria</dt><dd>@(Current is null ? Period.OwnerCompany ?? "Sin registrar" : Current.OwnerCompany ?? "Sin registrar")@if (Current is not null && Current.OwnerCompany != Period.OwnerCompany) { <small>Al asignarlo: @(Period.OwnerCompany ?? "sin registrar")</small> }</dd></div>
+        <div><dt>Empresa usuaria</dt><dd>@(Current is null ? Period.UsingCompany ?? "Sin registrar" : Current.UsingCompany ?? "Sin registrar")@if (Current is not null && Current.UsingCompany != Period.UsingCompany) { <small>Al asignarlo: @(Period.UsingCompany ?? "sin registrar")</small> }</dd></div>
+        @if (Current is not null && (Current.Area != Period.Area || Current.Worker != Period.Worker)) { <div><dt>Datos al asignarlo</dt><dd>@Period.Worker<small>@(Period.Area ?? "Sin área registrada")</small></dd></div> }
+        else if (PersonNow is not null && PersonNow != Period.Worker) { <div><dt>Nombre al asignarlo</dt><dd>@Period.Worker</dd></div> }
+        @if (Period.Department is not null) { <div><dt>Departamento al asignarlo</dt><dd>@Period.Department</dd></div> }
+        <div><dt>Tipo de asignación</dt><dd>@CustodyText.Kind(Period)</dd></div>
+        @if (Period.ToUtc is { } end)
+        {
+            <div><dt>Cierre del período</dt><dd>@CustodyText.Closing(Period)</dd></div>
+            <div><dt>@(Period.Reconciled ? "Duración mínima desde la confirmación" : "Duración del período")</dt><dd>@CustodyText.Duration(Period.FromUtc, end, full: true)</dd></div>
+        }
+        @if (Period.Reconciled) { <div><dt>Entrega original</dt><dd>@(Period.OriginalDeliveryAtUtc is { } original ? CustodyText.At(original) : "Fecha desconocida")<small>El inicio es la fecha en que se confirmó en el sistema.</small></dd></div> }
+    </dl>
+    <div class="custody__records">
+        <AppIcon Name="user-round" />
+        <div>
+            @Record("Asignación registrada", Period.Opened)
+            @if (Period.ToUtc is not null) { @Record("Cierre registrado", Period.Closed) }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public CustodyPeriod Period { get; set; } = default!;
+    /// <summary>Only for the active custody: today's catalog names, shown beside the stored ones when they differ.</summary>
+    [Parameter] public CurrentCustodian? Current { get; set; }
+    /// <summary>Today's name of the person, when the view is about a person: a different stored name is then shown.</summary>
+    [Parameter] public string? PersonNow { get; set; }
+
+    private static RenderFragment Record(string what, CustodyRecord? record) =>
+        @<text>@if (record is null) { <p>@what: sin datos de quién lo hizo.</p> }
+            else
+            {
+                <p>@what por @record.Actor el @CustodyText.At(record.RecordedAtUtc)</p>
+                @if (!string.IsNullOrWhiteSpace(record.Note)) { <p>Observación: @record.Note</p> }
+            }</text>;
+}

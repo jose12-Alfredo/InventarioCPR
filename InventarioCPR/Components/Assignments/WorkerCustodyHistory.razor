@@ -1,0 +1,251 @@
+@* Activos e historial de una persona: los que tiene, los que tuvo y cada período por separado. Solo lectura.
+   Los datos de cada período son los guardados al registrarlo; lo que falta se dice, no se completa. *@
+@using InventarioCPR.Application.Assignments
+@using InventarioCPR.Infrastructure.Persistence.Models
+@inject AssignmentService Service
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="worker-history" aria-labelledby="worker-title" aria-busy="@(loading ? "true" : null)" @ref="root"
+         data-worker="@WorkerId" data-search="@Search" data-filter="@Filter" data-current="@currentTake" data-previous="@previousTake" data-open="@string.Join(',', open)">
+    <a class="btn btn-secondary worker-history__back" href="asignaciones?vista=personas"><AppIcon Name="chevron-left" /> Volver a personas</a>
+    <header>
+        <div class="worker-history__title">
+            <h2 id="worker-title" tabindex="-1" @ref="title">@(data?.Name ?? "Activos e historial")</h2>
+            @if (data is { IsActive: false }) { <span class="ds-badge ds-badge--neutral">Persona inactiva</span> }
+            else if (data is { CanReceive: false }) { <span class="ds-badge ds-badge--neutral">No habilitada para recibir activos</span> }
+            @if (CanEdit && data is not null) { <button type="button" class="btn btn-secondary" @onclick="Edit"><AppIcon Name="pencil" />Editar datos</button> }
+        </div>
+        @if (data is not null)
+        {
+            <p>@(data.Area ?? "Sin área registrada") · @(data.PersonnelCode is { } code ? $"Código de personal: {code}" : "Sin código de personal")@(data.Ambiguous ? $" · Identificador: {data.Id.ToString("N")[..8]}" : "")</p>
+            <p>Fechas y horas de Bolivia.</p>
+        }
+    </header>
+    @if (denied)
+    {
+        <div class="ds-alert ds-alert--warning" role="alert"><AppIcon Name="info" /><div><p><strong>No tienes permiso para ver las asignaciones de esta persona.</strong> Pide acceso a un administrador.</p></div></div>
+    }
+    else if (failed)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p><strong>No se pudo cargar el historial de esta persona.</strong> No significa que esté vacío.</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (missing)
+    {
+        <div class="ds-alert ds-alert--info" role="status"><AppIcon Name="info" /><div><p>No se encontró a esta persona. Vuelve a personas y revisa la búsqueda.</p></div></div>
+    }
+    else if (data is null)
+    {
+        <p class="worker-history__loading" role="status">Consultando los activos de esta persona…</p>
+    }
+    else
+    {
+        @if (stale)
+        {
+            <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p><strong>No se pudo actualizar.</strong> Se muestra lo consultado antes.</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+        }
+        @if (!data.IsActive && data.CurrentTotal > 0)
+        {
+            <div class="ds-alert ds-alert--warning"><AppIcon Name="triangle-alert" /><div><p><strong>Persona inactiva con @(data.CurrentTotal == 1 ? "1 activo asignado" : $"{data.CurrentTotal} activos asignados").</strong> @(!CanWrite ? "Avisa a un administrador o a Sistemas para que registre la devolución o la transferencia." : data.CurrentTotal == 1 ? "Registra la devolución o transfiérelo a otra persona." : "Registra las devoluciones o transfiérelos a otra persona.")</p></div></div>
+        }
+        @if (data.CurrentTotal + data.PreviousTotal == 0)
+        {
+            <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p><strong>Sin asignaciones registradas.</strong> No hay datos de activos que esta persona tenga o haya tenido.</p></div></div>
+        }
+        else
+        {
+            @Group(true, data.Current, data.CurrentTotal)
+            @Group(false, data.Previous, data.PreviousTotal)
+        }
+        <details class="ds-disclosure" @ontoggle="ChangesAsync">
+            <summary><AppIcon Name="history" /><span>Cambios en los datos de la persona</span><AppIcon Name="chevron-down" /></summary>
+            <div class="ds-disclosure__body">
+                @if (changesFailed) { <p role="alert">No se pudieron consultar. Cierra y vuelve a abrir esta sección para reintentar.</p> }
+                else if (changes is null) { <p role="status">Consultando…</p> }
+                else if (changes.Count == 0) { <p>No hay cambios registrados.</p> }
+                else { <ul>@foreach (var change in changes) { <li @key="change.Id">Datos guardados por @change.Actor el @CustodyText.At(change.RecordedAtUtc)</li> }</ul> }
+            </div>
+        </details>
+    }
+</section>
+
+@code {
+    private const int PageSize = 10, More = 20, MaxTake = 1000;
+    [Parameter, EditorRequired] public Guid WorkerId { get; set; }
+    /// <summary>Search and filter of the list this view was opened from; kept to restore them after visiting a dossier.</summary>
+    [Parameter] public string? Search { get; set; }
+    [Parameter] public int Filter { get; set; }
+    /// <summary>The role allows it; <see cref="CanEdit"/> also waits until the page can respond.</summary>
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback Edit { get; set; }
+    /// <summary>Changes when the person was saved: the data is read again in place.</summary>
+    [Parameter] public int Version { get; set; }
+    /// <summary>How this view was left to open a dossier: the same lists, details and position are shown again.</summary>
+    [Parameter] public Saved? Restore { get; set; }
+    public sealed record Saved(Guid Worker, string? Search, int Filter, int Current, int Previous, Guid[]? Open, Guid? Period, double Y);
+
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly HashSet<Guid> open = [];
+    private WorkerHistory? data;
+    private DateTimeOffset readAt;
+    private ElementReference root, title, currentEnd, previousEnd;
+    private IJSObjectReference? module;
+    private int currentTake = PageSize, previousTake = PageSize;
+    private bool loading, denied, failed, missing, stale, restorePending, changesFailed;
+    private bool? focusEnd, moreFailed;
+    private int loadedVersion;
+    private IReadOnlyList<OperationHistoryItem>? changes;
+
+    protected override Task OnInitializedAsync()
+    {
+        if (Restore is { } saved)
+        {
+            currentTake = Math.Clamp(saved.Current, PageSize, MaxTake);
+            previousTake = Math.Clamp(saved.Previous, PageSize, MaxTake);
+            open.UnionWith(saved.Open ?? []);
+            restorePending = true;
+        }
+        loadedVersion = Version;
+        return LoadAsync();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (loadedVersion == Version) return Task.CompletedTask;
+        loadedVersion = Version;
+        changes = null;
+        return LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                if (!restorePending) await title.FocusAsync(preventScroll: true);
+                var loaded = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Assignments/WorkerCustodyHistory.razor.js");
+                if (lifetime.IsCancellationRequested) { await loaded.DisposeAsync(); return; }
+                module = loaded;
+                await module.InvokeVoidAsync("watch", root);
+            }
+            if (restorePending && module is not null && !loading)
+            {
+                restorePending = false;
+                await module.InvokeVoidAsync("show", root, Restore!.Period, Restore.Y);
+            }
+            // The «Ver más» button disappears with the last page: keep the keyboard where the person was reading.
+            if (focusEnd is { } current) { focusEnd = null; await (current ? currentEnd : previousEnd).FocusAsync(); }
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* The links still open the dossier; only the exact position is not kept. */ }
+    }
+
+    // What is already on screen stays when a later query fails: the message says what could not be read.
+    private Task LoadAsync() => LoadAsync(currentTake, previousTake, null);
+    private async Task LoadAsync(int current, int previous, bool? more)
+    {
+        if (loading) return;
+        loading = true;
+        denied = failed = missing = stale = false;
+        moreFailed = null;
+        try
+        {
+            data = await Service.WorkerHistoryAsync(WorkerId, current, previous, lifetime.Token);
+            readAt = DateTimeOffset.UtcNow;
+            missing = data is null;
+            (currentTake, previousTake) = (current, previous);
+        }
+        catch (Exception) when (lifetime.IsCancellationRequested) { }
+        catch (UnauthorizedAccessException) { data = null; denied = true; }
+        catch { if (data is null) failed = true; else if (more is null) stale = true; else moreFailed = more; }
+        finally { loading = false; }
+    }
+
+    private async Task ChangesAsync()
+    {
+        if (changes is not null) return;
+        changesFailed = false;
+        try { changes = await Service.CatalogHistoryAsync(DirectoryKind.Worker, WorkerId, lifetime.Token); }
+        catch (Exception) when (lifetime.IsCancellationRequested) { }
+        catch { changesFailed = true; }
+    }
+
+    private async Task MoreAsync(bool current)
+    {
+        if (loading) return;
+        await LoadAsync(current ? currentTake + More : currentTake, current ? previousTake : previousTake + More, current);
+        if (moreFailed is null && data is { } d && (current ? d.Current.Count >= d.CurrentTotal : d.Previous.Count >= d.PreviousTotal)) focusEnd = current;
+    }
+
+    private void Toggle(Guid id) { if (!open.Remove(id)) open.Add(id); }
+
+    private string Length(CustodyPeriod period)
+    {
+        var text = CustodyText.Duration(period.FromUtc, period.ToUtc ?? readAt);
+        // A reconciled period starts when it was confirmed in the system: the person may have had the asset before.
+        var least = period.Reconciled ? "al menos " : "";
+        if (least.Length > 0 || period.ToUtc is null) text = char.ToLowerInvariant(text[0]) + text[1..];
+        text = least + text;
+        return period.ToUtc is null ? "Hace " + text : char.ToUpperInvariant(text[0]) + text[1..];
+    }
+    private static string Iso(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private RenderFragment Group(bool current, IReadOnlyList<WorkerAsset> rows, int total) =>
+        @<section class="@(current ? "worker-history__group is-current" : "worker-history__group")">
+            <h3>@(current ? "Activos actuales" : "Asignaciones anteriores") <span class="worker-history__count">@total<span class="sr-only"> @(total == 1 ? "asignación" : "asignaciones")</span></span></h3>
+            @if (total == 0)
+            {
+                <p class="worker-history__hint">@(current ? "No tiene activos asignados actualmente." : "No hay asignaciones anteriores registradas.")</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var row in rows)
+                    {
+                        var period = row.Period;
+                        var expanded = open.Contains(period.Id);
+                        var detailId = $"worker-custody-{period.Id:N}";
+                        <li @key="period.Id">
+                            <div class="worker-history__asset">
+                                <span class="worker-history__code">@row.Code</span>
+                                <strong>@row.Name</strong>
+                                <p>@((row.Now is { } now ? now.Area : period.Area) ?? "Sin área registrada") · @((row.Now is { } held ? held.UsingCompany : period.UsingCompany) ?? "Empresa usuaria sin registrar")</p>
+                                <dl>
+                                    <div><dt>@(period.Reconciled ? "Confirmado" : "Entrega")</dt><dd><time datetime="@Iso(period.FromUtc)">@CustodyText.Short(period.FromUtc)</time></dd></div>
+                                    @if (period.ToUtc is { } end)
+                                    {
+                                        <div><dt>@(period.Closure switch { CustodyClosure.Return => "Devolución", CustodyClosure.Transfer => period.SamePerson ? "Cambio" : "Transferencia", _ => "Cierre" })</dt><dd><time datetime="@Iso(end)">@CustodyText.Short(end)</time>@if (period.SamePerson) { <span> · sigue con la misma persona</span> } else if (period.TransferredTo is { } person) { <span> a @CustodyText.Recipient(period, person)</span> }</dd></div>
+                                    }
+                                </dl>
+                            </div>
+                            <p class="worker-history__duration">@Length(period)</p>
+                            <div class="worker-history__actions">
+                                <a href="@($"inventario?expediente={row.EquipmentId}&desde={WorkerId}")" data-period="@period.Id"><AppIcon Name="folder" />Ver expediente<span class="sr-only"> de @row.Code</span></a>
+                                <button type="button" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(expanded ? detailId : null)" @onclick="() => Toggle(period.Id)">@(expanded ? "Ocultar detalle" : "Ver detalle")<span class="sr-only"> de @row.Code desde el @CustodyText.At(period.FromUtc)</span><AppIcon Name="chevron-down" /></button>
+                            </div>
+                            @if (expanded) { <CustodyDetail Id="@detailId" Period="period" Current="row.Now" PersonNow="@data!.Name" /> }
+                        </li>
+                    }
+                </ul>
+                @if (rows.Count < total)
+                {
+                    @if (moreFailed == current) { <p class="worker-history__failure" role="alert"><AppIcon Name="circle-alert" />No se pudieron cargar más. Lo que ya ves sigue siendo válido.</p> }
+                    @* It is never disabled while loading: that would take the keyboard focus away. *@
+                    <button type="button" class="btn btn-secondary worker-history__more" @onclick="() => MoreAsync(current)"><AppIcon Name="@(moreFailed == current ? "refresh-cw" : "chevron-down")" />@(moreFailed == current ? "Reintentar" : current ? "Ver más activos" : "Ver más asignaciones")<span>(@(total - rows.Count) más)</span></button>
+                }
+                else if ((current ? currentTake : previousTake) > PageSize)
+                {
+                    @if (current) { <p class="worker-history__hint" tabindex="-1" @ref="currentEnd">Se muestran los @total activos actuales.</p> }
+                    else { <p class="worker-history__hint" tabindex="-1" @ref="previousEnd">Se muestran las @total asignaciones registradas.</p> }
+                }
+            }
+        </section>;
+
+    public async ValueTask DisposeAsync()
+    {
+        lifetime.Cancel(); lifetime.Dispose();
+        if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
+}

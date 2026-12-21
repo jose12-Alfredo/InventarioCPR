@@ -63,9 +63,37 @@ Se completó la repetición pendiente con los cambios locales de Mantenimiento i
 - Si un registro antiguo no tiene operación asociada, se dice que no hay datos; no se completa con datos actuales.
 - En períodos conciliados no se conoce el inicio real: se muestra «Confirmado en el sistema» y una duración mínima.
 
-## Lámina 06 — consulta por persona (solo revisión)
+## Fase 3 — consulta por persona (local, 21/12/2026)
 
-- «Empresas, personas y áreas» ya abre a cada persona por su identificador único y muestra cuántos equipos tiene, pero no la lista.
-- **Actuales:** el inventario ya admite filtrar por persona (`InventoryScope.WorkerId`).
-- **Anteriores:** cada custodia guarda el identificador de la persona, así que los datos existen; falta una consulta de solo lectura.
-- Reutilizable: textos de fechas y duración, estilos de los períodos y detalle. No requiere cambios de base de datos ni un módulo nuevo. No implementado.
+Asignaciones → **Personas**. Primera versión de OpenCode, completada por otra sesión dentro de Trabajadores; después el usuario pidió auditarla y aprobó pasarla a una pestaña propia. **Aprobada visualmente por el usuario el 21/12; commit local autorizado el mismo día, sin push.** Sin migraciones ni cambios en las reglas de custodia.
+
+### Qué muestra
+- **Lista:** nombre, área, código y cantidad de activos de cada persona. Filtros con cantidades: Todas, Con activos, Inactivas con activos. Busca por nombre, área o código, sin tildes, en cualquier orden, al escribir o con Enter. De 50 en 50.
+- **Persona:** datos actuales, «Activos actuales» con el tiempo que lleva cada uno y «Asignaciones anteriores» con entrega, devolución o transferencia (y a quién). Diez al inicio y luego de a veinte. Cada período por separado, aunque se repita el activo.
+- **Avisos:** «Persona inactiva con 1 activo asignado», con lo que hay que hacer; a Consulta, que no puede registrarlo, le dice a quién avisar. El identificador interno solo aparece en homónimos sin otro dato que los distinga. Una transferencia a alguien con el mismo nombre dice «otra persona llamada…»; un cambio de tipo con la misma persona no se presenta como entrega a otra.
+- **«Ver detalle»** usa `CustodyDetail`, el mismo componente del historial por activo: empresas, departamento y nombre guardados al asignar, tipo, cierre, duración completa, quién lo registró y cuándo, y observaciones. Lo que falta se dice; no se completa.
+- **«Ver expediente»** abre el activo en la misma pestaña; «Volver a la persona», ×, Escape y «Atrás» regresan con la búsqueda, lo cargado, los detalles abiertos, la posición y el foco.
+- **Errores:** si falla «Ver más» o la búsqueda, lo ya mostrado permanece y se reintenta solo esa parte.
+- **Administrar:** «Nueva persona» y «Editar datos» (Administrador y Sistemas). Consulta ve todo y no edita. Empresas, áreas y demás catálogos siguen en «Empresas y áreas».
+
+### Cómo está hecho
+- `PeopleService.cs` (`PeopleAsync`, `DirectorySearch`), `PeopleDirectory.razor` (lista) y `WorkerCustodyHistory.razor` (persona). `WorkerHistoryAsync` y `CustodyHistoryAsync` comparten `RecordsAsync`. Permiso comprobado en el servidor; solo activos definitivos.
+- Direcciones: `asignaciones?vista=personas`, `?persona=ID`, `?vista=empresas` e `inventario?expediente=ID&desde=ID`. `expediente`/`desde` y `persona` son distintos a propósito: durante el cambio de página ambas leen la misma dirección. Una dirección cortada (`?persona=abc`, `?equipo=abc`) no produce error.
+- El estado guardado se borra al mostrarse, no al leerse: la página puede iniciarse dos veces al entrar.
+- También se corrigió: nombre accesible del menú de usuario e icono de la página de acceso (era el 404 sin identificar).
+
+### Verificación (servidor y PostgreSQL locales, datos ficticios)
+- Suite completa: **291 aprobadas, 0 fallidas, 10 omitidas** (remotas). Diez casos nuevos: búsqueda, cantidades y filtros, homónimos, inactivas con activos, permiso, cambio de tipo con la misma persona y nombres de atributos. Después de la suite solo cambió la altura de la columna de personas (CSS y una función JS), comprobada en navegador. Compilación Release sin advertencias.
+- Doce combinaciones (Chrome y WebKit 26, seis tamaños), doce pantallas por combinación: contención, solapamientos, tamaño de controles y **todas** las reglas de Axe, sin hallazgos. Recorrido completo en cada una: búsqueda, persona, detalle, expediente y regreso, «Atrás», recarga, «Ver más» y direcciones cortadas. 360, WebKit 1024 y Chrome 768 se recorrieron antes del ajuste de altura, que solo actúa en computadora.
+- 41 comprobaciones de estado (23 en Chrome, 18 en WebKit): Consulta, Sistemas y Administrador; crear y editar persona, homónimo existente, aviso de cambios sin guardar al cambiar de pestaña; en Chrome, además, fallos simulados y reintento. Regreso desde el expediente repetido 24 veces sin fallos.
+- Encontrado y corregido al probar: contraste de la fila elegida, regreso que a veces no reabría el detalle, «Ver esta persona» que no abría a la persona y buscador fuera de la vista al consultar a alguien del final.
+- Prueba independiente de otra sesión en su propia copia, con ambos motores, seis tamaños y regresión del historial por activo: sin fallos bloqueantes. De ahí salió el aviso para Consulta, comprobado después en ocho combinaciones de rol, tamaño y motor.
+- Detector de Impeccable: sin hallazgos. Consola: solo el aviso `_session` de WebKit, una consulta cancelada al salir.
+- Capturas en `.impeccable/review/personas-20261221/` (`resumen-*` para revisar). Las `persona-*` y `persona2-*` son de versiones anteriores.
+
+### Límites
+- En WebKit, el Tabulador no llegó a las personas de la lista en la prueba independiente; en Chrome sí. Safari suele saltar los enlaces con Tab según sus ajustes: no se confirmó que esa sea la causa.
+- Sin celular ni Safari físicos: es emulación. Cloudinary real sin probar.
+- Con un formulario a medio llenar, las pestañas de Asignaciones y «Ver expediente» preguntan antes de salir, pero el menú lateral no: el aviso de `NavigationLock` no actúa en esa navegación. Anterior a esta fase. Categorías y Mantenimiento usan el mismo mecanismo; no se probaron.
+- El área y el nombre de la persona se conservan en cada período; los cambios de sus datos se consultan en «Cambios en los datos de la persona».
+- Al guardar una edición del expediente abierto desde una persona, se queda en Inventario; «Atrás» vuelve a la persona.

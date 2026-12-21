@@ -11,6 +11,7 @@
 @inject AssignmentService Assignments
 @inject CategoryService CategoryCatalog
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
 <section class="inventory-workbench" aria-label="Consulta y registro de equipos">
@@ -289,7 +290,7 @@
                         @if (details.Assignment is { } state) { <AssetAvailabilityBadge Occupied="@(state.CustodyId is not null)" /> }
                     }
                     else { <h2>Detalle del activo</h2> }
-                    <button type="button" class="inventory-workbench__detail-close" aria-label="Cerrar detalle" @onclick="BackToList"><AppIcon Name="close" /></button>
+                    <button type="button" class="inventory-workbench__detail-close" aria-label="@(DossierReturn is null ? "Cerrar detalle" : "Volver a la persona")" @onclick="CloseDossier"><AppIcon Name="close" /></button>
                 </header>
                 <div class="@($"inventory-workbench__detail-body{(detailTab == AssignmentsTab ? " is-compact" : "")}")">
                     @if (detailTab != AssignmentsTab)
@@ -350,7 +351,7 @@
                     }
                     </div>
                 </div>
-                <footer class="inventory-workbench__detail-footer"><button type="button" class="btn btn-secondary" @onclick="BackToList">Cerrar</button><button type="button" class="btn btn-primary" title="@WriteRestriction" @onclick="OpenEditAsync" disabled="@(!interactiveReady || !canWrite)"><AppIcon Name="folder" /> Editar expediente</button></footer>
+                <footer class="inventory-workbench__detail-footer"><button type="button" class="btn btn-secondary" @onclick="CloseDossier">@(DossierReturn is null ? "Cerrar" : "Volver a la persona")</button><button type="button" class="btn btn-primary" title="@WriteRestriction" @onclick="OpenEditAsync" disabled="@(!interactiveReady || !canWrite)"><AppIcon Name="folder" /> Editar expediente</button></footer>
                 <EquipmentPhotoViewer @ref="principalViewer" />
             }
         </dialog>
@@ -658,6 +659,7 @@
         try { conditionOptions = await Inventory.GetConditionOptionsAsync(); }
         catch { /* The list still works with its general filters if options are temporarily unavailable. */ }
         startupLoaded = true;
+        if (OpenEquipment is { } requested) await OpenAsync(requested);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -934,15 +936,29 @@
         detailCloseRequested = true;
     }
 
+    /// <summary>Closes the dossier. When it was opened from a person's history, goes back there.</summary>
+    private void CloseDossier()
+    {
+        var person = DossierReturn;
+        BackToList();
+        if (person is not null) Navigation.NavigateTo($"asignaciones?persona={person}", replace: true);
+    }
+
     [JSInvokable]
     public async Task OnDetailCancelAsync()
     {
-        BackToList();
+        CloseDossier();
         await InvokeAsync(StateHasChanged);
     }
 
     // ---- Listado: filtros, accesos rápidos y acciones por fila ----
     [Parameter] public bool TestEnvironment { get; set; }
+    /// <summary>Dossier opened on entry, from a link of another page.</summary>
+    [Parameter] public Guid? OpenEquipment { get; set; }
+    /// <summary>Person whose history that dossier was opened from.</summary>
+    [Parameter] public Guid? ReturnPerson { get; set; }
+    // Only that dossier goes back to the person; any other one opened later from the list closes as usual.
+    private Guid? DossierReturn => details?.Id == OpenEquipment ? ReturnPerson : null;
     private ElementReference filterPanel;
     private bool filtersOpen;
     private int MoreActiveFilters => (serialFilter != "" ? 1 : 0) + (usingCompanyFilter != "" ? 1 : 0) + (areaFilter is null ? 0 : 1) + (workerFilter is null ? 0 : 1) + (availabilityFilter is null ? 0 : 1);

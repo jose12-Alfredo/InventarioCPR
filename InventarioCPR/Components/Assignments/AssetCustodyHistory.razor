@@ -40,7 +40,7 @@
                     <p>@(current.Period.Reconciled ? "Confirmado en el sistema el" : "Desde el") <time datetime="@Iso(current.Period.FromUtc)">@CustodyText.At(current.Period.FromUtc)</time></p>
                 </div>
                 @DetailButton(current.Period, current.Worker)
-                @if (open.Contains(current.Period.Id)) { @Detail(current.Period, current) }
+                @if (open.Contains(current.Period.Id)) { <CustodyDetail Id="@DetailId(current.Period)" Period="current.Period" Current="current" /> }
             </article>
         }
         else
@@ -84,7 +84,7 @@
                         </div>
                         <p class="custody__duration">@DurationText(period)</p>
                         @DetailButton(period, period.Worker)
-                        @if (open.Contains(period.Id)) { @Detail(period, null) }
+                        @if (open.Contains(period.Id)) { <CustodyDetail Id="@DetailId(period)" Period="period" /> }
                     </li>
                 }
             </ol>
@@ -227,42 +227,11 @@
         return period.Closure == CustodyClosure.Return ? text + " · Devolución" : text;
     }
 
+    private static string DetailId(CustodyPeriod period) => $"custody-{period.Id:N}";
     private void Toggle(Guid id) { if (!open.Remove(id)) open.Add(id); }
 
     private RenderFragment DetailButton(CustodyPeriod period, string person) =>
-        @<button type="button" class="custody__toggle" aria-expanded="@(open.Contains(period.Id) ? "true" : "false")" aria-controls="@(open.Contains(period.Id) ? $"custody-{period.Id:N}" : null)" @onclick="() => Toggle(period.Id)">@(open.Contains(period.Id) ? "Ocultar detalle" : "Ver detalle")<span class="sr-only"> de @person desde el @CustodyText.At(period.FromUtc)</span><AppIcon Name="chevron-down" /></button>;
-
-    private RenderFragment Detail(CustodyPeriod period, CurrentCustodian? current) =>
-        @<div class="custody__detail" id="@($"custody-{period.Id:N}")">
-            <dl>
-                <div><dt>Empresa propietaria</dt><dd>@(current is null ? period.OwnerCompany ?? "Sin registrar" : current.OwnerCompany ?? "Sin registrar")@if (current is not null && current.OwnerCompany != period.OwnerCompany) { <small>Al asignarlo: @(period.OwnerCompany ?? "sin registrar")</small> }</dd></div>
-                <div><dt>Empresa usuaria</dt><dd>@(current is null ? period.UsingCompany ?? "Sin registrar" : current.UsingCompany ?? "Sin registrar")@if (current is not null && current.UsingCompany != period.UsingCompany) { <small>Al asignarlo: @(period.UsingCompany ?? "sin registrar")</small> }</dd></div>
-                @if (current is not null && (current.Area != period.Area || current.Worker != period.Worker)) { <div><dt>Datos al asignarlo</dt><dd>@period.Worker<small>@(period.Area ?? "Sin área registrada")</small></dd></div> }
-                @if (period.Department is not null) { <div><dt>Departamento al asignarlo</dt><dd>@period.Department</dd></div> }
-                <div><dt>Tipo de asignación</dt><dd>@CustodyText.Kind(period)</dd></div>
-                @if (period.ToUtc is { } end)
-                {
-                    <div><dt>Cierre del período</dt><dd>@CustodyText.Closing(period)</dd></div>
-                    <div><dt>@(period.Reconciled ? "Duración mínima desde la confirmación" : "Duración del período")</dt><dd>@CustodyText.Duration(period.FromUtc, end, full: true)</dd></div>
-                }
-                @if (period.Reconciled) { <div><dt>Entrega original</dt><dd>@(period.OriginalDeliveryAtUtc is { } original ? CustodyText.At(original) : "Fecha desconocida")<small>El inicio es la fecha en que se confirmó en el sistema.</small></dd></div> }
-            </dl>
-            <div class="custody__records">
-                <AppIcon Name="user-round" />
-                <div>
-                    @Record("Asignación registrada", period.Opened)
-                    @if (period.ToUtc is not null) { @Record("Cierre registrado", period.Closed) }
-                </div>
-            </div>
-        </div>;
-
-    private static RenderFragment Record(string what, CustodyRecord? record) =>
-        @<text>@if (record is null) { <p>@what: sin datos de quién lo hizo.</p> }
-            else
-            {
-                <p>@what por @record.Actor el @CustodyText.At(record.RecordedAtUtc)</p>
-                @if (!string.IsNullOrWhiteSpace(record.Note)) { <p>Observación: @record.Note</p> }
-            }</text>;
+        @<button type="button" class="custody__toggle" aria-expanded="@(open.Contains(period.Id) ? "true" : "false")" aria-controls="@(open.Contains(period.Id) ? DetailId(period) : null)" @onclick="() => Toggle(period.Id)">@(open.Contains(period.Id) ? "Ocultar detalle" : "Ver detalle")<span class="sr-only"> de @person desde el @CustodyText.At(period.FromUtc)</span><AppIcon Name="chevron-down" /></button>;
 
     public void Dispose() { query?.Cancel(); query?.Dispose(); query = null; }
 }

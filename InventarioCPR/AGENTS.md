@@ -41,7 +41,13 @@
 - El usuario pidió ver al responsable actual y a los anteriores sin abrir secciones adicionales (láminas 01 a 05). **Solo local: sin commit ni push, sin Render ni Neon, sin migraciones ni cambios en las reglas de custodia. Esperar su aprobación visual.**
 - Un solo componente, `AssetCustodyHistory`, para el expediente y la página Asignaciones; no crear otro historial. Solo lectura, con los datos guardados en cada período: nunca completar con datos actuales. Sin registros se dice «Sin asignaciones registradas», no que el activo nunca se usó.
 - Fechas en DD/MM/AAAA y hora de Bolivia, también al escribirlas. La fecha efectiva y la de registro se muestran por separado.
-- La consulta por persona (lámina 06) solo se revisó; no está implementada. Evidencia y límites en `ASSIGNMENT_HISTORY.md`.
+- Fase 3 (lámina 06), en local desde el 21/12. **Aprobada visualmente por el usuario el 21/12** («Sí, apruebo») tras revisar las capturas; no rediseñarla sin necesidad. **Commit local autorizado el 21/12 («Sí, autorizo los dos commits locales, sin push»). Push sin autorizar.** El usuario aprobó («Sí, impleméntala») pasar la consulta a una pestaña propia, `Activos | Personas | Empresas y áreas`, con las correcciones de la auditoría. Al continuar:
+  - una persona se consulta por ID y en `?persona=ID`; la búsqueda nunca va en la dirección, queda en `sessionStorage`;
+  - solo lectura y sin agrupar períodos repetidos; el detalle es un solo componente, `CustodyDetail`, para activo y persona;
+  - las altas y ediciones de personas usan `ContextDirectoryEditor` desde «Personas»; no volver a poner Trabajadores en Empresas y áreas;
+  - un fallo al cargar más nunca borra lo ya mostrado;
+  - buscar personas o catálogos siempre con `DirectorySearch.Matches` (sin tildes ni orden).
+  No comenzar respaldo real con Cloudinary, migraciones en Neon, publicación, bajas ni reportes sin consultar. Evidencia y límites en `ASSIGNMENT_HISTORY.md`.
 
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 

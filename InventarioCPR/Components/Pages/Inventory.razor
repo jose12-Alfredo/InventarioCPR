@@ -5,4 +5,13 @@
 
 <PageTitle>Inventario | InventarioCPR</PageTitle>
 
-<TechnicalFormPreview @rendermode="InteractiveServer" TestEnvironment="@(!DatabaseEnvironment.Production(Configuration))" />
+<TechnicalFormPreview @rendermode="InteractiveServer" TestEnvironment="@(!DatabaseEnvironment.Production(Configuration))" OpenEquipment="Id(Equipment)" ReturnPerson="Id(Person)" />
+
+@code {
+    // Names of their own: while one page replaces the other, both read the same address.
+    [SupplyParameterFromQuery(Name = "expediente")] public string? Equipment { get; set; }
+    /// <summary>Person from whose history the dossier was opened: closing it returns there.</summary>
+    [SupplyParameterFromQuery(Name = "desde")] public string? Person { get; set; }
+    // Read as text: an address cut short opens the plain list instead of failing.
+    private static Guid? Id(string? value) => Guid.TryParse(value, out var id) ? id : null;
+}

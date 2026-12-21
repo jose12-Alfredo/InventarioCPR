@@ -9,14 +9,20 @@
 @inject AssignmentService Service
 @inject InventoryService Inventory
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <PageTitle>Asignaciones | InventarioCPR</PageTitle>
 <NavigationLock ConfirmExternalNavigation="@Pending" OnBeforeInternalNavigation="BeforeNavigationAsync" />
 <div class="page-heading assignments-heading"><h1>Asignaciones</h1><a class="assignments-heading__return" href="inventario">Volver al inventario</a></div>
 <div class="assignments-page">
-    <nav class="assignments-page__tabs" aria-label="Vistas del módulo"><button type="button" disabled="@busy" aria-pressed="@(!catalogs?"true":"false")" @onclick="ShowListAsync">Activos</button><button type="button" disabled="@busy" aria-pressed="@(catalogs?"true":"false")" @onclick="()=>SwitchCatalogsAsync(true)">Empresas, personas y áreas</button></nav>
-    <AssignmentAssetList Active="@(!catalogs && selectedEquipment is null)" Ready="ready" CanWrite="canWrite" Selected="SelectEquipmentAsync" />
-    @if(catalogs){<DirectoryEditor Changed="ReloadOptionsAsync" />}
+    <nav class="assignments-page__tabs" aria-label="Vistas del módulo">@Tab("Activos",Section.Assets)@Tab("Personas",Section.People)@Tab("Empresas y áreas",Section.Catalogs)</nav>
+    <AssignmentAssetList Active="@(section==Section.Assets && selectedEquipment is null)" Ready="ready" CanWrite="canWrite" Selected="SelectEquipmentAsync" />
+    @if(section==Section.People){
+        @if(message is not null){<p class="assignments-page__success" role="status">@message</p>}
+        @if(error is not null){<p class="assignments-page__error" role="alert">@error</p>}
+        <PeopleDirectory Person="shownPerson" Version="peopleVersion" CanWrite="canWrite" Ready="ready" New="()=>OpenPersonAsync(null)" Edit="id=>OpenPersonAsync(id)" />
+    }
+    else if(section==Section.Catalogs){<DirectoryEditor Changed="ReloadOptionsAsync" DirtyChanged="@(value=>dirty=value)" />}
     else{
         @if(selectedEquipment is not null){<button type="button" class="btn btn-secondary assignments-page__back" disabled="@busy" @onclick="ShowListAsync">Volver al listado</button>}
         @if(message is not null){<p class="assignments-page__success" role="status">@message</p>}
@@ -63,20 +69,32 @@
             </fieldset></form>}
             @if(!canWrite){<p>Solo lectura: su perfil no permite crear catálogos ni registrar asignaciones.</p>}
             <details class="assignments-page__additional"><summary>Otras operaciones</summary><div class="assignments-page__actions"><button class="btn btn-secondary" disabled="@(!canWrite||busy)" @onclick="ClassificationOnlyAsync">@(summary.CustodyId is null?"Cambiar solo empresa o área":"Cambiar solo empresa")</button>@if(summary.CustodyId is null){<button class="btn btn-secondary" disabled="@(!canWrite||busy)" @onclick="()=>BeginAsync(CustodyAction.Assign)">Asignar responsable</button>}<button class="btn btn-secondary" disabled="@busy" @onclick="RefreshSelectedAsync">Actualizar datos</button></div>@if(summary.NeedsReconciliation){<p>Conciliación inicial pendiente. Libre/Ocupado refleja las custodias registradas, no una inspección física.</p><div class="assignments-page__actions"><button class="btn btn-secondary" disabled="@(!canWrite||busy)" @onclick="()=>BeginAsync(CustodyAction.ReconcileAssigned)">Conciliar custodia existente</button><button class="btn btn-secondary" disabled="@(!canWrite||busy)" @onclick="()=>BeginAsync(CustodyAction.ReconcileFree)">Confirmar libre físicamente</button></div>}</details>
-            <details class="assignments-page__additional"><summary>Historial de asignaciones</summary><AssetCustodyHistory @key="(summary.EquipmentId,summary.Revision)" EquipmentId="summary.EquipmentId" /></details>
+            <details class="assignments-page__additional" open="@(OpenHistory && EquipmentId == summary.EquipmentId)"><summary>Historial de asignaciones</summary><AssetCustodyHistory @key="(summary.EquipmentId,summary.Revision)" EquipmentId="summary.EquipmentId" /></details>
         }
     }
 </div>
 <ContextDirectoryEditor @ref="contextual" Saved="CatalogSavedAsync" />
 
 @code{
-    [SupplyParameterFromQuery(Name="equipo")] public Guid? EquipmentId{get;set;}
+    // Read as text: an address cut short opens the plain list instead of failing.
+    [SupplyParameterFromQuery(Name="equipo")] public string? Equipment{get;set;}
+    private Guid? EquipmentId=>Guid.TryParse(Equipment,out var id)?id:null;
+    [SupplyParameterFromQuery(Name="vista")] public string? View { get; set; }
+    /// <summary>Person whose assets are open, by identifier.</summary>
+    [SupplyParameterFromQuery(Name="persona")] public string? Person { get; set; }
+    // The address decides the section and the person: reload, «atrás» and a shared link show the same.
+    private enum Section{Assets,People,Catalogs}
+    private Section section;
+    private Guid? shownPerson;
+    private int peopleVersion;
+    private RenderFragment Tab(string label,Section value)=>@<button type="button" disabled="@busy" aria-pressed="@(section==value?"true":"false")" @onclick="()=>GoAsync(value)">@label</button>;
+    private bool OpenHistory => View == "historial";
     private Guid? selectedEquipment,workerId,officeId,ownerCompany,usingCompany,ownerArea,inspectorId,loadedQuery;
     private IReadOnlyList<DirectoryOption> companies=[],areas=[],workers=[],offices=[],inspectors=[];
     private AssignmentSummary? summary;private CustodyAction? action;private CustodyKind custodyKind;
     private Guid commandRequest=Guid.NewGuid(),classificationRequest=Guid.NewGuid();private string workerSearch="",equipmentTitle="";
     private string? error,errorField,message,note,operationalCondition,deliveryPhysical,deliveryOperational,returnPhysical,returnOperational;
-    private DateTime effectiveDate=CustodyText.Local(DateTimeOffset.UtcNow),originalDate=CustodyText.Local(DateTimeOffset.UtcNow);private bool canWrite,busy,catalogs,originalKnown,recordInspection,sameCompany,classificationOnly,dirty,loaded,ready,focusError;
+    private DateTime effectiveDate=CustodyText.Local(DateTimeOffset.UtcNow),originalDate=CustodyText.Local(DateTimeOffset.UtcNow);private bool canWrite,busy,originalKnown,recordInspection,sameCompany,classificationOnly,dirty,loaded,ready,focusError;
     private ContextDirectoryEditor? contextual;private IJSObjectReference? ux;
     private bool Pending=>dirty||contextual?.HasUnsavedChanges==true;
     private bool OpensCustody=>action is CustodyAction.Assign or CustodyAction.Transfer or CustodyAction.ReconcileAssigned;
@@ -84,12 +102,27 @@
     private string FormTitle=>classificationOnly?(summary?.CustodyId is null?"Cambiar empresa o área":"Cambiar empresa"):action==CustodyAction.Return?"Registrar devolución":action==CustodyAction.Transfer?"Transferir activo":action==CustodyAction.ReconcileFree?"Confirmar libre físicamente":"Asignar activo";
     private bool focusSelected;
     protected override async Task OnInitializedAsync(){canWrite=await Service.CanWriteAsync();loaded=true;}
-    protected override async Task OnParametersSetAsync(){if(EquipmentId is{} id&&loadedQuery!=id){loadedQuery=id;selectedEquipment=id;await LoadSelectedAsync();}}
+    protected override async Task OnParametersSetAsync()
+    {
+        var before=section;
+        shownPerson=Guid.TryParse(Person,out var person)?person:null;
+        section=shownPerson is not null||View=="personas"?Section.People:View=="empresas"?Section.Catalogs:Section.Assets;
+        if(before!=section){dirty=false;message=error=errorField=null;}
+        if(EquipmentId is null)loadedQuery=null;
+        else if(loadedQuery!=EquipmentId){loadedQuery=selectedEquipment=EquipmentId;await LoadSelectedAsync();}
+    }
     protected override async Task OnAfterRenderAsync(bool first){if(first){try{ux=await JS.InvokeAsync<IJSObjectReference>("import","./"+Assets["js/form-ux.js"]);}catch(JSException){error="No se pudieron cargar los controles interactivos. Recarga la página para reintentar.";StateHasChanged();}catch(JSDisconnectedException){}}if(!ready&&loaded&&ux is not null){ready=true;StateHasChanged();}if(focusError&&ux is not null){focusError=false;await ux.InvokeVoidAsync("focus",errorField is null?"assignment-feedback":errorField+"-error");}else if(focusSelected&&summary is not null&&ux is not null){focusSelected=false;await ux.InvokeVoidAsync("focus","assignment-current-title");}}
     private async Task<bool> LeaveAsync()=>!Pending||ux is not null&&await ux.InvokeAsync<bool>("confirmDiscard");
     private async Task BeforeNavigationAsync(LocationChangingContext c){if(!await LeaveAsync())c.PreventNavigation();}
-    private async Task SwitchCatalogsAsync(bool value){if(catalogs==value||!await LeaveAsync())return;dirty=false;catalogs=value;if(!value&&summary is not null)await LoadSelectedAsync();}
-    private async Task ShowListAsync(){if(busy||!await LeaveAsync())return;selectedEquipment=null;summary=null;action=null;classificationOnly=false;dirty=false;catalogs=false;message=error=errorField=null;}
+    private async Task GoAsync(Section target)
+    {
+        if(target==Section.Assets){await ShowListAsync();return;}
+        if(busy||section==target&&shownPerson is null||!await LeaveAsync())return;
+        dirty=false;Open(target==Section.People?"asignaciones?vista=personas":"asignaciones?vista=empresas");
+    }
+    private async Task ShowListAsync(){if(busy||!await LeaveAsync())return;selectedEquipment=null;summary=null;action=null;classificationOnly=false;dirty=false;message=error=errorField=null;Open("asignaciones");}
+    private void Open(string address){if(Navigation.ToBaseRelativePath(Navigation.Uri)!=address)Navigation.NavigateTo(address);}
+    private Task OpenPersonAsync(Guid? id){message=error=errorField=null;return OpenCatalogAsync(DirectoryKind.Worker,id,ContextDirectoryEditor.PeopleTarget);}
     private async Task ReloadOptionsAsync(){companies=await Service.OptionsAsync(DirectoryKind.Company,true);areas=await Service.OptionsAsync(DirectoryKind.Area,true);offices=await Service.OptionsAsync(DirectoryKind.Location);inspectors=await Service.InspectorOptionsAsync();await FindWorkersAsync();await EnsureSelectionsAsync();}
     private async Task CurrentContextChangedAsync(){if(summary is not null)summary=await Service.SummaryAsync(summary.EquipmentId);await ReloadOptionsAsync();}
     private async Task<IReadOnlyList<DirectoryOption>> IncludeSelectedAsync(IReadOnlyList<DirectoryOption> options,DirectoryKind kind,Guid? id){if(id is not{} selected||options.Any(o=>o.Id==selected))return options;var entry=await Service.GetDirectoryEntryAsync(kind,selected);return entry is null?options:options.Append(new DirectoryOption(entry.Id,entry.Name,entry.IsActive)).ToArray();}
@@ -115,7 +148,7 @@
     private Task OpenWorkerAsync(bool edit)=>OpenCatalogAsync(DirectoryKind.Worker,edit?workerId:null,"worker");
     private Task OpenAreaAsync(bool edit)=>OpenCatalogAsync(DirectoryKind.Area,edit?ownerArea:null,"area");
     private Task OpenInspectorAsync(bool edit)=>OpenCatalogAsync(DirectoryKind.Worker,edit?inspectorId:null,"inspector");
-    private async Task CatalogSavedAsync(ContextDirectoryEditor.SavedEntry entry){switch(entry.Target){case "owner":ownerCompany=entry.Id;break;case "using":usingCompany=entry.Id;break;case "worker":workerId=entry.Id;workerSearch="";break;case "inspector":inspectorId=entry.Id;break;case "area":ownerArea=entry.Id;break;}ClearFieldError(entry.Target is "owner" or "using"?"company":entry.Target);dirty=true;try{await ReloadOptionsAsync();message=$"{(entry.Created?"Se creó":"Se seleccionó/actualizó")} {ContextDirectoryEditor.Label(entry.Kind)}: {entry.Name}. Quedó guardada en el catálogo; la asignación aún no se ha confirmado.";}catch{error="La entrada se guardó en el catálogo. No se pudo actualizar la lista; conserve la asignación y reintente.";errorField=null;}}
+    private async Task CatalogSavedAsync(ContextDirectoryEditor.SavedEntry entry){if(entry.Target==ContextDirectoryEditor.PeopleTarget){peopleVersion++;if(entry.Id!=shownPerson)Open($"asignaciones?persona={entry.Id}");return;}switch(entry.Target){case "owner":ownerCompany=entry.Id;break;case "using":usingCompany=entry.Id;break;case "worker":workerId=entry.Id;workerSearch="";break;case "inspector":inspectorId=entry.Id;break;case "area":ownerArea=entry.Id;break;}ClearFieldError(entry.Target is "owner" or "using"?"company":entry.Target);dirty=true;try{await ReloadOptionsAsync();message=$"{(entry.Created?"Se creó":"Se seleccionó/actualizó")} {ContextDirectoryEditor.Label(entry.Kind)}: {entry.Name}. Quedó guardada en el catálogo; la asignación aún no se ha confirmado.";}catch{error="La entrada se guardó en el catálogo. No se pudo actualizar la lista; conserve la asignación y reintente.";errorField=null;}}
     private async Task SubmitAsync(){if(busy||!canWrite||summary is null)return;busy=true;error=errorField=null;try{var classification=new AssetClassification(classificationRequest,summary.EquipmentId,summary.Revision,ownerCompany,sameCompany?ownerCompany:usingCompany,ownerArea,note);if(classificationOnly)await Service.ClassifyAsync(classification);else if(action is{} value){var command=new CustodyCommand(commandRequest,summary.EquipmentId,summary.Revision,summary.CustodyId,value,workerId,custodyKind,custodyKind==CustodyKind.SharedOffice?officeId:null,CustodyText.FromLocal(effectiveDate),note,originalKnown?CustodyText.FromLocal(originalDate):null,recordInspection?inspectorId:null,recordInspection?deliveryPhysical:null,recordInspection?deliveryOperational:null,recordInspection?returnPhysical:null,recordInspection?returnOperational:null,recordInspection);if(OpensCustody)await Service.ExecuteWithClassificationAsync(command,classification);else await Service.ExecuteAsync(command);}else return;dirty=false;var only=classificationOnly;await LoadSelectedAsync();action=null;message=only?"Clasificación guardada. La custodia no cambió.":"Operación confirmada. Empresa, responsable e historial actualizados.";}catch(InventoryValidationException ex){error=ex.Message;errorField=ex.Field;}catch(UnauthorizedAccessException){error="Su sesión no permite esta operación.";}catch{error="No se confirmó la operación. No se guardan cambios parciales de clasificación o custodia. Conserve estos datos y reintente la misma solicitud.";}finally{busy=false;focusError=error is not null;}}
     public async ValueTask DisposeAsync(){if(ux is not null){try{await ux.DisposeAsync();}catch(JSDisconnectedException){}}}
 }

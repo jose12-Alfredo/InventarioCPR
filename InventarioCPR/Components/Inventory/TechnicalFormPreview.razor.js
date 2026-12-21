@@ -212,6 +212,8 @@ export function observeFilters(element, callback) {
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     const observer = new ResizeObserver(() => {
+        // Leaving the page removes the list first: its width is then 0 and the component no longer answers.
+        if (!list.isConnected) return;
         const width = list.clientWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
         const view = width < 40 ? 'cards' : width < 62 ? 'tablet' : 'desktop';
         if (view !== previous) {

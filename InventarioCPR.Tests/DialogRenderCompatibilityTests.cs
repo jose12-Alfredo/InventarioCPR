@@ -19,6 +19,7 @@ public sealed class DialogRenderCompatibilityTests
     [InlineData(typeof(Categories))]
     [InlineData(typeof(ContextDirectoryEditor))]
     [InlineData(typeof(CategoryPicker))]
+    [InlineData(typeof(PeopleDirectory))]
     public void InitialRenderContainsOnlyValidDomAttributeNames(Type componentType)
     {
         var component = (ComponentBase)Activator.CreateInstance(componentType)!;

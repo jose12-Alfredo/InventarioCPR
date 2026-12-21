@@ -1,0 +1,182 @@
+@* Personas: buscar a alguien y ver los activos que tiene y tuvo. La dirección de la página indica quién está abierto.
+   Con espacio, la lista queda junto al historial; si no, se ve una de las dos. *@
+@using InventarioCPR.Application.Assignments
+@inject AssignmentService Service
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="people" @ref="root">
+    <div class="people__layout @(Person is null ? null : "has-person")">
+        <section class="people__list" aria-label="Personas" aria-busy="@(loading ? "true" : null)">
+            <div class="people__tools">
+                <div class="ds-search">
+                    <AppIcon Name="search" />
+                    <input id="people-search" class="ds-input" type="search" maxlength="200" autocomplete="off" aria-label="Buscar persona por nombre, área o código de personal"
+                           placeholder="Nombre, área o código" value="@search" @oninput="SearchAsync" @onkeydown="KeyAsync" @ref="searchBox" />
+                </div>
+                @if (CanWrite) { <button type="button" class="btn btn-secondary" disabled="@(!Ready)" @onclick="New"><AppIcon Name="plus" />Nueva persona</button> }
+            </div>
+            <div class="people__filters" role="group" aria-label="Mostrar">
+                @Chip("Todas", PeopleFilter.All, page?.All)
+                @Chip("Con activos", PeopleFilter.WithAssets, page?.WithAssets)
+                @Chip("Inactivas con activos", PeopleFilter.InactiveWithAssets, page?.InactiveWithAssets)
+            </div>
+            @if (denied)
+            {
+                <div class="ds-alert ds-alert--warning" role="alert"><AppIcon Name="info" /><div><p><strong>No tienes permiso para ver las asignaciones.</strong> Pide acceso a un administrador.</p></div></div>
+            }
+            else if (failed)
+            {
+                <div class="ds-alert ds-alert--danger people__failure" role="alert"><AppIcon Name="circle-alert" /><div><p><strong>No se pudo consultar a las personas.</strong>@(page is null ? "" : " La lista puede no estar al día.")</p></div><button type="button" class="btn btn-secondary" @onclick="() => LoadAsync(take)"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+            }
+            @if (!denied)
+            {
+                <p class="people__status" role="status">@(page is null ? (failed ? "" : "Consultando personas…") : page.Total == 1 ? "1 persona" : $"{page.Total} personas")</p>
+            }
+            @if (page is { Total: 0 })
+            {
+                <p class="people__empty">@(search.Length > 0 ? "Nadie coincide con la búsqueda. Prueba con otra parte del nombre o cambia el filtro." : filter == PeopleFilter.All ? "Todavía no hay personas registradas." : "No hay personas en este grupo.")</p>
+            }
+            else if (page is not null)
+            {
+                <ul>
+                    @foreach (var row in page.Rows)
+                    {
+                        <li @key="row.Id">
+                            <a href="@($"asignaciones?persona={row.Id}")" data-person="@row.Id" aria-current="@(row.Id == Person ? "true" : null)">
+                                <span class="people__who">
+                                    <strong>@row.Name</strong>
+                                    <span>@(row.Area ?? "Sin área registrada") · @(row.PersonnelCode ?? "Sin código de personal")@(row.Ambiguous ? $" · Identificador {row.Id.ToString("N")[..8]}" : "")</span>
+                                </span>
+                                <span class="people__state">
+                                    @if (!row.IsActive) { <span class="ds-badge @(row.Assets > 0 ? "ds-badge--warning" : "ds-badge--neutral")">Inactiva</span> }
+                                    else if (!row.CanReceive) { <span class="ds-badge ds-badge--neutral">No recibe activos</span> }
+                                    <span class="@(row.Assets == 0 ? "people__assets is-none" : "people__assets")">@(row.Assets == 0 ? "Sin activos" : row.Assets == 1 ? "1 activo" : $"{row.Assets} activos")</span>
+                                </span>
+                                <AppIcon Name="chevron-right" />
+                            </a>
+                        </li>
+                    }
+                </ul>
+                @if (page.Rows.Count < page.Total)
+                {
+                    <button type="button" class="btn btn-secondary people__more" @onclick="() => LoadAsync(take + PageSize)"><AppIcon Name="chevron-down" />Ver más personas <span>(@(page.Total - page.Rows.Count) más)</span></button>
+                }
+            }
+        </section>
+        @if (Person is { } person && RendererInfo.IsInteractive && restored)
+        {
+            <WorkerCustodyHistory @key="person" WorkerId="person" Version="Version" CanWrite="CanWrite" CanEdit="@(CanWrite && Ready)" Edit="() => Edit.InvokeAsync(person)" Search="@search" Filter="(int)filter" Restore="restore" />
+        }
+        else if (Person is not null) { <p role="status">Consultando los activos de esta persona…</p> }
+    </div>
+</div>
+
+@code {
+    private const int PageSize = 50;
+    /// <summary>Person whose history is open. It comes from the address of the page.</summary>
+    [Parameter] public Guid? Person { get; set; }
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public bool Ready { get; set; }
+    /// <summary>Changes when a person was saved: the list and the open history are read again.</summary>
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback New { get; set; }
+    [Parameter] public EventCallback<Guid> Edit { get; set; }
+
+    private PeoplePage? page;
+    private PeopleFilter filter;
+    private string search = "";
+    private int take = PageSize, loadedVersion;
+    private bool loading, failed, denied, restored, revealPending;
+    private Guid? shown, returnTo;
+    private WorkerCustodyHistory.Saved? restore;
+    private ElementReference root, searchBox;
+    private IJSObjectReference? module;
+    private CancellationTokenSource? query;
+
+    private RenderFragment Chip(string label, PeopleFilter value, int? count) => @<button type="button" class="people__chip"
+        aria-pressed="@(filter == value ? "true" : "false")" @onclick="() => FilterAsync(value)">@label <b>@(count?.ToString() ?? "–")</b></button>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!RendererInfo.IsInteractive) return;
+        if (Person is { } person)
+        {
+            try
+            {
+                module = await ModuleAsync();
+                // Coming back from a dossier: same search, lists, details and position. A plain link starts from the top.
+                restore = await module.InvokeAsync<WorkerCustodyHistory.Saved?>("read", person);
+                search = restore?.Search ?? "";
+                filter = Enum.IsDefined((PeopleFilter)(restore?.Filter ?? 0)) ? (PeopleFilter)(restore?.Filter ?? 0) : PeopleFilter.All;
+            }
+            catch (JSDisconnectedException) { return; }
+            catch (JSException) { /* The person is shown from the top. */ }
+        }
+        restored = true;
+        revealPending = Person is not null;
+        await LoadAsync(PageSize);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (shown != Person)
+        {
+            if (Person is null) returnTo = shown;
+            if (shown is not null) restore = null;
+            shown = Person;
+        }
+        if (loadedVersion == Version) return;
+        loadedVersion = Version;
+        if (page is not null) await LoadAsync(take);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!RendererInfo.IsInteractive || returnTo is null && !(revealPending && page is not null)) return;
+        var (back, reveal) = (returnTo, revealPending);
+        (returnTo, revealPending) = (null, false);
+        try
+        {
+            module ??= await ModuleAsync();
+            if (back is not { } person) { if (reveal) await module.InvokeVoidAsync("revealCurrent", root); return; }
+            // The person may be missing from the list, for example with another search.
+            await module.InvokeVoidAsync("backToList", root, person, searchBox);
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* Only the position in the list is not kept. */ }
+    }
+
+    private ValueTask<IJSObjectReference> ModuleAsync() => JS.InvokeAsync<IJSObjectReference>("import", "./Components/Assignments/WorkerCustodyHistory.razor.js");
+    private Task SearchAsync(ChangeEventArgs e) { search = e.Value?.ToString() ?? ""; return LoadAsync(PageSize, wait: true); }
+    private Task KeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? LoadAsync(PageSize) : Task.CompletedTask;
+    private Task FilterAsync(PeopleFilter value) { filter = value; return LoadAsync(PageSize); }
+
+    // The rows already shown stay until the new ones arrive, also when the query fails.
+    private async Task LoadAsync(int rows, bool wait = false)
+    {
+        query?.Cancel();
+        using var request = new CancellationTokenSource();
+        query = request;
+        loading = true;
+        try
+        {
+            if (wait) await Task.Delay(300, request.Token);
+            var result = await Service.PeopleAsync(search, filter, rows, request.Token);
+            if (query != request) return;
+            page = result;
+            take = rows;
+            failed = denied = false;
+        }
+        catch (Exception) when (request.IsCancellationRequested) { }
+        catch (UnauthorizedAccessException) { page = null; denied = true; }
+        catch { failed = true; }
+        finally { if (query == request) { query = null; loading = false; } }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        query?.Cancel();
+        if (module is not null) { try { await module.DisposeAsync(); } catch (JSDisconnectedException) { } }
+    }
+}

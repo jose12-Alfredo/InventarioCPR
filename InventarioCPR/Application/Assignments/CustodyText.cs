@@ -39,10 +39,14 @@ public static class CustodyText
         : period.Office is null ? "Compartida en oficina"
         : $"Compartida en oficina: {period.Office}{(period.OfficeSite is null ? "" : $" · {period.OfficeSite}")}";
 
+    /// <summary>Two people can share a name: without this, the asset would seem to go to the person who had it.</summary>
+    public static string Recipient(CustodyPeriod period, string person) => person == period.Worker ? $"otra persona llamada {person}" : person;
+
     public static string Closing(CustodyPeriod period) => period.Closure switch
     {
         CustodyClosure.Return => "Devolución",
-        CustodyClosure.Transfer => period.TransferredTo is { } person ? $"Transferencia a {person}" : "Transferencia",
+        CustodyClosure.Transfer when period.SamePerson => "Cambio en la asignación, con la misma persona",
+        CustodyClosure.Transfer => period.TransferredTo is { } person ? $"Transferencia a {Recipient(period, person)}" : "Transferencia",
         _ => "Sin motivo registrado"
     };
 

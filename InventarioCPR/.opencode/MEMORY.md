@@ -1,5 +1,7 @@
 # MEMORY — InventarioCPR
 
+- 21/12: commits locales `f4839a3` y `03d9c9b`. Fase 3 (consulta por persona) en commit local, sin push: el usuario aprobó pasarla a la pestaña **Personas** de Asignaciones, con las correcciones de la auditoría. Suite 291/0/10. Evidencia, capturas y límites en `ASSIGNMENT_HISTORY.md`. Aprobada visualmente el 21/12 («Sí, apruebo»). Sin corregir: el menú lateral no avisa de cambios sin guardar (anterior).
+
 - 21/12: autorizados commits locales de Mantenimiento (`f4839a3`) e historial por activo y desarrollo local de la consulta por persona. Sin push ni servicios externos.
 
 ## Módulo de Mantenimiento — en desarrollo local, 18/12/2026

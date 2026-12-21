@@ -1,0 +1,61 @@
+/* El detalle compartido (CustodyDetail) se acomoda según el ancho de este contenedor «custody». */
+.worker-history { container: custody / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-4); min-width: 0; color: var(--ds-text); font-size: var(--ds-fs-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.worker-history :is(h2, h3, p, ul, dl, dd) { margin: 0; }
+.worker-history > .btn { justify-self: start; }
+@container people (min-width: 60rem) { .worker-history > .worker-history__back { display: none; } }
+.worker-history .ds-alert { flex-wrap: wrap; margin: 0; }
+.worker-history .ds-alert > div { flex: 1 1 12rem; }
+.worker-history__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-1) var(--ds-3); }
+.worker-history__title h2:focus { outline: none; }
+@container custody (min-width: 30rem) { .worker-history__title .btn { margin-inline-start: auto; } }
+.worker-history__title h2 { flex: 0 1 auto; min-width: 0; font-size: 1.25rem; font-weight: 650; line-height: 1.3; }
+.worker-history header p { margin-top: var(--ds-1); color: var(--ds-text-secondary); }
+.worker-history__loading, .worker-history__hint { color: var(--ds-text-secondary); }
+.worker-history__loading { min-height: 8rem; }
+.worker-history__hint:focus { outline: none; }
+.worker-history__hint:focus-visible { border-radius: var(--ds-radius-xs); box-shadow: var(--ds-focus); }
+
+.worker-history__group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-2); min-width: 0; }
+.worker-history h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-2); font-size: var(--ds-fs-lg); font-weight: 650; }
+.worker-history__count { min-width: 24px; padding: 1px var(--ds-2); border-radius: var(--ds-radius-pill); background: var(--ds-info-soft); color: var(--ds-text-strong); font-size: var(--ds-fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.worker-history ul { padding: 0; list-style: none; }
+.worker-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ds-2) var(--ds-4); padding-block: var(--ds-3); border-top: 1px solid var(--ds-border); }
+.worker-history__asset { min-width: 0; }
+.worker-history__asset strong { display: block; font-size: var(--ds-fs-md); font-weight: 650; line-height: 1.35; }
+.worker-history__code { color: var(--ds-primary-hover); font-size: var(--ds-fs-dense); font-weight: 650; }
+.worker-history__asset :is(p, dl) { color: var(--ds-text-strong); }
+.worker-history__asset dl { font-variant-numeric: tabular-nums; }
+.worker-history__asset dl > div { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); }
+.worker-history__asset dt { color: var(--ds-text-secondary); }
+.is-current .worker-history__asset dt { color: var(--ds-text-strong); }
+.worker-history__duration { max-width: 12rem; color: var(--ds-text-strong); font-weight: 550; text-align: end; }
+.worker-history__more { justify-self: start; }
+.worker-history__failure { display: flex; gap: var(--ds-2); color: var(--ds-danger); }
+.worker-history__failure ::deep .app-icon { flex: none; width: 18px; height: 18px; }
+.worker-history .ds-disclosure li { display: block; padding-block: var(--ds-2); }
+.worker-history .ds-disclosure li:first-child { border-top: 0; }
+.worker-history__more span { font-weight: 400; }
+
+/* Lo que tiene ahora: el mismo realce del responsable actual en el historial del activo. */
+.is-current ul { border: 1px solid var(--ds-selected-border); border-radius: var(--ds-radius); background: var(--ds-selected); }
+.is-current li { padding-inline: var(--ds-4); border-color: var(--ds-selected-border); }
+.is-current li:first-child { border-top: 0; }
+
+.worker-history__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--ds-1); }
+.worker-history__actions > * { display: inline-flex; align-items: center; gap: var(--ds-1); min-height: var(--ds-button); padding: 0 var(--ds-2); border: 0; border-radius: var(--ds-radius-sm); background: transparent; color: var(--ds-primary-hover); font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.worker-history__actions ::deep .app-icon { flex: none; width: 18px; height: 18px; transition: transform 160ms var(--ds-ease); }
+.worker-history__actions [aria-expanded="true"] ::deep .app-icon { transform: rotate(180deg); }
+.worker-history__actions > :focus-visible { outline: none; box-shadow: var(--ds-focus), 0 0 0 1px var(--ds-primary); }
+@media (hover: hover) { .worker-history__actions > :hover { background: var(--ds-selected); } .is-current .worker-history__actions > :hover { background: var(--ds-selected-hover); } }
+@media (pointer: coarse) { .worker-history__actions > * { min-height: var(--ds-control); } }
+
+.worker-history li ::deep .custody__detail { grid-column: 1 / -1; }
+
+@container custody (max-width: 44rem) {
+    .worker-history li { grid-template-columns: minmax(0, 1fr); gap: var(--ds-1); }
+    .worker-history__duration { max-width: none; text-align: start; }
+    .worker-history__actions { justify-content: flex-start; gap: 0 var(--ds-2); }
+    .worker-history__actions > a { padding-inline-start: 0; }
+    .worker-history__more { justify-self: stretch; }
+}
+@media (prefers-reduced-motion: reduce) { .worker-history ::deep .app-icon { transition: none; } }

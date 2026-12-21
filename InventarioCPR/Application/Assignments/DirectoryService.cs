@@ -8,6 +8,8 @@ namespace InventarioCPR.Application.Assignments;
 
 public sealed partial class AssignmentService
 {
+    private const string NoArea = "Área no registrada", NoCode = "Sin código de personal", NoDepartment = "Sin departamento";
+
     public async Task<IReadOnlyList<DirectoryOption>> OptionsAsync(DirectoryKind kind, bool includeInactive = false, string? search = null, CancellationToken ct = default)
     {
         await access.EnsureReadAsync();await using var db = await contexts.CreateDbContextAsync(ct);
@@ -15,16 +17,19 @@ public sealed partial class AssignmentService
         {
             DirectoryKind.Company => db.Companies.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=x.LegalName }),
             DirectoryKind.Department => db.Departments.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=null }),
-            DirectoryKind.Area => db.Areas.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=x.Department!=null?x.Department.Name:"Sin departamento" }),
+            DirectoryKind.Area => db.Areas.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=x.Department!=null?x.Department.Name:NoDepartment }),
             DirectoryKind.Worker => db.StaffMembers.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.CanReceiveEquipment,
-                Context=x.Area != null ? x.Area.Name + " · " + (x.PersonnelCode ?? "Sin código de personal") : "Área no registrada" }),
+                Context=(x.Area != null ? x.Area.Name : NoArea) + " · " + (x.PersonnelCode ?? NoCode) }),
             DirectoryKind.Site => db.Sites.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive,Context=null }),
             DirectoryKind.Location => db.Locations.Select(x => new DirectoryOption { Id=x.Id,Name=x.Name,Active=x.IsActive && x.Site.IsActive,Context=x.Site.Name }),
             _ => throw new InventoryValidationException("Catálogo inválido.")
         };
         if (!includeInactive) query = query.Where(x => x.Active);
-        if (Clean(search) is { } term) query = query.Where(x => x.Name.ToLower().Contains(term.ToLower()) || (x.Context != null && x.Context.ToLower().Contains(term.ToLower())));
-        return await query.OrderBy(x => x.Name).ThenBy(x => x.Id).Take(250).AsNoTracking().ToListAsync(ct);
+        query = query.OrderBy(x => x.Name).ThenBy(x => x.Id);
+        if (Clean(search) is not { } term) return await query.Take(250).AsNoTracking().ToListAsync(ct);
+        // Accents are ignored. The texts that stand for missing data are not data: they never match.
+        return (await query.AsNoTracking().ToListAsync(ct)).Where(x => DirectorySearch.Matches(term, x.Name,
+            x.Context?.Replace(NoArea, "").Replace(NoCode, "").Replace(NoDepartment, ""))).Take(250).ToList();
     }
 
     public async Task<DirectoryEntry?> GetDirectoryEntryAsync(DirectoryKind kind, Guid id, CancellationToken ct = default)

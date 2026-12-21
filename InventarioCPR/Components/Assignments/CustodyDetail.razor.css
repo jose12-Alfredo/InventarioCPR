@@ -1,0 +1,13 @@
+/* Detalle en el mismo lugar. El contenedor «custody» es el historial que lo muestra. */
+.custody__detail { grid-column: 2 / -1; min-width: 0; padding: var(--ds-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.custody__detail :is(p, dl, dd) { margin: 0; }
+.custody__detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-3) var(--ds-6); }
+.custody__detail dl > div { min-width: 0; }
+.custody__detail dt { color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); }
+.custody__detail dd { font-weight: 550; }
+.custody__detail small { display: block; color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); font-weight: 400; }
+.custody__records { display: flex; gap: var(--ds-2); margin-top: var(--ds-3); padding-top: var(--ds-3); border-top: 1px solid var(--ds-border); color: var(--ds-text-strong); }
+.custody__records ::deep .app-icon { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.custody__records > div { min-width: 0; }
+@container custody (max-width: 38rem) { .custody__detail { grid-column: 1 / -1; z-index: 1; } }
+@container custody (max-width: 26rem) { .custody__detail dl { grid-template-columns: minmax(0, 1fr); } }
