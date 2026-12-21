@@ -10,6 +10,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
         ProtectPhotoHistory();
         ProtectOperationsHistory();
         ProtectCategoryHistory();
+        ProtectMaintenanceHistory();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -18,6 +19,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
         ProtectPhotoHistory();
         ProtectOperationsHistory();
         ProtectCategoryHistory();
+        ProtectMaintenanceHistory();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -80,6 +82,7 @@ public sealed partial class InventoryDbContext(DbContextOptions<InventoryDbConte
         ConfigureCategories(modelBuilder);
         ConfigureForms(modelBuilder);
         ConfigureAssetCodes(modelBuilder);
+        ConfigureMaintenance(modelBuilder);
         modelBuilder.Entity<InventoryColumnPreference>(e =>
         {
             e.ToTable("inventory_column_preferences", table =>

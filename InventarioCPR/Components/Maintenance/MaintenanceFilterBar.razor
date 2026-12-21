@@ -1,0 +1,132 @@
+@* Un solo bloque de filtros, como Inventario: buscador, propietaria y categoría a la vista; el resto en «Más filtros».
+   Los campos cerrados se retiran del DOM (CategoryPicker y WebKit 26). Se combinan entre sí y se aplican al instante. *@
+@implements IDisposable
+
+<div class="mnt-filters" role="search" aria-label="Buscar y filtrar mantenimientos">
+    <div class="mnt-filters__row">
+        <div class="ds-search mnt-filters__search">
+            <AppIcon Name="search" />
+            <label class="sr-only" for="mnt-search">Buscar por código, nombre o serie del activo</label>
+            <input id="mnt-search" class="ds-input" type="search" maxlength="100" placeholder="Buscar por código, nombre o serie…" autocomplete="off"
+                   disabled="@Disabled" value="@search" @oninput="SearchChanged" />
+        </div>
+        <div class="mnt-filters__field">
+            <label class="sr-only" for="mnt-owner">Empresa propietaria</label>
+            <select id="mnt-owner" class="ds-select" disabled="@Disabled" value="@(Filter.OwnerCompanyId?.ToString() ?? "")" @onchange="e => Set(Filter with { OwnerCompanyId = Parse(e) })">
+                <option value="">Todas las propietarias</option>
+                @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name@(c.Active ? "" : " (inactiva)")</option> }
+            </select>
+        </div>
+        <div class="mnt-filters__field mnt-filters__category">
+            <span id="mnt-category-label" class="sr-only">Categoría</span>
+            <CategoryPicker Id="mnt-category" LabelId="mnt-category-label" Items="Categories" Mode="CategoryPickerMode.Filter" Disabled="Disabled"
+                            Value="@(Filter.CategoryId?.ToString() ?? "")" ValueChanged="CategoryChanged" />
+        </div>
+        <button type="button" class="btn btn-secondary mnt-filters__more" aria-expanded="@(more ? "true" : "false")" aria-controls="mnt-more-filters" disabled="@Disabled" @onclick="() => more = !more">
+            <AppIcon Name="sliders-horizontal" />Más filtros@(MoreCount > 0 ? $" ({MoreCount})" : "")
+        </button>
+        @if (MaintenanceUi.ActiveFilters(Filter, ShowStatus) > 0)
+        {
+            <button type="button" class="btn btn-ghost" disabled="@Disabled" @onclick="Clear"><AppIcon Name="x" />Limpiar</button>
+        }
+    </div>
+    @if (more)
+    {
+        <div id="mnt-more-filters" class="mnt-filters__panel">
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-using">Empresa usuaria</label>
+                <select id="mnt-using" class="ds-select" disabled="@Disabled" value="@(Filter.UsingCompanyId?.ToString() ?? "")" @onchange="e => Set(Filter with { UsingCompanyId = Parse(e) })">
+                    <option value="">Todas</option>
+                    @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name</option> }
+                </select>
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-area">Área</label>
+                <select id="mnt-area" class="ds-select" disabled="@Disabled" value="@(Filter.AreaId?.ToString() ?? "")" @onchange="e => Set(Filter with { AreaId = Parse(e) })">
+                    <option value="">Todas</option>
+                    @foreach (var a in Options?.Areas ?? []) { <option value="@a.Id">@a.Name@(a.Context is null ? "" : $" · {a.Context}")</option> }
+                </select>
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-worker">Responsable actual</label>
+                <select id="mnt-worker" class="ds-select" disabled="@Disabled" value="@(Filter.WorkerId?.ToString() ?? "")" @onchange="e => Set(Filter with { WorkerId = Parse(e) })">
+                    <option value="">Todos</option>
+                    @foreach (var w in Options?.Workers ?? []) { <option value="@w.Id">@w.Name</option> }
+                </select>
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-type">Tipo</label>
+                <select id="mnt-type" class="ds-select" disabled="@Disabled" value="@(Filter.Type?.ToString() ?? "")" @onchange="TypeChanged">
+                    <option value="">Todos</option>
+                    @foreach (var t in Enum.GetValues<MaintenanceType>()) { <option value="@t">@MaintenanceSchedule.Label(t)</option> }
+                </select>
+            </div>
+            @if (ShowStatus)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-status">Estado</label>
+                    <select id="mnt-status" class="ds-select" disabled="@Disabled" value="@(Filter.Status ?? "")" @onchange="e => Set(Filter with { Status = e.Value as string is { Length: > 0 } s ? s : null })">
+                        <option value="">Todos</option>
+                        <option value="@MaintenanceStatusFilter.Pending">Pendiente</option>
+                        <option value="@MaintenanceStatusFilter.Overdue">Vencido</option>
+                        <option value="@MaintenanceStatusFilter.InProgress">En proceso</option>
+                        <option value="@MaintenanceStatusFilter.Completed">Completado</option>
+                        <option value="@MaintenanceStatusFilter.Cancelled">Cancelado</option>
+                    </select>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public EventCallback<MaintenanceFilter> FilterChanged { get; set; }
+    [Parameter] public MaintenanceOptions? Options { get; set; }
+    [Parameter] public IReadOnlyList<CategoryItem> Categories { get; set; } = [];
+    [Parameter] public bool ShowStatus { get; set; } = true;
+    [Parameter] public bool Disabled { get; set; }
+
+    private bool more;
+    private string search = "";
+    private string? lastSearch;
+    private CancellationTokenSource? debounce;
+
+    private int MoreCount => (Filter.UsingCompanyId is null ? 0 : 1) + (Filter.AreaId is null ? 0 : 1) + (Filter.WorkerId is null ? 0 : 1) +
+        (Filter.Type is null ? 0 : 1) + (ShowStatus && !string.IsNullOrEmpty(Filter.Status) ? 1 : 0);
+
+    protected override void OnParametersSet()
+    {
+        if (Filter.Search != lastSearch) { search = Filter.Search ?? ""; lastSearch = Filter.Search; }
+    }
+
+    private static Guid? Parse(ChangeEventArgs e) => Guid.TryParse(e.Value as string, out var id) ? id : null;
+
+    private Task CategoryChanged(string value) => Set(Filter with { CategoryId = Guid.TryParse(value, out var id) ? id : null });
+
+    private Task TypeChanged(ChangeEventArgs e) =>
+        Set(Filter with { Type = Enum.TryParse<MaintenanceType>(e.Value as string, out var t) ? t : null });
+
+    private async Task SearchChanged(ChangeEventArgs e)
+    {
+        search = e.Value as string ?? "";
+        debounce?.Cancel();
+        debounce = new CancellationTokenSource();
+        var token = debounce.Token;
+        try { await Task.Delay(300, token); } catch (TaskCanceledException) { return; }
+        var value = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        lastSearch = value;
+        await FilterChanged.InvokeAsync(Filter with { Search = value });
+    }
+
+    private Task Set(MaintenanceFilter filter) => FilterChanged.InvokeAsync(filter);
+
+    private Task Clear()
+    {
+        search = "";
+        lastSearch = null;
+        return FilterChanged.InvokeAsync(new MaintenanceFilter());
+    }
+
+    public void Dispose() => debounce?.Cancel();
+}

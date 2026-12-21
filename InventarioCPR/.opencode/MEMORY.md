@@ -1,5 +1,24 @@
 # MEMORY — InventarioCPR
 
+## Módulo de Mantenimiento — en desarrollo local, 18/12/2026
+
+- Pedido del usuario: módulo integral de mantenimiento. Análisis previo: no existía nada implementado (solo RN-040 a RN-054 como reglas propuestas). Decisiones del usuario registradas en `AGENTS.md`. Sin commit/push/Render/Neon. Estado, evidencia y límites en `MAINTENANCE.md`.
+- Implementado y verificado en local el 18/12: migración aditiva `20261218162649_MaintenanceModule` (8 tablas `maintenance_*`, probada solo en PostgreSQL local), servicios en `Application/Maintenance`, vistas en `Components/Maintenance`, regla RN-144. Suite Release 241/0/10; matriz Chromium y WebKit 9 anchos × 10 pantallas 180/180 sin desbordes, solapamientos ni violaciones Axe; diez recorridos reales como usuario.
+- Revisión del 18/12 autorizada por el usuario (puntos 1–3 de la auditoría de fechas y siete observaciones). Ya implementada:
+  - programación individual con advertencias y bloqueo solo de duplicados reales;
+  - contexto histórico en la fecha real de inicio (`MaintenanceContextResolver`), con «Sin información histórica» distinto de libre y completado manual justificado;
+  - registro y última modificación; fechas DD/MM/AAAA fijas con lectura escrita junto al selector; correctivos sin lista.
+  Columnas nuevas dentro de la misma migración no publicada. Suite 248/0/10 normal y en modo servidor UTC (`INVENTARIOCPR_TEST_SERVER_TZ=UTC`); navegador en anfitrión UTC; matriz 99/99 en Chromium y WebKit. Detalle y límites en `MAINTENANCE.md` §10.
+- Última revisión pedida por el usuario el 21/12 (seis puntos), hecha en local:
+  - preventivos proyectados en la vista anual y mensual, solo lectura: nunca guardarlos ni contarlos en las estadísticas;
+  - aviso de trabajo repetido con confirmación auditada;
+  - migración y reversión probadas sobre copias locales: revertir = código anterior y conservar las tablas, nunca `Down` sin respaldo;
+  - fallas de almacenamiento sin archivos sueltos ni pérdida de lo escrito;
+  - aviso `_session` de WebKit: consulta cancelada al salir de la página, no es un fallo.
+  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11. **Pendiente: los respaldos de `InventarioCPR.Operations` no incluyen los archivos de evidencias; resolver antes de guardar evidencias reales.**
+- **Autorización del 21/12:** el usuario revisó las capturas y la documentación y autorizó **solo un commit local** del avance. **Push a `main` no autorizado todavía**; tampoco Render ni Neon. Antes de integrar pidió: respaldo y restauración de evidencias (crítico), limpieza persistente de archivos huérfanos, planificación mensual y anual más compacta en celular, e indicadores del mes separados de los acumulados.
+- WebKit de Playwright en Windows no implementa `input type="date"`: no sirve para probar fechas. No se probó Safari real, iPhone ni Cloudinary real. Commit local autorizado el 21/12; push pendiente de autorización. No aplicar la migración en Neon sin su propia autorización.
+
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 
 - El usuario envió una foto de cómo quiere el panel: lateral derecho, alto completo, página oscurecida, casillas y botón «Aplicar». Tras ver las capturas, el usuario autorizó subirlo («Sí, subilo», 18/12): commit y push a `main`. **Sin Render ni Neon**: la publicación en Render la hace el usuario.

@@ -1,0 +1,8 @@
+@* Lectura inequívoca de la fecha elegida («martes 15 de junio de 2027 · 15/06/2027»): el selector nativo muestra la fecha
+   en el formato del idioma del dispositivo, así que esta línea confirma día, mes y año sin depender de él. *@
+<p id="@Id" class="mnt-date-echo" aria-live="polite">@if (Value is { } date) { <AppIcon Name="calendar" /><span>@MaintenanceUi.LongDate(date) <strong>· @MaintenanceUi.Date(date)</strong></span> }</p>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public DateOnly? Value { get; set; }
+}

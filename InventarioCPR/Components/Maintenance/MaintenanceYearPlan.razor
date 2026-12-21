@@ -1,0 +1,141 @@
+@* Calendario anual por activo: preventivos reales del año (completados, programados, en proceso, vencidos) y los proyectados
+   según la frecuencia. Los proyectados se calculan al consultar: no son órdenes ni cuentan en indicadores, gastos o cumplimiento. *@
+@inject MaintenanceQueries Queries
+
+<section class="mnt-plan" aria-labelledby="mnt-plan-title">
+    <div class="mnt-plan__head">
+        <h3 id="mnt-plan-title" class="mnt-subtitle">Preventivos por activo en @Year</h3>
+        <ul class="mnt-plan__legend" aria-label="Estados del calendario">
+            @foreach (var (label, tone, icon) in Legend) { <li><span class="mnt-mark mnt-mark--@tone"><AppIcon Name="@icon" /></span>@label</li> }
+        </ul>
+    </div>
+    <p class="ds-help mnt-plan__note">Los <strong>proyectados</strong> son fechas estimadas con la frecuencia de cada activo, suponiendo que el preventivo anterior se realiza en su día. No son órdenes: no cuentan como programados, vencidos, gastos ni cumplimiento. Cada uno se programa solo al completar el anterior.</p>
+
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (plan is null)
+    {
+        <div class="mnt-skeleton-list" aria-hidden="true">@for (var i = 0; i < 4; i++) { <span class="mnt-skeleton"></span> }</div>
+    }
+    else
+    {
+        @if (plan.WithoutBase > 0)
+        {
+            <div class="ds-alert ds-alert--info mnt-plan__missing"><AppIcon Name="info" /><div><p>@(plan.WithoutBase == 1 ? "1 activo con frecuencia no se puede proyectar" : $"{plan.WithoutBase} activos con frecuencia no se pueden proyectar") porque no @(plan.WithoutBase == 1 ? "tiene" : "tienen") un preventivo programado.</p></div><button type="button" class="btn btn-secondary" @onclick="OpenUnplanned">Ver sin planificación</button></div>
+        }
+        <p class="mnt-toolbar__count" role="status">@(loading ? "Consultando…" : $"{plan.Total} {(plan.Total == 1 ? "activo" : "activos")} con preventivos en {Year} · {plan.ProjectedByMonth.Sum()} {(plan.ProjectedByMonth.Sum() == 1 ? "proyectado" : "proyectados")}")</p>
+        <div class="mnt-list" aria-busy="@(loading ? "true" : "false")">
+            @if (plan.Rows.Count == 0)
+            {
+                <div class="ds-empty"><span class="ds-empty__icon"><AppIcon Name="calendar-range" /></span><strong>Sin preventivos en @Year</strong><p>@(Filter.Type is { } t && t != MaintenanceType.Preventive ? "El filtro de tipo excluye los preventivos. Quítelo para ver el calendario." : "Programe el primer preventivo de cada activo: los siguientes del año aparecerán aquí proyectados.")</p></div>
+            }
+            else
+            {
+                <table class="mnt-table mnt-plan__table">
+                    <caption class="sr-only">Preventivos por activo y mes de @Year · página @(plan.Page + 1)</caption>
+                    <thead><tr><th scope="col">Activo</th>@for (var m = 1; m <= 12; m++) { <th scope="col"><abbr title="@MaintenanceUi.MonthName(m)">@MaintenanceUi.ShortMonths[m - 1]</abbr></th> }</tr></thead>
+                    <tbody>
+                        @foreach (var row in plan.Rows)
+                        {
+                            <tr @key="row.EquipmentId">
+                                <th scope="row" class="mnt-asset"><span class="mnt-code">@row.Code</span><span>@row.Name</span><small>@row.Policy</small></th>
+                                @for (var m = 1; m <= 12; m++) { var month = m; <td><div class="mnt-plan__cell">@Marks(row, month, false)</div></td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <ul class="mnt-cards">
+                    @foreach (var row in plan.Rows)
+                    {
+                        <li @key="row.EquipmentId" class="mnt-card">
+                            <div class="mnt-card__title"><span class="mnt-code">@row.Code</span><strong>@row.Name</strong><small>@row.Category@(row.Responsible is null ? "" : $" · {row.Responsible}")</small><small>@row.Policy</small></div>
+                            <ul class="mnt-plan__months">
+                                @foreach (var month in row.Entries.Select(x => x.Date.Month).Distinct()) { <li><span class="mnt-plan__month">@MaintenanceUi.MonthName(month)</span><span class="mnt-plan__cell">@Marks(row, month, true)</span></li> }
+                            </ul>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (plan.Total > plan.PageSize)
+        {
+            var pages = (plan.Total + plan.PageSize - 1) / plan.PageSize;
+            <nav class="mnt-pages" aria-label="Páginas del calendario anual">
+                <button type="button" class="btn btn-secondary" disabled="@(loading || page == 0)" @onclick="() => GoTo(page - 1)"><AppIcon Name="chevron-left" />Anterior</button>
+                <span>Página @(page + 1) de @pages</span>
+                <button type="button" class="btn btn-secondary" disabled="@(loading || page + 1 >= pages)" @onclick="() => GoTo(page + 1)">Siguiente<AppIcon Name="chevron-right" /></button>
+            </nav>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback OpenUnplanned { get; set; }
+
+    private static readonly (string Label, string Tone, string Icon)[] Legend =
+    [
+        ("Completado", "success", "circle-check"), ("Programado (pendiente)", "neutral", "rotate-ccw-clock"), ("En proceso", "primary", "wrench"),
+        ("Vencido", "danger", "triangle-alert"), ("Proyectado", "projected", "circle-dashed")
+    ];
+
+    private AnnualPlan? plan;
+    private string? error;
+    private bool loading;
+    private int page;
+    private (int, MaintenanceFilter, int)? loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Year, Filter, Version);
+        if (loaded == key) return;
+        if (loaded is { } previous && (previous.Item1, previous.Item2) != (Year, Filter)) page = 0;
+        loaded = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var key = loaded;
+        loading = true; error = null;
+        try
+        {
+            var result = await Queries.YearPlanAsync(Year, Filter, page);
+            if (loaded != key) return; // El año o los filtros cambiaron mientras se consultaba.
+            plan = result;
+        }
+        catch (Exception) { if (loaded == key) error = "No se pudo cargar el calendario por activo. Compruebe la conexión y reintente."; }
+        finally { if (loaded == key) loading = false; }
+    }
+
+    private async Task GoTo(int target) { page = target; await LoadAsync(); }
+
+    private static (string Text, string Tone, string Icon) State(AnnualPlanEntry e) =>
+        e.Projected ? ("Proyectado", "projected", "circle-dashed") : MaintenanceUi.State(e.Status, e.Overdue, e.Late);
+
+    /// <summary>Real entries always one by one, linked to their record; many projections in a month (short frequencies) collapse into a count.</summary>
+    private static RenderFragment Marks(AnnualPlanRow row, int month, bool full)
+    {
+        var entries = row.Entries.Where(x => x.Date.Month == month).ToList();
+        var projected = entries.Where(x => x.Projected).ToList();
+        var single = projected.Count > 2 ? entries.Where(x => !x.Projected).ToList() : entries;
+        return @<text>
+            @foreach (var e in single)
+            {
+                var (text, tone, icon) = State(e);
+                var detail = $"{text} · {MaintenanceUi.Date(e.Date)}" + (e.Reference is null ? "" : $" · {e.Reference}") + (e.CompletedDate is { } done && done != e.Date ? $" · realizado el {MaintenanceUi.Date(done)}" : "");
+                @if (e.Id is { } id) { <a class="mnt-mark mnt-mark--@tone" href="@($"mantenimiento/{id}")" title="@detail"><AppIcon Name="@icon" /><span aria-hidden="true">@(full ? $"{e.Date.Day} · {text}" : e.Date.Day)</span><span class="sr-only">@detail</span></a> }
+                else { <span class="mnt-mark mnt-mark--@tone" title="@detail"><AppIcon Name="@icon" /><span aria-hidden="true">@(full ? $"{e.Date.Day} · {text}" : e.Date.Day)</span><span class="sr-only">@detail</span></span> }
+            }
+            @if (projected.Count > 2)
+            {
+                var dates = $"{projected.Count} proyectados · días {string.Join(", ", projected.Select(x => x.Date.Day))}";
+                <span class="mnt-mark mnt-mark--projected" title="@dates"><AppIcon Name="circle-dashed" /><span aria-hidden="true">@(full ? $"{projected.Count} proyectados" : $"×{projected.Count}")</span><span class="sr-only">@dates</span></span>
+            }
+        </text>;
+    }
+}

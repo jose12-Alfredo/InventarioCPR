@@ -1,0 +1,149 @@
+@* Mantenimiento dentro del expediente del activo: resumen, frecuencia, historial reciente, repuestos y fotos. Solo lectura,
+   con enlaces al módulo para registrar o abrir cada mantenimiento. *@
+@inject MaintenanceQueries Queries
+@inject MaintenanceService Service
+@inject MaintenanceConfigurationService Config
+
+<section class="mnt-asset-section" aria-labelledby="mnt-asset-section-title">
+    <h3 id="mnt-asset-section-title">Mantenimiento</h3>
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (data is null)
+    {
+        <p role="status">Cargando mantenimiento…</p>
+    }
+    else
+    {
+        @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+        @if (!data.Eligible) { <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p>@MaintenanceEligibility.DraftMessage</p></div></div> }
+        <dl class="mnt-asset-section__stats">
+            <div><dt>Último preventivo</dt><dd>@(data.LastPreventive is null ? "Sin registro" : MaintenanceUi.Date(data.LastPreventive))</dd></div>
+            <div><dt>Próximo preventivo</dt><dd>@if (data.NextId is { } next) { <a href="@($"mantenimiento/{next}")">@MaintenanceUi.Date(data.NextPreventive)</a> } else { <span>Sin programar</span> }</dd></div>
+            <div><dt>Completados</dt><dd>@data.CompletedCount</dd></div>
+            <div><dt>Gasto acumulado</dt><dd>@MaintenanceUi.Money(data.TotalCost)</dd></div>
+            <div class="mnt-card__wide"><dt>Frecuencia</dt><dd>@data.Policy</dd></div>
+        </dl>
+        <div class="mnt-asset-section__actions">
+            @if (canWrite && data.Eligible)
+            {
+                <a class="btn btn-primary" href="@($"mantenimiento/registrar?equipo={EquipmentId}")"><AppIcon Name="plus" />Registrar mantenimiento</a>
+                <button type="button" class="btn btn-secondary" @onclick="ScheduleAsync"><AppIcon Name="calendar-plus" />Programar mantenimiento</button>
+                <button type="button" class="btn btn-secondary" @onclick="OpenPolicyAsync"><AppIcon Name="calendar-range" />Frecuencia del activo</button>
+            }
+            <a class="btn btn-ghost" href="@($"mantenimiento?vista=historial&buscar={Uri.EscapeDataString(Code)}")"><AppIcon Name="history" />Ver en el historial</a>
+        </div>
+
+        <h4 class="mnt-subtitle">Historial reciente</h4>
+        @if (data.Timeline.Count == 0)
+        {
+            <p class="ds-help">Este activo todavía no tiene mantenimientos.</p>
+        }
+        else
+        {
+            <ul class="mnt-asset-section__list">
+                @foreach (var row in data.Timeline)
+                {
+                    var (text, tone, icon) = MaintenanceUi.State(row.Status, row.Overdue, row.Late);
+                    <li @key="row.Id">
+                        <span><a href="@($"mantenimiento/{row.Id}")">@row.Reference · @MaintenanceSchedule.Label(row.Type)</a><small>@MaintenanceUi.Date(row.CompletedDate ?? row.ScheduledDate)@(row.Cost > 0 ? $" · {MaintenanceUi.Money(row.Cost)}" : "")</small></span>
+                        <span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span>
+                    </li>
+                }
+            </ul>
+            @if (data.HasMore) { <p class="ds-help">Se muestran los 10 más recientes; el historial tiene el resto.</p> }
+        }
+
+        @if (data.SpareParts.Count > 0)
+        {
+            <h4 class="mnt-subtitle">Repuestos utilizados</h4>
+            <ul class="mnt-asset-section__list">
+                @foreach (var part in data.SpareParts)
+                {
+                    <li><span>@part.Description<small><a href="@($"mantenimiento/{part.MaintenanceId}")">@part.Reference</a> · @MaintenanceUi.Date(part.Date) · @MaintenanceUi.Number(part.Quantity) u.</small></span><span class="mnt-num">@MaintenanceUi.Money(part.Subtotal)</span></li>
+                }
+            </ul>
+        }
+
+        @if (data.Photos.Count > 0)
+        {
+            <h4 class="mnt-subtitle">Fotos de mantenimiento</h4>
+            <ul class="mnt-evidence">
+                @foreach (var photo in data.Photos)
+                {
+                    <li @key="photo.Id"><a href="@photo.ContentUrl" target="_blank" rel="noopener" class="mnt-evidence__item"><img src="@photo.ThumbnailUrl" alt="@photo.FileName" loading="lazy" /><span class="mnt-evidence__name">@MaintenanceSchedule.Label(photo.Stage)<small>@MaintenanceUi.Date(photo.UploadedAtUtc)</small></span></a></li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+<MaintenancePolicyDialog Row="policy" Frequencies="frequencies" Templates="templates" OnClose="() => policy = null" OnDone="PolicyDoneAsync" />
+<MaintenanceActionDialog Request="action" Technicians="technicians" OnClose="() => action = null" OnDone="ScheduledAsync" />
+
+@code {
+    [Parameter, EditorRequired] public Guid EquipmentId { get; set; }
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+
+    private AssetMaintenanceSummary? data;
+    private string? error, notice;
+    private bool canWrite;
+    private Guid loaded;
+    private PolicyRow? policy;
+    private IReadOnlyList<FrequencyItem> frequencies = [];
+    private IReadOnlyList<TemplateView> templates = [];
+    private MaintenanceActionRequest? action;
+    private IReadOnlyList<MaintenanceOption> technicians = [];
+
+    private async Task ScheduleAsync()
+    {
+        notice = null;
+        try { technicians = (await Queries.OptionsAsync()).Technicians; } catch (Exception) { technicians = []; }
+        action = new(MaintenanceAction.Schedule, EquipmentId, Name is null ? Code : $"{Code} · {Name}", Type: MaintenanceType.Inspection);
+    }
+
+    private async Task ScheduledAsync(string message)
+    {
+        action = null;
+        notice = message;
+        await LoadAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive || loaded == EquipmentId) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null; loaded = EquipmentId;
+        try
+        {
+            canWrite = await Service.CanWriteAsync();
+            data = await Queries.AssetSummaryAsync(EquipmentId);
+        }
+        catch (Exception) { error = "No se pudo cargar el mantenimiento del activo."; }
+    }
+
+    private async Task OpenPolicyAsync()
+    {
+        notice = null;
+        try
+        {
+            frequencies = await Config.FrequenciesAsync();
+            templates = await Config.TemplatesAsync();
+            policy = await Config.AssetPolicyAsync(EquipmentId);
+        }
+        catch (Exception) { error = "No se pudo abrir la frecuencia del activo."; }
+    }
+
+    private async Task PolicyDoneAsync(string message)
+    {
+        policy = null;
+        notice = message;
+        await LoadAsync();
+    }
+}

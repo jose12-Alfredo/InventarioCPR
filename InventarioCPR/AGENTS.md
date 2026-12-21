@@ -1,5 +1,32 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Módulo de Mantenimiento — en desarrollo local, 18/12/2026
+
+- El usuario pidió el módulo completo (resumen, planificación mensual y anual, historial, configuración, formulario, gastos, evidencias, reportes). **Solo local: sin commit ni push sin su autorización, sin Render ni Neon, sin despliegues.** La migración nueva se prueba solo en PostgreSQL local desechable.
+- Decisiones del usuario (18/12), no volver a preguntarlas:
+  - **Condición final:** se guarda siempre en el mantenimiento. La casilla «Actualizar la condición actual del activo» viene marcada solo si se registraron condición física y operativa; si se confirma, crea una inspección vinculada en la misma transacción. Nunca sobrescribe una inspección más reciente ni toca disponibilidad o asignaciones.
+  - **Documentos:** fotos y PDF (máx. 10 MB) con el almacenamiento existente y acceso controlado; en local, almacenamiento falso.
+  - **Correcciones de completados:** Administrador y Sistemas, con motivo, actor, fecha, campos, valores anteriores y nuevos; historial consultable. No se eliminan completados ni su auditoría. Permisos comprobados en el servidor. Sin restricción por empresa (no existe).
+  - **Elegibilidad:** solo activos definitivos, libres u ocupados; borradores excluidos. Regla centralizada y preparada para el futuro módulo de bajas; no crear estados ficticios.
+- Implementado y verificado en local (detalle, evidencia y límites en `MAINTENANCE.md`; regla RN-144). La migración no se aplicó fuera de PostgreSQL local.
+- Revisión del 18/12, autorizada por el usuario. Ya hecho:
+  - programación individual sin tocar el plan;
+  - contexto en la fecha real de inicio, nunca con datos actuales;
+  - «Sin información histórica» distinto de libre;
+  - completado manual con justificación;
+  - última modificación;
+  - DD/MM/AAAA fijo;
+  - correctivos sin lista;
+  - pruebas en modo servidor UTC.
+- Última revisión pedida por el usuario el 21/12 (seis puntos), hecha en local:
+  - preventivos proyectados en la vista anual y mensual, solo lectura: nunca guardarlos ni contarlos en las estadísticas;
+  - aviso de trabajo repetido con confirmación auditada;
+  - migración y reversión probadas sobre copias locales: revertir = código anterior y conservar las tablas, nunca `Down` sin respaldo;
+  - fallas de almacenamiento sin archivos sueltos ni pérdida de lo escrito;
+  - aviso `_session` de WebKit: consulta cancelada al salir de la página, no es un fallo.
+  Suite 257/0/10 en modo normal y UTC. Evidencia en `MAINTENANCE.md` §11. **Pendiente: los respaldos de `InventarioCPR.Operations` no incluyen los archivos de evidencias; resolver antes de guardar evidencias reales.**
+- **Autorización del 21/12:** el usuario revisó las capturas y la documentación y autorizó **solo un commit local** del avance. **Push a `main` no autorizado todavía**; tampoco Render ni Neon. Antes de integrar pidió: respaldo y restauración de evidencias (crítico), limpieza persistente de archivos huérfanos, planificación mensual y anual más compacta en celular, e indicadores del mes separados de los acumulados.
+
 ## Panel «Columnas» de Inventario — en GitHub, 18/12/2026
 
 - El usuario envió una foto de cómo quiere el panel: lateral derecho, alto completo, página oscurecida, casillas y botón «Aplicar». Tras ver las capturas, el usuario autorizó subirlo («Sí, subilo», 18/12): commit y push a `main`. **Sin Render ni Neon**: la publicación en Render la hace el usuario.

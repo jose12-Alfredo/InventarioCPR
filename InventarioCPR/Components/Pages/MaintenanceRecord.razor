@@ -1,0 +1,801 @@
+@page "/mantenimiento/registrar"
+@page "/mantenimiento/{Id:guid}"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using InventarioCPR.Application.Maintenance
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Infrastructure.Persistence.Models
+@using InventarioCPR.Components.Maintenance
+@inject MaintenanceQueries Queries
+@inject MaintenanceService Service
+@inject MaintenanceConfigurationService Config
+@inject MaintenanceAttachmentService Attachments
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(detail is null ? "Registrar mantenimiento" : $"{detail.Reference} · Mantenimiento") | InventarioCPR</PageTitle>
+<NavigationLock ConfirmExternalNavigation="@dirty" OnBeforeInternalNavigation="BeforeNavigation" />
+
+<a class="mnt-back" href="mantenimiento?vista=mensual"><AppIcon Name="chevron-left" />Mantenimiento</a>
+
+@if (loadError is not null)
+{
+    <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@loadError</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+}
+else if (!ready)
+{
+    <p class="mnt-loading" role="status">Cargando mantenimiento…</p>
+}
+else if (detail is null && !canWrite)
+{
+    <header class="ds-page-header"><div class="ds-page-header__text"><h1>Registrar mantenimiento</h1></div></header>
+    <div class="ds-alert ds-alert--info" role="status"><AppIcon Name="info" /><div><p>Su cuenta es de consulta: puede ver la planificación, el historial y los reportes, pero no registrar mantenimientos.</p><p>Si necesita registrar uno, pida a Sistemas o a un administrador que lo haga.</p></div></div>
+    <p><a class="btn btn-secondary" href="mantenimiento?vista=historial"><AppIcon Name="history" />Ver el historial</a></p>
+}
+else
+{
+    <header class="ds-page-header mnt-record__header">
+        <div class="ds-page-header__text">
+            @if (detail is null)
+            {
+                <h1>Registrar mantenimiento</h1>
+                <p>Para trabajos no programados, como un correctivo. Lo programado se registra desde su planificación.</p>
+            }
+            else
+            {
+                var (text, tone, icon) = MaintenanceUi.State(detail.Status, detail.Overdue, detail.Late);
+                <h1>@detail.Reference · @MaintenanceSchedule.Label(detail.Type)</h1>
+                <p class="mnt-record__meta">
+                    <span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span>
+                    <span>@detail.Asset.Code · @detail.Asset.Name</span>
+                    @if (detail.CountsAsPreventive) { <span class="ds-badge ds-badge--primary">Cuenta como preventivo</span> }
+                </p>
+            }
+        </div>
+        @if (detail is not null && canWrite)
+        {
+            <div class="ds-page-header__actions">
+                @if (detail.Status == MaintenanceStatus.Pending)
+                {
+                    <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="() => Act(MaintenanceAction.Reschedule)"><AppIcon Name="calendar" />Reprogramar</button>
+                    <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="() => Act(MaintenanceAction.Start)"><AppIcon Name="play" />Iniciar</button>
+                }
+                @if (detail.Status is MaintenanceStatus.Pending or MaintenanceStatus.InProgress)
+                {
+                    <button type="button" class="btn btn-ghost" disabled="@busy" @onclick="() => Act(MaintenanceAction.Cancel)"><AppIcon Name="ban" />Cancelar mantenimiento</button>
+                }
+                @if (detail.Status == MaintenanceStatus.Completed && !correcting)
+                {
+                    <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="StartCorrection"><AppIcon Name="pencil" />Corregir</button>
+                }
+            </div>
+        }
+    </header>
+
+    @if (notice is not null) { <div id="mnt-record-notice" class="ds-alert ds-alert--success" role="status" tabindex="-1"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+    @if (detail is { Status: MaintenanceStatus.Cancelled }) { <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p>Cancelado. Motivo: @detail.CancelReason. Se conserva sin cambios en el historial.</p></div></div> }
+    @if (detail is { Late: true }) { <div class="ds-alert ds-alert--warning"><AppIcon Name="triangle-alert" /><div><p>Sigue en proceso después de su fecha programada (@MaintenanceUi.Date(detail.ScheduledDate)).</p></div></div> }
+    @if (detail is { Overdue: true }) { <div class="ds-alert ds-alert--danger"><AppIcon Name="triangle-alert" /><div><p>Vencido: estaba programado para el @MaintenanceUi.Date(detail.ScheduledDate). Inícielo, regístrelo realizado o reprográmelo con un motivo.</p></div></div> }
+    @if (correcting) { <div class="ds-alert ds-alert--warning"><AppIcon Name="pencil" /><div><p>Está corrigiendo un mantenimiento completado. El registro original y cada valor anterior quedan en el historial de cambios con su motivo.</p></div></div> }
+
+    <div class="mnt-record">
+        <aside class="mnt-record__aside" aria-labelledby="mnt-asset-title">
+            <section class="ds-card mnt-panel">
+                <h2 id="mnt-asset-title" class="mnt-panel__title">Activo</h2>
+                @if (asset is null)
+                {
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-asset-search">Buscar activo definitivo <span class="ds-required" aria-hidden="true">*</span></label>
+                        <div class="ds-search"><AppIcon Name="search" /><input id="mnt-asset-search" class="ds-input" type="search" autocomplete="off" maxlength="100" placeholder="Código, nombre o serie…" aria-invalid="@(field == "asset" ? "true" : null)" value="@assetSearch" @oninput="SearchAssetsAsync" /></div>
+                        <p class="ds-help">Los borradores no reciben mantenimientos: finalice primero su registro en Inventario.</p>
+                    </div>
+                    @if (assetOptions.Count > 0)
+                    {
+                        <ul class="mnt-asset-options" aria-label="Activos encontrados">
+                            @foreach (var a in assetOptions)
+                            {
+                                <li><button type="button" class="mnt-asset-option" @onclick="() => ChooseAssetAsync(a.Id)"><span class="mnt-code">@a.Code</span><strong>@a.Name</strong><small>@a.Category@(a.Responsible is null ? " · Libre" : $" · {a.Responsible}")</small></button></li>
+                            }
+                        </ul>
+                    }
+                    else if (assetSearch.Length > 1 && !searching) { <p class="ds-help" role="status">Ningún activo definitivo coincide.</p> }
+                }
+                else
+                {
+                    <p class="mnt-asset__name"><span class="mnt-code">@asset.Code</span><strong>@asset.Name</strong></p>
+                    <dl class="mnt-facts">
+                        @Fact("Marca y modelo", string.Join(" · ", new[] { asset.Brand, asset.Model }.Where(x => !string.IsNullOrEmpty(x))))
+                        @Fact("Número de serie", asset.Serial)
+                        @Fact("Categoría", asset.ParentCategory is null ? asset.Category : $"{asset.ParentCategory} › {asset.Category}")
+                        @Fact("Empresa propietaria actual", asset.OwnerCompany)
+                        @Fact("Empresa usuaria actual", asset.UsingCompany)
+                        @Fact("Área actual", asset.Area)
+                        @Fact("Responsable actual", asset.Responsible ?? "Sin asignar · Libre")
+                        @Fact("Condición actual", Condition(asset.PhysicalCondition, asset.OperationalCondition, asset.ConditionAtUtc))
+                    </dl>
+                    @if (detail is not null) { <p class="ds-help">Frecuencia: @detail.Policy</p> }
+                    <div class="mnt-panel__actions">
+                        @if (detail is null) { <button type="button" class="btn btn-ghost" disabled="@busy" @onclick="ClearAsset">Cambiar activo</button> }
+                        @if (canWrite) { <button type="button" class="btn btn-ghost" disabled="@busy" @onclick="OpenPolicyAsync"><AppIcon Name="calendar-range" />Frecuencia del activo</button> }
+                    </div>
+                    @if (!asset.Eligible) { <p class="ds-error-text" role="alert">@asset.IneligibleReason</p> }
+                }
+                @if (field == "asset" && error is not null) { <p class="ds-error-text" role="alert">@error</p> }
+            </section>
+            @if (detail is { StartedDate: not null } ctx)
+            {
+                var (sourceText, sourceTone, sourceIcon) = ContextSource(ctx.ContextSource);
+                <section class="ds-card mnt-panel" aria-labelledby="mnt-context-title">
+                    <h2 id="mnt-context-title" class="mnt-panel__title">Contexto en la fecha del trabajo</h2>
+                    <p class="mnt-context__source"><span class="ds-badge mnt-badge--@sourceTone"><AppIcon Name="@sourceIcon" />@sourceText</span><span>al @MaintenanceUi.Date(ctx.ContextDate ?? ctx.StartedDate)</span></p>
+                    <dl class="mnt-facts">
+                        @Fact("Empresa propietaria", Known(ctx.ContextCompaniesKnown, ctx.ContextOwnerCompany, "Sin empresa registrada"))
+                        @Fact("Empresa usuaria", Known(ctx.ContextCompaniesKnown, ctx.ContextUsingCompany, "Sin empresa registrada"))
+                        @Fact("Área", Known(ctx.ContextCustodyKnown, ctx.ContextArea, "Sin área"))
+                        @Fact("Responsable", Known(ctx.ContextCustodyKnown, ctx.ContextResponsible, "Libre · sin responsable"))
+                        @Fact("Ubicación", ctx.ContextLocation ?? "Sin registro")
+                    </dl>
+                    @if (ctx.ContextNote is not null)
+                    {
+                        <p class="ds-help">@(ctx.ContextSource == MaintenanceContextSource.Manual ? "Justificación: " : "")@ctx.ContextNote</p>
+                    }
+                    @if (canWrite && ctx.Status != MaintenanceStatus.Cancelled)
+                    {
+                        <div class="mnt-panel__actions">
+                            <button type="button" class="btn @(ctx.ContextSource == MaintenanceContextSource.Insufficient ? "btn-secondary" : "btn-ghost")" disabled="@busy" @onclick="() => contextDetail = detail"><AppIcon Name="pencil" />@(ctx.ContextSource == MaintenanceContextSource.Insufficient ? "Completar contexto" : "Corregir contexto")</button>
+                        </div>
+                    }
+                </section>
+            }
+            @if (detail is not null)
+            {
+                <section class="ds-card mnt-panel" aria-labelledby="mnt-dates-title">
+                    <h2 id="mnt-dates-title" class="mnt-panel__title">Fechas</h2>
+                    <dl class="mnt-facts">
+                        @Fact("Programado", MaintenanceUi.Date(detail.ScheduledDate))
+                        @if (detail.RescheduleCount > 0) { @Fact("Fecha original", $"{MaintenanceUi.Date(detail.OriginalScheduledDate)} · {detail.RescheduleCount} {(detail.RescheduleCount == 1 ? "reprogramación" : "reprogramaciones")}") }
+                        @Fact("Inicio", MaintenanceUi.Date(detail.StartedDate))
+                        @Fact("Finalización", MaintenanceUi.Date(detail.CompletedDate))
+                        @if (detail.NextId is { } next) { <div><dt>Próximo preventivo</dt><dd><a href="@($"mantenimiento/{next}")">@detail.NextReference · @MaintenanceUi.Date(detail.NextScheduledDate)</a></dd></div> }
+                        @Fact("Gasto total", MaintenanceUi.Money(detail.TotalCost))
+                        @Fact("Registrado", $"{MaintenanceUi.Date(detail.CreatedAtUtc)} · {detail.CreatedBy}")
+                        @Fact("Última modificación", $"{MaintenanceUi.Date(detail.UpdatedAtUtc)} · {detail.UpdatedBy}")
+                    </dl>
+                </section>
+            }
+        </aside>
+
+        <div class="mnt-record__main">
+            <form class="ds-card mnt-panel" @onsubmit="SubmitAsync" @onsubmit:preventDefault @oninput="MarkDirty" @onchange="MarkDirty" novalidate aria-labelledby="mnt-work-title">
+                <fieldset class="mnt-fieldset" disabled="@(!Editable || busy)">
+                    <legend id="mnt-work-title" class="mnt-panel__title">Trabajo</legend>
+                    @if (detail is null)
+                    {
+                        <div class="mnt-form-grid">
+                            <div class="ds-field">
+                                <label class="ds-label" for="mnt-type">Tipo <span class="ds-required" aria-hidden="true">*</span></label>
+                                <select id="mnt-type" class="ds-select" @bind="newType" @bind:after="CheckRepeatedAsync">
+                                    @foreach (var t in Enum.GetValues<MaintenanceType>()) { <option value="@t">@MaintenanceSchedule.Label(t)</option> }
+                                </select>
+                            </div>
+                        </div>
+                    }
+                    <div class="mnt-form-grid">
+                        @if (ShowStarted)
+                        {
+                            <div class="ds-field">
+                                <label class="ds-label" for="mnt-started">Fecha de inicio <span class="ds-required" aria-hidden="true">*</span></label>
+                                <input id="mnt-started" class="ds-input" type="date" min="2000-01-01" max="@MaintenanceUi.Iso(Service.Today)" @bind="startedDate" @bind:after="CheckRepeatedAsync" aria-invalid="@Invalid("started")" aria-describedby="@($"{Described("started")} mnt-started-echo".Trim())" />
+                                <MaintenanceDateEcho Id="mnt-started-echo" Value="startedDate" />
+                                @FieldError("started")
+                            </div>
+                        }
+                        @if (ShowCompleted)
+                        {
+                            <div class="ds-field">
+                                <label class="ds-label" for="mnt-completed">Fecha de finalización <span class="ds-required" aria-hidden="true">*</span></label>
+                                <input id="mnt-completed" class="ds-input" type="date" min="2000-01-01" max="@MaintenanceUi.Iso(Service.Today)" @bind="completedDate" @bind:after="CompletedChangedAsync" aria-invalid="@Invalid("completed")" aria-describedby="@($"{Described("completed")} mnt-completed-echo".Trim())" />
+                                <MaintenanceDateEcho Id="mnt-completed-echo" Value="completedDate" />
+                                @FieldError("completed")
+                            </div>
+                        }
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-technician">Técnico responsable</label>
+                            <select id="mnt-technician" class="ds-select" @bind="technician" aria-invalid="@Invalid("technician")" aria-describedby="@Described("technician")">
+                                <option value="">Sin indicar</option>
+                                @foreach (var t in options?.Technicians ?? []) { <option value="@t.Id">@t.Name@(t.Context is null ? "" : $" · {t.Context}")</option> }
+                                @if (detail?.TechnicianId is { } tid && options?.Technicians.All(t => t.Id != tid) == true) { <option value="@tid">@detail.TechnicianName (inactivo)</option> }
+                            </select>
+                            @FieldError("technician")
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-provider">Proveedor externo <span class="mnt-optional">(opcional)</span></label>
+                            <input id="mnt-provider" class="ds-input" maxlength="200" @bind="form.ExternalProvider" />
+                        </div>
+                    </div>
+                    @TextArea("reason", "Motivo", form.Reason, v => form.Reason = v, 2)
+                    @if (detail?.InitialOperationalCondition is not null || detail?.InitialPhysicalCondition is not null)
+                    {
+                        <p class="mnt-current"><AppIcon Name="info" />Condición al iniciar: <strong>@Condition(detail.InitialPhysicalCondition, detail.InitialOperationalCondition, null)</strong></p>
+                    }
+                    @TextArea("diagnosis", "Diagnóstico inicial", form.Diagnosis, v => form.Diagnosis = v, 3, IsCorrective)
+                    @TextArea("work", "Trabajo realizado", form.WorkPerformed, v => form.WorkPerformed = v, 4, ShowCompleted)
+                    @TextArea("observations", "Observaciones", form.Observations, v => form.Observations = v, 2)
+                    @TextArea("recommendations", "Recomendaciones", form.Recommendations, v => form.Recommendations = v, 2)
+                </fieldset>
+
+                <fieldset class="mnt-fieldset mnt-checklist" disabled="@(!Editable || busy)">
+                    <legend class="mnt-panel__title">Lista de verificación</legend>
+                    @if (activities.Count == 0)
+                    {
+                        <p class="ds-help">@(detail is null ? (newType == MaintenanceType.Corrective ? "Un correctivo empieza sin actividades: agregue las que se realizaron." : "Al guardar se copia la lista configurada para la categoría del activo, si existe.") : "Este mantenimiento no tiene actividades. Puede agregar las que se realizaron.")</p>
+                    }
+                    else
+                    {
+                        <ol class="mnt-activities">
+                            @for (var i = 0; i < activities.Count; i++)
+                            {
+                                var a = activities[i];
+                                var index = i;
+                                <li @key="a.Key" class="@(a.Applies ? null : "is-na")">
+                                    <div class="mnt-activity__text">
+                                        @if (a.Id is null) { <label class="sr-only" for="@($"mnt-act-{index}")">Actividad @(index + 1)</label><input id="@($"mnt-act-{index}")" class="ds-input" maxlength="200" placeholder="Describa la actividad" @bind="a.Text" /> }
+                                        else { <strong>@a.Text</strong>@if (a.Template is not null) { <small>@a.Template</small> } }
+                                    </div>
+                                    <label class="ds-check mnt-activity__applies"><input type="checkbox" @bind="a.Applies" />Aplica</label>
+                                    <div class="mnt-activity__result">
+                                        <label class="sr-only" for="@($"mnt-act-result-{index}")">Resultado de la actividad @(index + 1)</label>
+                                        <select id="@($"mnt-act-result-{index}")" class="ds-select" disabled="@(!a.Applies)" @bind="a.Result">
+                                            @foreach (var r in Enum.GetValues<MaintenanceActivityResult>()) { <option value="@r">@MaintenanceSchedule.Label(r)</option> }
+                                        </select>
+                                    </div>
+                                    <div class="mnt-activity__notes">
+                                        <label class="sr-only" for="@($"mnt-act-notes-{index}")">Observaciones de la actividad @(index + 1)</label>
+                                        <input id="@($"mnt-act-notes-{index}")" class="ds-input" maxlength="500" placeholder="Observaciones" @bind="a.Notes" />
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                    }
+                    @if (Editable) { <button type="button" class="btn btn-secondary" @onclick="AddActivity"><AppIcon Name="plus" />Agregar actividad</button> }
+                </fieldset>
+
+                @if (ShowCompleted)
+                {
+                    <fieldset class="mnt-fieldset" disabled="@(!Editable || busy)">
+                        <legend class="mnt-panel__title">Condición final</legend>
+                        <datalist id="mnt-conditions">@foreach (var c in options?.Conditions ?? []) { <option value="@c"></option> }</datalist>
+                        <div class="mnt-form-grid">
+                            <div class="ds-field">
+                                <label class="ds-label" for="mnt-final-physical">Condición física <span class="mnt-optional">(opcional)</span></label>
+                                <input id="mnt-final-physical" class="ds-input" list="mnt-conditions" maxlength="200" @bind="form.FinalPhysicalCondition" @bind:event="oninput" @bind:after="ConditionDefaults" aria-invalid="@Invalid("finalPhysical")" aria-describedby="@Described("finalPhysical")" />
+                                @FieldError("finalPhysical")
+                            </div>
+                            <div class="ds-field">
+                                <label class="ds-label" for="mnt-final-operational">Condición operativa <span class="ds-required" aria-hidden="true">*</span></label>
+                                <input id="mnt-final-operational" class="ds-input" list="mnt-conditions" maxlength="200" @bind="form.FinalOperationalCondition" @bind:event="oninput" @bind:after="ConditionDefaults" aria-invalid="@Invalid("finalOperational")" aria-describedby="@Described("finalOperational")" />
+                                @FieldError("finalOperational")
+                            </div>
+                        </div>
+                        <p class="ds-help">La condición final se guarda siempre en este mantenimiento.</p>
+                        @if (!correcting)
+                        {
+                            @if (EffectiveType != MaintenanceType.Preventive)
+                            {
+                                <label class="ds-check"><input type="checkbox" @bind="countsAsPreventive" />Este trabajo cumple el preventivo del activo</label>
+                                <p class="ds-help mnt-check-help">Solo si lo declara: el preventivo pendiente pasa a la próxima fecha según la frecuencia.</p>
+                            }
+                            <label class="ds-check"><input type="checkbox" checked="@updateCondition" disabled="@(NewerInspection is not null)" @onchange="e => { updateCondition = (bool)e.Value!; conditionTouched = true; }" />Actualizar la condición actual del activo</label>
+                            <p class="ds-help mnt-check-help" id="mnt-update-condition-help">
+                                @if (NewerInspection is { } newer) { <span>El activo tiene una inspección posterior (@MaintenanceUi.Date(newer)); la condición final queda solo en este mantenimiento.</span> }
+                                else { <span>Crea una inspección firmada por el técnico con ambas condiciones. No cambia la disponibilidad ni la asignación.</span> }
+                            </p>
+                            @FieldError("updateCondition")
+                        }
+                    </fieldset>
+                }
+
+                @if (correcting)
+                {
+                    <div class="ds-field mnt-correction">
+                        <label class="ds-label" for="mnt-correction-reason">Motivo de la corrección <span class="ds-required" aria-hidden="true">*</span></label>
+                        <textarea id="mnt-correction-reason" class="ds-textarea" rows="2" maxlength="1000" @bind="correctionReason" aria-invalid="@Invalid("reason")" aria-describedby="@Described("reason")"></textarea>
+                        @FieldError("reason")
+                    </div>
+                }
+                @if (error is not null && field is null or "type") { <p id="mnt-form-error" class="ds-error-text mnt-form-error" role="alert" tabindex="-1">@error</p> }
+                @if (repeated.Count > 0 && (detail is null || completing))
+                {
+                    <section class="ds-alert ds-alert--warning mnt-repeated" aria-labelledby="mnt-repeated-title">
+                        <AppIcon Name="triangle-alert" />
+                        <div>
+                            <p id="mnt-repeated-title" role="status"><strong>@(repeated.Count == 1 ? "Ya hay un mantenimiento completado" : $"Ya hay {repeated.Count} mantenimientos completados") del mismo tipo en esa fecha.</strong> Compruebe que no sea el mismo trabajo antes de guardar.</p>
+                            <ul class="mnt-repeated__list">
+                                @foreach (var r in repeated)
+                                {
+                                    <li @key="r.Id">
+                                        <a class="mnt-link" href="@($"mantenimiento/{r.Id}")" target="_blank" rel="noopener">@r.Reference<span class="sr-only"> (se abre en otra pestaña)</span></a>
+                                        <span>@MaintenanceSchedule.Label(EffectiveType) · @(r.StartedDate == r.CompletedDate ? MaintenanceUi.Date(r.CompletedDate) : $"{MaintenanceUi.Date(r.StartedDate)} al {MaintenanceUi.Date(r.CompletedDate)}")@(r.Technician is null ? "" : $" · {r.Technician}")</span>
+                                        @if (r.WorkPerformed is { } work) { <span class="mnt-repeated__work">@(work.Length > 160 ? work[..160].TrimEnd() + "…" : work)</span> }
+                                    </li>
+                                }
+                            </ul>
+                            <label class="ds-check"><input id="mnt-duplicate" type="checkbox" @bind="additionalWork" aria-invalid="@Invalid("duplicate")" aria-describedby="@Described("duplicate")" />Es un trabajo adicional distinto; registrarlo igualmente</label>
+                            @FieldError("duplicate")
+                        </div>
+                    </section>
+                }
+                @if (Editable)
+                {
+                    <div class="ds-savebar mnt-savebar">
+                        <p class="ds-savebar__status @(dirty ? "is-dirty" : null)" role="status">@(dirty ? "Cambios sin guardar" : detail is null ? "" : "Sin cambios pendientes")</p>
+                        @if (correcting)
+                        {
+                            <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="CancelCorrectionAsync">Descartar corrección</button>
+                            <button type="submit" class="btn btn-primary" disabled="@busy" @onclick="() => intent = Intent.Correct"><AppIcon Name="save" />@(busy ? "Guardando…" : "Guardar corrección")</button>
+                        }
+                        else if (detail is null)
+                        {
+                            <label class="ds-check mnt-savebar__check"><input type="checkbox" @bind="completeNow" @bind:after="CompleteNowChanged" />Ya está terminado</label>
+                            <button type="submit" class="btn btn-primary" disabled="@busy" @onclick="() => intent = Intent.Register"><AppIcon Name="save" />@(busy ? "Guardando…" : completeNow ? "Registrar completado" : "Registrar en proceso")</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="btn btn-secondary" disabled="@busy" @onclick="() => intent = Intent.Save"><AppIcon Name="save" />Guardar avance</button>
+                            @if (!completing)
+                            {
+                                <button type="button" class="btn btn-primary" disabled="@busy" @onclick="BeginCompletion"><AppIcon Name="circle-check" />Registrar realizado</button>
+                            }
+                            else
+                            {
+                                <button type="submit" class="btn btn-primary" disabled="@busy" @onclick="() => intent = Intent.Complete"><AppIcon Name="circle-check" />@(busy ? "Guardando…" : "Confirmar realizado")</button>
+                            }
+                        }
+                    </div>
+                }
+            </form>
+
+            @if (detail is not null)
+            {
+                <MaintenanceCostsPanel Detail="detail" CanWrite="@(canWrite && detail.Status != MaintenanceStatus.Cancelled)" Changed="ReloadAsync" />
+                <MaintenanceEvidencePanel Detail="detail" CanWrite="@(canWrite && detail.Status != MaintenanceStatus.Cancelled)" Enabled="Attachments.Enabled" Changed="ReloadAsync" />
+                <section class="ds-card mnt-panel" aria-labelledby="mnt-history-title">
+                    <h2 id="mnt-history-title" class="mnt-panel__title">Historial de cambios</h2>
+                    <ol class="mnt-events">
+                        @foreach (var e in detail.History)
+                        {
+                            <li @key="e.Id">
+                                <p class="mnt-events__head"><strong>@e.Action</strong><span>@MaintenanceUi.Date(e.AtUtc) · @e.Actor</span></p>
+                                @if (!string.IsNullOrEmpty(e.Note)) { <p class="mnt-events__note">Motivo: @e.Note</p> }
+                                @if (e.Changes.Count > 0)
+                                {
+                                    <details class="mnt-events__changes">
+                                        <summary>@e.Changes.Count @(e.Changes.Count == 1 ? "campo modificado" : "campos modificados")</summary>
+                                        <table>
+                                            <thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead>
+                                            <tbody>@foreach (var c in e.Changes) { <tr><th scope="row">@c.Field</th><td>@(c.Before ?? "—")</td><td>@(c.After ?? "—")</td></tr> }</tbody>
+                                        </table>
+                                    </details>
+                                }
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+<MaintenanceActionDialog Request="action" Technicians="@(options?.Technicians ?? [])" OnClose="() => action = null" OnDone="ActionDoneAsync" />
+<MaintenancePolicyDialog Row="policy" Frequencies="frequencies" Templates="templates" OnClose="() => policy = null" OnDone="PolicyDoneAsync" />
+<MaintenanceContextDialog Detail="contextDetail" Options="options" OnClose="() => contextDetail = null" OnDone="ContextDoneAsync" />
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery(Name = "equipo")] public Guid? EquipmentId { get; set; }
+    [SupplyParameterFromQuery(Name = "completar")] public int? Complete { get; set; }
+
+    private enum Intent { Save, Complete, Register, Correct }
+
+    private sealed class ActivityRow
+    {
+        public Guid Key { get; } = Guid.NewGuid();
+        public Guid? Id { get; init; }
+        public string Text { get; set; } = "";
+        public string? Template { get; init; }
+        public bool Applies { get; set; } = true;
+        public MaintenanceActivityResult Result { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    private MaintenanceDetail? detail;
+    private MaintenanceAssetInfo? asset;
+    private MaintenanceOptions? options;
+    private MaintenanceDetailsInput form = new();
+    private List<ActivityRow> activities = [];
+    private List<MaintenanceAssetOption> assetOptions = [];
+    private IReadOnlyList<FrequencyItem> frequencies = [];
+    private IReadOnlyList<TemplateView> templates = [];
+    private PolicyRow? policy;
+    private MaintenanceActionRequest? action;
+    private MaintenanceDetail? contextDetail;
+
+    private static string Known(bool known, string? value, string none) => known ? value ?? none : MaintenanceQueries.UnknownContext;
+
+    private static (string Text, string Tone, string Icon) ContextSource(MaintenanceContextSource source) => source switch
+    {
+        MaintenanceContextSource.Records => ("Registros del sistema", "success", "circle-check"),
+        MaintenanceContextSource.Insufficient => ("Información insuficiente", "warning", "triangle-alert"),
+        MaintenanceContextSource.Manual => ("Completado manualmente", "primary", "pencil"),
+        _ => ("Datos actuales", "neutral", "info")
+    };
+
+    private async Task ContextDoneAsync(string message)
+    {
+        contextDetail = null;
+        await ActionDoneAsync(message);
+    }
+    private MaintenanceType newType = MaintenanceType.Corrective;
+    private DateOnly? startedDate, completedDate;
+    private Guid? technician;
+    private bool ready, canWrite, busy, dirty, completing, correcting, completeNow, countsAsPreventive, updateCondition, conditionTouched, searching, focusNotice, focusError;
+    private string? loadError, error, field, notice, correctionReason;
+    private string assetSearch = "";
+    private Guid requestId = Guid.NewGuid();
+    private Intent intent;
+    private Guid? loadedId;
+    private CancellationTokenSource? search;
+    private IJSObjectReference? ux;
+
+    private bool Editable => canWrite && (detail is null ? asset is not null : detail.Status is MaintenanceStatus.Pending or MaintenanceStatus.InProgress || correcting);
+    private bool ShowStarted => detail is null || correcting || (completing && detail.StartedDate is null);
+    private bool ShowCompleted => (detail is null && completeNow) || completing || correcting || detail is { Status: MaintenanceStatus.Completed };
+    private MaintenanceType EffectiveType => detail?.Type ?? newType;
+    private bool IsCorrective => EffectiveType == MaintenanceType.Corrective && ShowCompleted;
+
+    /// <summary>Date of an inspection newer than the completion date: the maintenance must never overwrite it.</summary>
+    private DateOnly? NewerInspection => asset?.ConditionAtUtc is { } at && completedDate is { } done && MaintenanceSchedule.LocalDate(at) > done
+        ? MaintenanceSchedule.LocalDate(at) : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!RendererInfo.IsInteractive) return;
+        if (ready && loadedId == Id) return;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loadError = null; ready = false; repeated = []; additionalWork = false;
+        try
+        {
+            canWrite = await Service.CanWriteAsync();
+            options ??= await Queries.OptionsAsync();
+            loadedId = Id;
+            if (Id is { } id)
+            {
+                await ReloadDetailAsync(id);
+                completing = Complete == 1 && canWrite && detail!.Status is MaintenanceStatus.Pending or MaintenanceStatus.InProgress;
+                if (completing) await BeginCompletion();
+            }
+            else
+            {
+                detail = null; asset = null; Fill(null);
+                startedDate = Service.Today;
+                if (EquipmentId is { } equipment) await ChooseAssetAsync(equipment);
+            }
+            dirty = false;
+            ready = true;
+            if (pendingNotice is not null && detail is not null) { notice = pendingNotice; pendingNotice = null; focusNotice = true; }
+        }
+        catch (InventoryValidationException ex) { loadError = ex.Message; }
+        catch (UnauthorizedAccessException) { loadError = "Su sesión no permite consultar el mantenimiento."; }
+        catch (Exception) { loadError = "No se pudo cargar el mantenimiento. Compruebe la conexión y reintente."; }
+    }
+
+    private async Task ReloadDetailAsync(Guid id, bool keepTyped = false)
+    {
+        detail = await Queries.DetailAsync(id);
+        asset = await Queries.AssetInfoAsync(detail.Asset.Id);
+        // Attaching evidence, adding a cost or another dialog refreshes the record: what is typed and not saved yet stays in the form.
+        if (keepTyped && dirty && detail.Status != MaintenanceStatus.Cancelled) return;
+        Fill(detail);
+        dirty = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (detail is null) return;
+        try { await ReloadDetailAsync(detail.Id, true); }
+        catch (Exception) { error = "No se pudo actualizar la vista. Recargue la página."; }
+    }
+
+    private void Fill(MaintenanceDetail? d)
+    {
+        form = new MaintenanceDetailsInput
+        {
+            TechnicianId = d?.TechnicianId, ExternalProvider = d?.ExternalProvider, Reason = d?.Reason, Diagnosis = d?.Diagnosis,
+            WorkPerformed = d?.WorkPerformed, Observations = d?.Observations, Recommendations = d?.Recommendations,
+            FinalPhysicalCondition = d?.FinalPhysicalCondition, FinalOperationalCondition = d?.FinalOperationalCondition
+        };
+        technician = d?.TechnicianId;
+        activities = d?.Activities.OrderBy(a => a.Position).Select(a => new ActivityRow
+        {
+            Id = a.Id, Text = a.Text, Template = a.TemplateName, Applies = a.Applies, Result = a.Result, Notes = a.Notes
+        }).ToList() ?? [];
+        startedDate = d?.StartedDate ?? (d is null ? Service.Today : null);
+        completedDate = d?.CompletedDate;
+        countsAsPreventive = d?.CountsAsPreventive ?? false;
+        conditionTouched = false;
+        ConditionDefaults();
+    }
+
+    /// <summary>Checked only with both final conditions, and never when a newer inspection exists.</summary>
+    private void ConditionDefaults()
+    {
+        if (NewerInspection is not null) { updateCondition = false; return; }
+        if (!conditionTouched)
+            updateCondition = !string.IsNullOrWhiteSpace(form.FinalPhysicalCondition) && !string.IsNullOrWhiteSpace(form.FinalOperationalCondition);
+    }
+
+    private void MarkDirty() => dirty = true;
+
+    private IReadOnlyList<CompletedMatch> repeated = [];
+    private bool additionalWork;
+    private int repeatedCheck;
+
+    /// <summary>Early warning only; the server repeats the check when saving. A different match asks for a new confirmation.</summary>
+    private async Task CheckRepeatedAsync()
+    {
+        var check = ++repeatedCheck;
+        IReadOnlyList<CompletedMatch> found = [];
+        var started = startedDate ?? detail?.StartedDate;
+        if (asset is not null && started is { } from && (detail is null || completing))
+        {
+            try { found = await Service.CheckRepeatedAsync(asset.Id, EffectiveType, from, detail is null && !completeNow ? null : completedDate, detail?.Id); }
+            catch (Exception) { return; }
+        }
+        if (check != repeatedCheck) return;
+        if (!found.Select(x => x.Id).SequenceEqual(repeated.Select(x => x.Id))) additionalWork = false;
+        repeated = found;
+        if (field == "duplicate" && repeated.Count == 0) error = field = null;
+    }
+
+    private Task CompletedChangedAsync()
+    {
+        ConditionDefaults();
+        return CheckRepeatedAsync();
+    }
+
+    private Task CompleteNowChanged()
+    {
+        if (completeNow) completedDate ??= Service.Today;
+        ConditionDefaults();
+        return CheckRepeatedAsync();
+    }
+
+    private Task BeginCompletion()
+    {
+        completing = true;
+        completedDate ??= Service.Today;
+        if (detail?.StartedDate is null) startedDate ??= Service.Today;
+        ConditionDefaults();
+        return CheckRepeatedAsync();
+    }
+
+    private void StartCorrection()
+    {
+        correcting = true; notice = null; error = field = null; correctionReason = null;
+        requestId = Guid.NewGuid();
+    }
+
+    private async Task CancelCorrectionAsync()
+    {
+        correcting = false; dirty = false; error = field = null;
+        if (detail is not null) Fill(detail);
+        await Task.CompletedTask;
+    }
+
+    private void AddActivity() { activities.Add(new ActivityRow()); dirty = true; }
+
+    private MaintenanceDetailsInput Details()
+    {
+        form.TechnicianId = technician;
+        form.Activities = activities.Where(a => a.Id is not null || !string.IsNullOrWhiteSpace(a.Text))
+            .Select(a => new MaintenanceActivityInput(a.Id, a.Text.Trim(), a.Applies, a.Applies ? a.Result : MaintenanceActivityResult.Pending, a.Notes)).ToList();
+        return form;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy) return;
+        error = field = null;
+        if (intent == Intent.Correct && (correctionReason?.Trim().Length ?? 0) < 5) { Fail("Toda corrección necesita un motivo (al menos 5 caracteres).", "reason"); return; }
+        if (detail is null && asset is null) { Fail("Elija el activo.", "asset"); return; }
+        busy = true;
+        try
+        {
+            MaintenanceResult result;
+            switch (intent)
+            {
+                case Intent.Register:
+                    result = await Service.RegisterAsync(new RegisterMaintenance(requestId, asset!.Id, newType, startedDate ?? Service.Today, Details(),
+                        completeNow, completeNow ? completedDate ?? Service.Today : null, countsAsPreventive && newType != MaintenanceType.Preventive, completeNow && updateCondition, additionalWork));
+                    dirty = false;
+                    pendingNotice = (completeNow ? "Mantenimiento registrado como completado." : "Mantenimiento registrado en proceso.") + Suffix(result);
+                    Navigation.NavigateTo($"mantenimiento/{result.MaintenanceId}");
+                    return;
+                case Intent.Save:
+                    result = await Service.SaveDetailsAsync(new SaveMaintenanceDetails(requestId, detail!.Id, detail.Revision, Details()));
+                    notice = "Avance guardado.";
+                    break;
+                case Intent.Complete:
+                    result = await Service.CompleteAsync(new CompleteMaintenance(requestId, detail!.Id, detail.Revision, Details(),
+                        detail.StartedDate is null ? startedDate : null, completedDate ?? Service.Today, countsAsPreventive && detail.Type != MaintenanceType.Preventive, updateCondition, additionalWork));
+                    completing = false;
+                    notice = "Mantenimiento registrado como realizado." + (updateCondition ? " La condición actual del activo se actualizó con una inspección vinculada." : "") + Suffix(result);
+                    break;
+                default:
+                    result = await Service.CorrectAsync(new CorrectMaintenance(requestId, detail!.Id, detail.Revision, Details(),
+                        startedDate ?? detail.StartedDate!.Value, completedDate ?? detail.CompletedDate!.Value, correctionReason!.Trim()));
+                    correcting = false;
+                    notice = "Corrección guardada. Los valores anteriores quedan en el historial de cambios." + Suffix(result);
+                    break;
+            }
+            requestId = Guid.NewGuid();
+            dirty = false; repeated = []; additionalWork = false;
+            await ReloadDetailAsync(result.MaintenanceId);
+            focusNotice = true;
+        }
+        catch (InventoryValidationException ex)
+        {
+            if (ex.Field == "duplicate") await CheckRepeatedAsync();
+            Fail(ex.Message, ex.Field);
+            requestId = Guid.NewGuid();
+        }
+        catch (UnauthorizedAccessException) { Fail("Su cuenta no puede modificar mantenimientos.", null); }
+        catch (Exception) { Fail("No se pudo guardar. Compruebe la conexión y vuelva a intentarlo; la misma solicitud no se duplicará.", null); }
+        finally { busy = false; }
+    }
+
+    private string? pendingNotice;
+    private static string Suffix(MaintenanceResult result) => result.Notice is null ? "" : " " + result.Notice;
+
+    private void Fail(string message, string? fieldName)
+    {
+        error = message;
+        field = (fieldName is "started" or "completed" or "technician" or "finalOperational" or "finalPhysical" or "updateCondition" or "reason" or "diagnosis" or "work" or "asset") || (fieldName == "duplicate" && repeated.Count > 0) ? fieldName : null;
+        if (field == "reason" && !correcting) field = "reasonText";
+        focusError = true;
+    }
+
+    private string? Invalid(string name) => field == name ? "true" : null;
+    private string? Described(string name) => field == name ? $"mnt-{name}-error" : null;
+
+    private RenderFragment FieldError(string name) => field == name && error is not null
+        ? @<p id="@($"mnt-{name}-error")" class="ds-error-text" role="alert">@error</p>
+        : @<text></text>;
+
+    private RenderFragment TextArea(string name, string label, string? value, Action<string?> set, int rows, bool required = false) =>
+        @<div class="ds-field">
+            <label class="ds-label" for="@($"mnt-{name}")">@($"{label} ")@if (required) { <span class="ds-required" aria-hidden="true">*</span> } else { <span class="mnt-optional">(opcional)</span> }</label>
+            <textarea id="@($"mnt-{name}")" class="ds-textarea" rows="@rows" maxlength="4000" value="@value" @onchange="e => set(e.Value as string)"
+                      aria-invalid="@Invalid(name == "reason" ? "reasonText" : name)" aria-describedby="@Described(name == "reason" ? "reasonText" : name)"></textarea>
+            @FieldError(name == "reason" ? "reasonText" : name)
+        </div>;
+
+    private static RenderFragment Fact(string label, string? value) =>
+        @<div><dt>@label</dt><dd>@(string.IsNullOrWhiteSpace(value) ? "—" : value)</dd></div>;
+
+    private static string Condition(string? physical, string? operational, DateTimeOffset? at)
+    {
+        var text = string.Join(" · ", new[] { physical, operational }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (text.Length == 0) return "Sin inspección registrada";
+        return at is null ? text : $"{text} ({MaintenanceUi.Date(MaintenanceSchedule.LocalDate(at.Value))})";
+    }
+
+    private async Task SearchAssetsAsync(ChangeEventArgs e)
+    {
+        assetSearch = e.Value as string ?? "";
+        search?.Cancel();
+        search = new CancellationTokenSource();
+        var token = search.Token;
+        if (assetSearch.Trim().Length < 2) { assetOptions = []; return; }
+        searching = true;
+        try
+        {
+            await Task.Delay(250, token);
+            assetOptions = (await Queries.SearchAssetsAsync(assetSearch, 12, token)).ToList();
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception) { assetOptions = []; }
+        searching = false;
+    }
+
+    private async Task ChooseAssetAsync(Guid id)
+    {
+        error = field = null;
+        try
+        {
+            asset = await Queries.AssetInfoAsync(id);
+            if (!asset.Eligible) { Fail(asset.IneligibleReason ?? MaintenanceEligibility.DraftMessage, "asset"); asset = null; return; }
+            assetOptions = []; assetSearch = "";
+            ConditionDefaults();
+            await CheckRepeatedAsync();
+        }
+        catch (InventoryValidationException ex) { Fail(ex.Message, "asset"); }
+    }
+
+    private void ClearAsset() { asset = null; repeated = []; additionalWork = false; requestId = Guid.NewGuid(); }
+
+    private void Act(MaintenanceAction kind)
+    {
+        if (detail is null) return;
+        notice = null;
+        action = new(kind, detail.Asset.Id, $"{detail.Asset.Code} · {detail.Asset.Name}", detail.Id, detail.Revision, detail.ScheduledDate, detail.Type, detail.Reference);
+    }
+
+    private async Task ActionDoneAsync(string message)
+    {
+        action = null;
+        notice = message;
+        await ReloadAsync();
+        focusNotice = true;
+    }
+
+    private async Task OpenPolicyAsync()
+    {
+        if (asset is null) return;
+        try
+        {
+            frequencies = await Config.FrequenciesAsync();
+            templates = await Config.TemplatesAsync();
+            policy = await Config.AssetPolicyAsync(asset.Id);
+        }
+        catch (Exception) { error = "No se pudo abrir la configuración del activo."; }
+    }
+
+    private async Task PolicyDoneAsync(string message)
+    {
+        policy = null;
+        notice = message;
+        await ReloadAsync();
+    }
+
+    private async Task BeforeNavigation(LocationChangingContext context)
+    {
+        if (!dirty) return;
+        ux ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/form-ux.js"]);
+        if (!await ux.InvokeAsync<bool>("confirmDiscard")) context.PreventNavigation();
+        else dirty = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusNotice && !focusError) return;
+        try
+        {
+            ux ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/form-ux.js"]);
+            var target = focusNotice ? "mnt-record-notice" : field switch
+            {
+                null => "mnt-form-error", "reasonText" => "mnt-reason", "reason" => "mnt-correction-reason", var other => $"mnt-{FieldInput(other)}"
+            };
+            focusNotice = focusError = false;
+            await ux.InvokeVoidAsync("focus", target);
+        }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private static string FieldInput(string name) => name switch
+    {
+        "finalOperational" => "final-operational", "finalPhysical" => "final-physical", "updateCondition" => "final-operational",
+        "asset" => "asset-search", _ => name
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        search?.Cancel();
+        try { if (ux is not null) await ux.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

@@ -1,0 +1,39 @@
+@* Mes y año: anterior/siguiente cruzan el año (diciembre ↔ enero); los selectores permiten saltar directamente. *@
+<div class="mnt-period" role="group" aria-label="@(YearOnly ? "Año" : "Mes y año")">
+    <button type="button" class="ds-icon-button" disabled="@Disabled" aria-label="@(YearOnly ? "Año anterior" : "Mes anterior")" title="@(YearOnly ? "Año anterior" : "Mes anterior")" @onclick="() => Move(-1)"><AppIcon Name="chevron-left" /></button>
+    @if (!YearOnly)
+    {
+        <label class="sr-only" for="@($"{Id}-month")">Mes</label>
+        <select id="@($"{Id}-month")" class="ds-select mnt-period__month" disabled="@Disabled" value="@Month" @onchange="e => Changed(Year, int.Parse((string)e.Value!))">
+            @for (var m = 1; m <= 12; m++) { <option value="@m">@MaintenanceUi.MonthName(m)</option> }
+        </select>
+    }
+    <label class="sr-only" for="@($"{Id}-year")">Año</label>
+    <select id="@($"{Id}-year")" class="ds-select mnt-period__year" disabled="@Disabled" value="@Year" @onchange="e => Changed(int.Parse((string)e.Value!), Month)">
+        @for (var y = Math.Max(2000, Math.Min(Year, Today.Year) - 6); y <= Math.Min(2100, Math.Max(Year, Today.Year) + 5); y++) { <option value="@y">@y</option> }
+    </select>
+    <button type="button" class="ds-icon-button" disabled="@Disabled" aria-label="@(YearOnly ? "Año siguiente" : "Mes siguiente")" title="@(YearOnly ? "Año siguiente" : "Mes siguiente")" @onclick="() => Move(1)"><AppIcon Name="chevron-right" /></button>
+    @if (Year != Today.Year || (!YearOnly && Month != Today.Month))
+    {
+        <button type="button" class="btn btn-ghost mnt-period__today" disabled="@Disabled" @onclick="() => Changed(Today.Year, Today.Month)">@(YearOnly ? "Año actual" : "Mes actual")</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Month { get; set; } = 1;
+    [Parameter] public bool YearOnly { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
+
+    private Task Move(int delta)
+    {
+        if (YearOnly) return Changed(Math.Clamp(Year + delta, 2000, 2100), Month);
+        var (y, m) = MaintenanceSchedule.Shift(Year, Month, delta);
+        return y is < 2000 or > 2100 ? Task.CompletedTask : Changed(y, m);
+    }
+
+    private Task Changed(int year, int month) => PeriodChanged.InvokeAsync((year, month));
+}

@@ -1,0 +1,307 @@
+@* Configuración sin código: qué categorías tienen mantenimiento periódico y cada cuánto, el catálogo de frecuencias
+   y las listas de verificación. Escriben Administrador y Sistemas; Consulta solo lee. *@
+@inject MaintenanceConfigurationService Config
+
+<section class="mnt-view" aria-labelledby="mnt-settings-title">
+    <div class="mnt-view__head">
+        <h2 id="mnt-settings-title" class="mnt-view__title">Configuración</h2>
+    </div>
+    <nav class="ds-tabs mnt-tabs-wrap" aria-label="Secciones de configuración">
+        <button type="button" class="ds-tab" aria-pressed="@(section == 0 ? "true" : "false")" @onclick="() => Switch(0)"><AppIcon Name="folder-tree" />Por categoría</button>
+        <button type="button" class="ds-tab" aria-pressed="@(section == 1 ? "true" : "false")" @onclick="() => Switch(1)"><AppIcon Name="calendar-range" />Frecuencias</button>
+        <button type="button" class="ds-tab" aria-pressed="@(section == 2 ? "true" : "false")" @onclick="() => Switch(2)"><AppIcon Name="clipboard-list" />Listas de verificación</button>
+    </nav>
+    @if (!CanWrite) { <p class="ds-help mnt-readonly"><AppIcon Name="info" />Su cuenta puede consultar la configuración, pero no modificarla.</p> }
+    @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (policies is null)
+    {
+        <div class="mnt-skeleton-list" aria-hidden="true">@for (var i = 0; i < 4; i++) { <span class="mnt-skeleton"></span> }</div>
+        <p class="sr-only" role="status">Cargando configuración…</p>
+    }
+    else if (section == 0)
+    {
+        <p class="ds-section__lead mnt-lead">Una subcategoría toma lo de su principal salvo que tenga su propia configuración. Cada activo puede tener la suya desde su ficha de mantenimiento.</p>
+        @if (policies.Count == 0)
+        {
+            <div class="ds-empty"><span class="ds-empty__icon"><AppIcon Name="folder" /></span><strong>Aún no hay categorías</strong><p>Créelas en «Categorías y fichas» para configurar su mantenimiento.</p></div>
+        }
+        else
+        {
+            <ul class="mnt-policies">
+                @foreach (var p in policies)
+                {
+                    <li @key="p.CategoryId" class="mnt-policy @(p.Parent is null ? null : "is-sub")">
+                        <div class="mnt-policy__name">
+                            <strong>@p.Name</strong>
+                            <small>@(p.Parent is null ? "Categoría" : $"Subcategoría de {p.Parent}") · @p.Assets @(p.Assets == 1 ? "activo" : "activos")</small>
+                        </div>
+                        <div class="mnt-policy__value">
+                            <span>@p.Effective.Describe()</span>
+                            <small>@(p.Own is null ? (p.Effective.Source == "Sin configurar" ? "Sin configurar" : $"Heredada de {p.Effective.Source.Replace("Categoría ", "")}") : "Propia")@(p.Effective.TemplateName is null ? "" : $" · Lista: {p.Effective.TemplateName}")</small>
+                        </div>
+                        <button type="button" class="btn btn-secondary" disabled="@(!CanWrite)" @onclick="() => { notice = null; policy = p; }"><AppIcon Name="pencil" />Configurar<span class="sr-only"> @p.Name</span></button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    else if (section == 1)
+    {
+        <div class="mnt-section-head">
+            <p class="ds-section__lead mnt-lead">Los nombres aparecen al configurar categorías y activos. Una frecuencia en uso se puede desactivar, no eliminar.</p>
+            <button type="button" class="btn btn-primary" disabled="@(!CanWrite)" @onclick="NewFrequency"><AppIcon Name="plus" />Nueva frecuencia</button>
+        </div>
+        <ul class="mnt-policies">
+            @foreach (var f in frequencies)
+            {
+                <li @key="f.Id" class="mnt-policy">
+                    <div class="mnt-policy__name"><strong>@f.Name</strong><small>@MaintenanceSchedule.Interval(f.IntervalValue, f.Unit)</small></div>
+                    <div class="mnt-policy__value">
+                        @if (f.IsActive) { <span class="ds-badge ds-badge--success">Activa</span> } else { <span class="ds-badge ds-badge--neutral">Inactiva</span> }
+                        <small>@(f.Uses == 0 ? "Sin uso" : $"En {f.Uses} {(f.Uses == 1 ? "configuración" : "configuraciones")}")</small>
+                    </div>
+                    <button type="button" class="btn btn-secondary" disabled="@(!CanWrite)" @onclick="() => EditFrequency(f)"><AppIcon Name="pencil" />Editar<span class="sr-only"> @f.Name</span></button>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="mnt-section-head">
+            <p class="ds-section__lead mnt-lead">Cada mantenimiento copia la lista al crearse: editarla después no cambia los registros anteriores.</p>
+            <button type="button" class="btn btn-primary" disabled="@(!CanWrite)" @onclick="NewTemplate"><AppIcon Name="plus" />Nueva lista</button>
+        </div>
+        @if (templates.Count == 0)
+        {
+            <div class="ds-empty"><span class="ds-empty__icon"><AppIcon Name="clipboard-list" /></span><strong>Aún no hay listas de verificación</strong><p>Cree una desde cero o a partir de una sugerencia, por ejemplo la de computadoras, y asígnela a sus categorías.</p></div>
+        }
+        else
+        {
+            <ul class="mnt-policies">
+                @foreach (var t in templates)
+                {
+                    <li @key="t.Id" class="mnt-policy">
+                        <div class="mnt-policy__name"><strong>@t.Name</strong><small>@t.Items.Count @(t.Items.Count == 1 ? "actividad" : "actividades")@(string.IsNullOrEmpty(t.Description) ? "" : $" · {t.Description}")</small></div>
+                        <div class="mnt-policy__value">
+                            @if (t.IsActive) { <span class="ds-badge ds-badge--success">Activa</span> } else { <span class="ds-badge ds-badge--neutral">Inactiva</span> }
+                            <small>@(t.Uses == 0 ? "Sin asignar" : $"Asignada en {t.Uses}")</small>
+                        </div>
+                        <button type="button" class="btn btn-secondary" disabled="@(!CanWrite)" @onclick="() => EditTemplate(t)"><AppIcon Name="pencil" />Editar<span class="sr-only"> @t.Name</span></button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+<MaintenancePolicyDialog Row="policy" Frequencies="frequencies" Templates="templates" OnClose="() => policy = null" OnDone="DoneAsync" />
+
+<MaintenanceDialog Id="mnt-frequency" Open="frequencyOpen" Title="@(frequencyRevision == 0 ? "Nueva frecuencia" : "Editar frecuencia")" OnClose="() => frequencyOpen = busy" OnSubmit="SaveFrequencyAsync">
+    <ChildContent>
+        <div class="ds-field">
+            <label class="ds-label" for="mnt-frequency-name">Nombre <span class="ds-required" aria-hidden="true">*</span></label>
+            <input id="mnt-frequency-name" class="ds-input" maxlength="60" required @bind="frequencyName" />
+        </div>
+        <div class="ds-grid-2">
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-frequency-value">Cada <span class="ds-required" aria-hidden="true">*</span></label>
+                <input id="mnt-frequency-value" class="ds-input" type="number" inputmode="numeric" min="1" max="3650" required @bind="frequencyValue" />
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-frequency-unit">Unidad</label>
+                <select id="mnt-frequency-unit" class="ds-select" @bind="frequencyUnit">
+                    <option value="@MaintenanceIntervalUnit.Months">Meses</option>
+                    <option value="@MaintenanceIntervalUnit.Days">Días</option>
+                </select>
+            </div>
+        </div>
+        <label class="ds-check"><input type="checkbox" @bind="frequencyActive" />Disponible para nuevas configuraciones</label>
+        @if (dialogError is not null) { <p class="ds-error-text" role="alert">@dialogError</p> }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="() => frequencyOpen = false">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@busy"><AppIcon Name="save" />@(busy ? "Guardando…" : "Guardar")</button>
+    </Footer>
+</MaintenanceDialog>
+
+<MaintenanceDialog Id="mnt-template" Wide Open="templateOpen" Title="@(templateRevision == 0 ? "Nueva lista de verificación" : "Editar lista de verificación")" OnClose="() => templateOpen = busy" OnSubmit="SaveTemplateAsync">
+    <ChildContent>
+        @if (templateRevision == 0)
+        {
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-template-suggestion">Empezar desde</label>
+                <select id="mnt-template-suggestion" class="ds-select" @onchange="UseSuggestion">
+                    <option value="">Una lista vacía</option>
+                    @foreach (var s in MaintenanceConfigurationService.Suggestions) { <option value="@s.Name">Sugerencia: @s.Name (@s.Items.Length)</option> }
+                </select>
+            </div>
+        }
+        <div class="ds-field">
+            <label class="ds-label" for="mnt-template-name">Nombre <span class="ds-required" aria-hidden="true">*</span></label>
+            <input id="mnt-template-name" class="ds-input" maxlength="100" required @bind="templateName" />
+        </div>
+        <div class="ds-field">
+            <label class="ds-label" for="mnt-template-description">Descripción <span class="mnt-optional">(opcional)</span></label>
+            <input id="mnt-template-description" class="ds-input" maxlength="400" @bind="templateDescription" />
+        </div>
+        <fieldset class="mnt-fieldset">
+            <legend class="ds-label">Actividades (@templateItems.Count)</legend>
+            <ol class="mnt-activities-edit">
+                @for (var i = 0; i < templateItems.Count; i++)
+                {
+                    var index = i;
+                    <li @key="templateItems[index].Key">
+                        <label class="sr-only" for="@($"mnt-template-item-{index}")">Actividad @(index + 1)</label>
+                        <input id="@($"mnt-template-item-{index}")" class="ds-input" maxlength="200" value="@templateItems[index].Text" @onchange="e => SetItem(index, e)" />
+                        <span class="mnt-activities-edit__tools">
+                            <button type="button" class="ds-icon-button ds-icon-button--ghost" disabled="@(index == 0)" aria-label="@($"Subir actividad {index + 1}")" title="Subir" @onclick="() => Move(index, -1)"><AppIcon Name="arrow-up" /></button>
+                            <button type="button" class="ds-icon-button ds-icon-button--ghost" disabled="@(index == templateItems.Count - 1)" aria-label="@($"Bajar actividad {index + 1}")" title="Bajar" @onclick="() => Move(index, 1)"><AppIcon Name="arrow-down" /></button>
+                            <button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="@($"Quitar actividad {index + 1}")" title="Quitar" @onclick="() => templateItems.RemoveAt(index)"><AppIcon Name="x" /></button>
+                        </span>
+                    </li>
+                }
+            </ol>
+            <button type="button" class="btn btn-secondary" disabled="@(templateItems.Count >= 60)" @onclick="AddItem"><AppIcon Name="plus" />Agregar actividad</button>
+        </fieldset>
+        <label class="ds-check"><input type="checkbox" @bind="templateActive" />Disponible para asignar</label>
+        @if (dialogError is not null) { <p class="ds-error-text" role="alert">@dialogError</p> }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="() => templateOpen = false">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@busy"><AppIcon Name="save" />@(busy ? "Guardando…" : "Guardar lista")</button>
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private sealed record ItemRow(Guid Key, Guid? Id, string Text);
+
+    private int section;
+    private IReadOnlyList<PolicyRow>? policies;
+    private IReadOnlyList<FrequencyItem> frequencies = [];
+    private IReadOnlyList<TemplateView> templates = [];
+    private PolicyRow? policy;
+    private string? notice, error, dialogError;
+    private bool busy, frequencyOpen, templateOpen;
+    private Guid requestId, editId;
+    private string frequencyName = "";
+    private int frequencyValue = 1, frequencyRevision;
+    private MaintenanceIntervalUnit frequencyUnit;
+    private bool frequencyActive = true;
+    private string templateName = "", templateDescription = "";
+    private bool templateActive = true;
+    private int templateRevision;
+    private List<ItemRow> templateItems = [];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            frequencies = await Config.FrequenciesAsync();
+            templates = await Config.TemplatesAsync();
+            policies = await Config.CategoryPoliciesAsync();
+        }
+        catch (Exception) { error = "No se pudo cargar la configuración. Compruebe la conexión y reintente."; }
+    }
+
+    private void Switch(int value) { section = value; notice = null; }
+
+    private async Task DoneAsync(string message)
+    {
+        policy = null;
+        notice = message;
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private void NewFrequency()
+    {
+        notice = dialogError = null; requestId = Guid.NewGuid(); editId = Guid.NewGuid();
+        frequencyName = ""; frequencyValue = 1; frequencyUnit = MaintenanceIntervalUnit.Months; frequencyActive = true; frequencyRevision = 0;
+        frequencyOpen = true;
+    }
+
+    private void EditFrequency(FrequencyItem f)
+    {
+        notice = dialogError = null; requestId = Guid.NewGuid(); editId = f.Id;
+        frequencyName = f.Name; frequencyValue = f.IntervalValue; frequencyUnit = f.Unit; frequencyActive = f.IsActive; frequencyRevision = f.Revision;
+        frequencyOpen = true;
+    }
+
+    private async Task SaveFrequencyAsync()
+    {
+        if (busy) return;
+        busy = true; dialogError = null;
+        try
+        {
+            await Config.SaveFrequencyAsync(new SaveFrequency(requestId, editId, frequencyRevision, frequencyName, frequencyValue, frequencyUnit, frequencyActive));
+            frequencyOpen = false;
+            notice = $"Frecuencia «{frequencyName.Trim()}» guardada.";
+            await LoadAsync();
+        }
+        catch (InventoryValidationException ex) { dialogError = ex.Message; requestId = Guid.NewGuid(); }
+        catch (Exception) { dialogError = "No se pudo guardar. Vuelva a intentarlo."; }
+        finally { busy = false; }
+    }
+
+    private void NewTemplate()
+    {
+        notice = dialogError = null; requestId = Guid.NewGuid(); editId = Guid.NewGuid();
+        templateName = templateDescription = ""; templateActive = true; templateRevision = 0;
+        templateItems = [new(Guid.NewGuid(), null, "")];
+        templateOpen = true;
+    }
+
+    private void EditTemplate(TemplateView t)
+    {
+        notice = dialogError = null; requestId = Guid.NewGuid(); editId = t.Id;
+        templateName = t.Name; templateDescription = t.Description ?? ""; templateActive = t.IsActive; templateRevision = t.Revision;
+        templateItems = t.Items.Select(i => new ItemRow(Guid.NewGuid(), i.Id, i.Text)).ToList();
+        templateOpen = true;
+    }
+
+    private void UseSuggestion(ChangeEventArgs e)
+    {
+        var suggestion = MaintenanceConfigurationService.Suggestions.FirstOrDefault(s => s.Name == e.Value as string);
+        if (suggestion.Items is null) return;
+        if (string.IsNullOrWhiteSpace(templateName)) templateName = suggestion.Name;
+        templateItems = suggestion.Items.Select(text => new ItemRow(Guid.NewGuid(), null, text)).ToList();
+    }
+
+    private void SetItem(int index, ChangeEventArgs e) => templateItems[index] = templateItems[index] with { Text = e.Value as string ?? "" };
+
+    private void AddItem() => templateItems.Add(new(Guid.NewGuid(), null, ""));
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        if (target < 0 || target >= templateItems.Count) return;
+        (templateItems[index], templateItems[target]) = (templateItems[target], templateItems[index]);
+    }
+
+    private async Task SaveTemplateAsync()
+    {
+        if (busy) return;
+        busy = true; dialogError = null;
+        try
+        {
+            await Config.SaveTemplateAsync(new SaveTemplate(requestId, editId, templateRevision, templateName, templateDescription, templateActive,
+                templateItems.Select(i => new TemplateItemInput(i.Id, i.Text)).ToList()));
+            templateOpen = false;
+            notice = $"Lista «{templateName.Trim()}» guardada. Los mantenimientos ya creados conservan su propia copia.";
+            await LoadAsync();
+        }
+        catch (InventoryValidationException ex) { dialogError = ex.Message; requestId = Guid.NewGuid(); }
+        catch (Exception) { dialogError = "No se pudo guardar. Vuelva a intentarlo."; }
+        finally { busy = false; }
+    }
+}

@@ -1,0 +1,90 @@
+@* Resumen general: indicadores del mes elegido que llevan a su lista, y gráficos del año. Todo respeta los filtros. *@
+@inject MaintenanceQueries Queries
+
+<section class="mnt-view" aria-labelledby="mnt-summary-title">
+    <div class="mnt-view__head">
+        <h2 id="mnt-summary-title" class="mnt-view__title">Resumen de @MaintenanceUi.Period(Year, Month)</h2>
+        <MonthNavigator Id="mnt-summary-period" Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
+    </div>
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (summary is null)
+    {
+        <div class="mnt-kpis" aria-hidden="true">@for (var i = 0; i < 6; i++) { <span class="mnt-kpi mnt-skeleton"></span> }</div>
+        <p class="sr-only" role="status">Cargando resumen…</p>
+    }
+    else
+    {
+        var s = summary.Current;
+        <p class="sr-only" role="status">@(loading ? "Actualizando resumen…" : "Resumen actualizado.")</p>
+        <div class="mnt-kpis" aria-busy="@(loading ? "true" : "false")">
+            @Kpi("Programados", s.Scheduled.ToString(), "del mes", "calendar", new MaintenanceJump("mensual"))
+            @Kpi("Pendientes", s.Pending.ToString(), "por realizar en el mes", "rotate-ccw-clock", new MaintenanceJump("mensual", MaintenanceStatusFilter.Pending))
+            @Kpi("En proceso", summary.InProgressAll.ToString(), "iniciados, de cualquier mes", "wrench", new MaintenanceJump("historial", MaintenanceStatusFilter.InProgress, AllDates: true))
+            @Kpi("Completados", s.Completed.ToString(), "del mes", "circle-check", new MaintenanceJump("mensual", MaintenanceStatusFilter.Completed))
+            @Kpi("Vencidos", summary.OverdueAll.ToString(), "pendientes con fecha pasada", "triangle-alert", new MaintenanceJump("historial", MaintenanceStatusFilter.Overdue, AllDates: true), summary.OverdueAll > 0 ? "danger" : null)
+            @Kpi("Sin planificación", summary.Unplanned.ToString(), "activos sin preventivo abierto", "calendar-range", new MaintenanceJump("mensual", Scope: MaintenanceListScope.Unplanned), summary.Unplanned > 0 ? "warning" : null)
+            @Kpi("Cumplimiento", MaintenanceUi.Percent(s.Compliance), s.Compliance is null ? "sin programados en el mes" : $"{s.Completed} de {s.Scheduled - s.Cancelled} realizados", "list-checks", new MaintenanceJump("mensual"))
+            @Kpi("Gasto del mes", MaintenanceUi.Money(s.Cost), "completados en el mes", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed))
+            @Kpi($"Gasto {Year}", MaintenanceUi.Money(summary.YearCost), "acumulado del año", "banknote", new MaintenanceJump("historial", MaintenanceStatusFilter.Completed, WholeYear: true))
+        </div>
+
+        <div class="mnt-charts">
+            <MaintenanceBarChart Id="mnt-chart-year" Title="@($"Distribución anual {Year}")" ValueLegend="Completados" TrackLegend="Programados"
+                                 ValueHeader="Completados de programados" Empty="No hay mantenimientos programados en el año con estos filtros."
+                                 Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Completed, $"{m.Stats.Completed} de {m.Stats.Scheduled - m.Stats.Cancelled}", m.Stats.Scheduled - m.Stats.Cancelled, MaintenanceUi.MonthName(m.Month))).ToList()" />
+            <MaintenanceBarChart Id="mnt-chart-compliance" Title="Cumplimiento mensual" Max="100" Note="Porcentaje de programados que se completaron." ValueHeader="Cumplimiento"
+                                 AxisFormat="@(v => $"{v:0} %")" Empty="Aún no hay meses con programación."
+                                 Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Compliance, MaintenanceUi.Percent(m.Stats.Compliance), null, MaintenanceUi.MonthName(m.Month))).ToList()" />
+            <MaintenanceBarChart Id="mnt-chart-cost" Title="Gastos mensuales" Note="Bolivianos, por fecha de realización." ValueHeader="Gasto"
+                                 AxisFormat="@(v => MaintenanceUi.Number(Math.Round(v)))" Empty="No hay gastos registrados en el año."
+                                 Bars="@summary.Months.Select(m => new MaintenanceBarChart.Bar(MaintenanceUi.ShortMonths[m.Month - 1], m.Stats.Cost, MaintenanceUi.Money(m.Stats.Cost), null, MaintenanceUi.MonthName(m.Month))).ToList()" />
+            <MaintenanceBarChart Id="mnt-chart-company" Title="Cumplimiento por empresa propietaria" Horizontal ValueLegend="Completados" TrackLegend="Programados"
+                                 CategoryHeader="Empresa" ValueHeader="Completados de programados" Empty="No hay mantenimientos programados en el año."
+                                 Bars="@summary.ByCompany.Select(c => new MaintenanceBarChart.Bar(c.Label, c.Secondary, $"{c.Secondary:0} de {c.Value:0} · {MaintenanceUi.Percent(MaintenanceSchedule.Compliance((int)(c.Secondary ?? 0), (int)c.Value))}", c.Value)).ToList()" />
+            <MaintenanceBarChart Id="mnt-chart-type" Title="Mantenimientos por tipo" Horizontal Note="@($"Programados y registrados en {Year}, sin cancelados.")"
+                                 CategoryHeader="Tipo" ValueHeader="Cantidad" Empty="No hay mantenimientos en el año."
+                                 Bars="@summary.ByType.Select(t => new MaintenanceBarChart.Bar(t.Label, t.Value, MaintenanceUi.Number(t.Value))).ToList()" />
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Month { get; set; }
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
+    [Parameter] public EventCallback<MaintenanceJump> Jump { get; set; }
+
+    private MaintenanceSummary? summary;
+    private string? error;
+    private bool loading;
+    private (int, int, MaintenanceFilter, int)? loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Year, Month, Filter, Version);
+        if (loaded == key) return;
+        loaded = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try { summary = await Queries.SummaryAsync(Year, Month, Filter with { Status = null }); }
+        catch (InventoryValidationException ex) { error = ex.Message; }
+        catch (Exception) { error = "No se pudo cargar el resumen. Compruebe la conexión y reintente."; }
+        finally { loading = false; }
+    }
+
+    private RenderFragment Kpi(string label, string value, string hint, string icon, MaintenanceJump jump, string? tone = null) =>
+        @<button type="button" class="mnt-kpi @(tone is null ? null : $"mnt-kpi--{tone}")" disabled="@loading" @onclick="() => Jump.InvokeAsync(jump)">
+            <span class="mnt-kpi__label"><AppIcon Name="@icon" />@label</span>
+            <strong class="mnt-kpi__value">@value</strong>
+            <span class="mnt-kpi__hint">@hint<span class="sr-only">. Ver detalle.</span></span>
+        </button>;
+}

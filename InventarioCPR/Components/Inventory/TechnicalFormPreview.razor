@@ -325,6 +325,7 @@
                     else if (detailTab == 2) { <h3>Condición y ubicación</h3><dl class="inventory-workbench__facts"><div><dt>Última persona que verificó</dt><dd>@(details.Input.Verifier ?? "Sin verificación")</dd></div></dl>@if(details.Assignment is not null){<AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />} }
                     else if (detailTab == 3) { <h3>Historial técnico</h3>@if (details.History.Count == 0) { <p>No hay revisiones ni observaciones registradas.</p> } else { <ul class="inventory-workbench__history">@foreach (var entry in details.History) { <li>@entry</li> }</ul> } }
                     else if (detailTab == 4) { <EquipmentPhotos @key="details.Id" EquipmentId="details.Id" Changed="PhotosChangedAsync" /> }
+                    else if (detailTab == 6) { <InventarioCPR.Components.Maintenance.AssetMaintenanceSection @key="details.Id" EquipmentId="details.Id" Code="@details.Input.Code" Name="@details.Input.Name" /> }
                     else if (details.Assignment is { } assignment)
                     {
                         <AssetAssignmentPanel @key="details.Id" EquipmentId="details.Id" Changed="AssignmentContextChangedAsync" />
@@ -532,7 +533,7 @@
 
 @code {
     private static readonly string[] tabLabels = ["Identificación", "Características", "Control y fotografías"];
-    private static readonly string[] detailLabels = ["Información general", "Características técnicas", "Condición y ubicación", "Historial técnico", "Fotografías", "Asignaciones"];
+    private static readonly string[] detailLabels = ["Información general", "Características técnicas", "Condición y ubicación", "Historial técnico", "Fotografías", "Asignaciones", "Mantenimiento"];
     private ElementReference formDialog;
     private ElementReference listPanel;
     private ElementReference detailPanel;
@@ -988,6 +989,7 @@
         2 => "Control",
         3 => "Historial",
         4 => "Fotografías",
+        6 => "Mantenimiento",
         _ => "Asignaciones"
     };
 

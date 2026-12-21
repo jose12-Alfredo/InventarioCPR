@@ -1,0 +1,184 @@
+@* Programación masiva: por empresa, categoría o subcategoría, área, o los activos elegidos. Siempre se revisa antes de guardar:
+   la vista previa dice qué se crea y por qué se omite cada activo (borrador, preventivo abierto, duplicado). *@
+@inject MaintenanceService Service
+
+<MaintenanceDialog Id="mnt-bulk" Open="Open" Wide Title="Programar mantenimientos" Subtitle="@Scope" OnClose="Close" OnSubmit="SubmitAsync">
+    <ChildContent>
+        @if (Open)
+        {
+            @if (EquipmentIds is null)
+            {
+                <fieldset class="mnt-fieldset" disabled="@busy">
+                    <legend class="ds-label">Activos a programar</legend>
+                    <p class="ds-help">Se combinan entre sí. Solo se incluyen activos definitivos, libres u ocupados.</p>
+                    <div class="mnt-form-grid">
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-bulk-owner">Empresa propietaria</label>
+                            <select id="mnt-bulk-owner" class="ds-select" value="@(owner?.ToString() ?? "")" @onchange="e => Change(() => owner = Parse(e))">
+                                <option value="">Todas</option>
+                                @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name</option> }
+                            </select>
+                        </div>
+                        <div class="ds-field">
+                            <span id="mnt-bulk-category-label" class="ds-label">Categoría o subcategoría</span>
+                            <CategoryPicker Id="mnt-bulk-category" LabelId="mnt-bulk-category-label" Items="Categories" Mode="CategoryPickerMode.Filter"
+                                            Value="@(category?.ToString() ?? "")" ValueChanged="v => Change(() => category = Guid.TryParse(v, out var id) ? id : null)" />
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-bulk-area">Área</label>
+                            <select id="mnt-bulk-area" class="ds-select" value="@(area?.ToString() ?? "")" @onchange="e => Change(() => area = Parse(e))">
+                                <option value="">Todas</option>
+                                @foreach (var a in Options?.Areas ?? []) { <option value="@a.Id">@a.Name</option> }
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+            }
+            <fieldset class="mnt-fieldset" disabled="@busy">
+                <legend class="ds-label">Mantenimiento</legend>
+                <div class="mnt-form-grid">
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-bulk-type">Tipo</label>
+                        <select id="mnt-bulk-type" class="ds-select" value="@type" @onchange="e => Change(() => type = Enum.Parse<MaintenanceType>((string)e.Value!))">
+                            @foreach (var t in Enum.GetValues<MaintenanceType>()) { <option value="@t">@MaintenanceSchedule.Label(t)</option> }
+                        </select>
+                    </div>
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-bulk-mode">Fecha</label>
+                        <select id="mnt-bulk-mode" class="ds-select" value="@mode" @onchange="e => Change(() => mode = Enum.Parse<BulkDateMode>((string)e.Value!))">
+                            <option value="@BulkDateMode.Fixed">La misma fecha para todos</option>
+                            <option value="@BulkDateMode.FromLastPreventive">Según el último preventivo y su frecuencia</option>
+                        </select>
+                    </div>
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-bulk-date">@(mode == BulkDateMode.Fixed ? "Fecha programada" : "Fecha si no hay preventivo anterior") <span class="ds-required" aria-hidden="true">*</span></label>
+                        <input id="mnt-bulk-date" class="ds-input" type="date" min="2000-01-01" max="2100-12-31" required value="@MaintenanceUi.Iso(date)"
+                               aria-describedby="mnt-bulk-date-echo" @onchange="e => Change(() => { if (DateOnly.TryParse((string?)e.Value, System.Globalization.CultureInfo.InvariantCulture, out var d)) date = d; })" />
+                        <MaintenanceDateEcho Id="mnt-bulk-date-echo" Value="date" />
+                    </div>
+                </div>
+                @if (mode == BulkDateMode.FromLastPreventive)
+                {
+                    <p class="ds-help">Cada activo toma su último preventivo realizado y la frecuencia de su categoría o la propia. No se inventan fechas: sin preventivo anterior se usa la fecha indicada.</p>
+                }
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-bulk-reason">Motivo <span class="mnt-optional">(opcional)</span></label>
+                    <input id="mnt-bulk-reason" class="ds-input" maxlength="1000" @bind="reason" />
+                </div>
+            </fieldset>
+
+            @if (preview is not null)
+            {
+                <section class="mnt-preview" aria-labelledby="mnt-bulk-preview-title">
+                    <h3 id="mnt-bulk-preview-title" class="mnt-subtitle">Vista previa</h3>
+                    <p id="mnt-bulk-summary" class="mnt-preview__summary" role="status" tabindex="-1">
+                        <span class="ds-badge ds-badge--success"><AppIcon Name="circle-check" />@preview.Create @(preview.Create == 1 ? "se programará" : "se programarán")</span>
+                        @if (preview.Skip > 0) { <span class="ds-badge ds-badge--neutral"><AppIcon Name="ban" />@preview.Skip @(preview.Skip == 1 ? "se omite" : "se omiten")</span> }
+                    </p>
+                    @if (preview.Truncated) { <div class="ds-alert ds-alert--warning"><AppIcon Name="triangle-alert" /><div><p>Coinciden más de @MaintenanceService.MaxBulk activos. Acote la selección con empresa, categoría o área.</p></div></div> }
+                    @if (preview.Items.Count == 0)
+                    {
+                        <p class="ds-help">Ningún activo definitivo coincide con esta selección.</p>
+                    }
+                    else
+                    {
+                        <ul class="mnt-preview__list">
+                            @foreach (var item in preview.Items.OrderBy(i => i.WillCreate ? 0 : 1).Take(shown))
+                            {
+                                <li class="@(item.WillCreate ? null : "is-skipped")">
+                                    <span class="mnt-preview__asset"><span class="mnt-code">@item.Code</span> @item.Name<small>@item.Category</small></span>
+                                    <span class="mnt-preview__result">@(item.WillCreate ? MaintenanceUi.Date(item.Date) : item.SkipReason)</span>
+                                </li>
+                            }
+                        </ul>
+                        @if (preview.Items.Count > shown)
+                        {
+                            <button type="button" class="btn btn-ghost" @onclick="() => shown += 100">Mostrar 100 más (de @preview.Items.Count)</button>
+                        }
+                    }
+                </section>
+            }
+            @if (error is not null) { <p class="ds-error-text" role="alert">@error</p> }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="Close">Cancelar</button>
+        @if (preview is null)
+        {
+            <button type="submit" class="btn btn-primary" disabled="@busy"><AppIcon Name="eye" />@(busy ? "Revisando…" : "Revisar")</button>
+        }
+        else
+        {
+            <button type="submit" class="btn btn-primary" disabled="@(busy || preview.Create == 0)"><AppIcon Name="calendar" />@(busy ? "Programando…" : preview.Create == 0 ? "Nada que programar" : $"Programar {preview.Create}")</button>
+        }
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public IReadOnlyList<Guid>? EquipmentIds { get; set; }
+    [Parameter] public DateOnly? Date { get; set; }
+    [Parameter] public MaintenanceOptions? Options { get; set; }
+    [Parameter] public IReadOnlyList<CategoryItem> Categories { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnDone { get; set; }
+
+    private bool wasOpen, busy;
+    private Guid requestId;
+    private Guid? owner, category, area;
+    private MaintenanceType type;
+    private BulkDateMode mode;
+    private DateOnly date;
+    private string? reason, error;
+    private BulkPreview? preview;
+    private int shown = 100;
+
+    private string Scope => EquipmentIds is { } ids ? $"{ids.Count} {(ids.Count == 1 ? "activo seleccionado" : "activos seleccionados")}" : "Por empresa, categoría o área";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !wasOpen)
+        {
+            owner = Filter.OwnerCompanyId; category = Filter.CategoryId; area = Filter.AreaId;
+            type = MaintenanceType.Preventive; mode = BulkDateMode.Fixed; date = Date ?? Service.Today;
+            reason = error = null; preview = null; shown = 100; busy = false;
+            requestId = Guid.NewGuid();
+        }
+        wasOpen = Open;
+    }
+
+    private static Guid? Parse(ChangeEventArgs e) => Guid.TryParse(e.Value as string, out var id) ? id : null;
+
+    /// <summary>Any change discards the preview: what is saved is always what was reviewed.</summary>
+    private void Change(Action apply)
+    {
+        apply();
+        preview = null;
+        error = null;
+        requestId = Guid.NewGuid();
+    }
+
+    private BulkScheduleRequest Build() => new(requestId,
+        EquipmentIds is null ? new MaintenanceFilter(OwnerCompanyId: owner, CategoryId: category, AreaId: area) : new MaintenanceFilter(),
+        EquipmentIds, type, date, mode, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim());
+
+    private Task Close() => busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (busy) return;
+        busy = true; error = null;
+        try
+        {
+            if (preview is null) { preview = await Service.PreviewBulkAsync(Build()); shown = 100; return; }
+            var result = await Service.ScheduleBulkAsync(Build());
+            busy = false;
+            await OnDone.InvokeAsync($"Se programaron {result.Created} mantenimientos" + (result.Skipped > 0 ? $"; {result.Skipped} se omitieron." : "."));
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; requestId = Guid.NewGuid(); }
+        catch (UnauthorizedAccessException) { error = "Su cuenta no puede programar mantenimientos."; }
+        catch (Exception) { error = "No se pudo completar. Vuelva a intentarlo: la misma solicitud no duplica mantenimientos."; }
+        finally { busy = false; }
+    }
+}

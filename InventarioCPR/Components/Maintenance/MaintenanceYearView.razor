@@ -1,0 +1,124 @@
+@* Planificación anual: los doce meses con programados, completados, pendientes, vencidos, cumplimiento y gasto.
+   Cada mes abre su planificación mensual. Debajo, el calendario por activo con los preventivos proyectados. La programación masiva se revisa antes de guardar. *@
+@inject MaintenanceQueries Queries
+
+<section class="mnt-view" aria-labelledby="mnt-year-title">
+    <div class="mnt-view__head">
+        <h2 id="mnt-year-title" class="mnt-view__title">Planificación @Year</h2>
+        <div class="mnt-view__tools">
+            <MonthNavigator Id="mnt-year-period" YearOnly Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
+            @if (CanWrite) { <button type="button" class="btn btn-primary" @onclick="() => { notice = null; bulkOpen = true; }"><AppIcon Name="calendar" />Programación masiva</button> }
+        </div>
+    </div>
+    @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (months is null)
+    {
+        <div class="mnt-skeleton-list" aria-hidden="true">@for (var i = 0; i < 6; i++) { <span class="mnt-skeleton"></span> }</div>
+        <p class="sr-only" role="status">Cargando planificación anual…</p>
+    }
+    else
+    {
+        var totals = Total();
+        <p class="sr-only" role="status">@(loading ? "Actualizando…" : $"Año {Year}: {totals.Scheduled} programados, {totals.Completed} completados.")</p>
+        <ol class="mnt-year" aria-busy="@(loading ? "true" : "false")">
+            @foreach (var m in months)
+            {
+                var s = m.Stats;
+                var current = Year == Queries.Today.Year && m.Month == Queries.Today.Month;
+                <li class="@(current ? "is-current" : null)">
+                    <button type="button" class="mnt-month" @onclick="() => OpenMonth.InvokeAsync((Year, m.Month))">
+                        <span class="mnt-month__head">
+                            <strong>@MaintenanceUi.MonthName(m.Month)</strong>
+                            @if (current) { <span class="ds-badge ds-badge--primary">Mes actual</span> }
+                            <span class="mnt-month__pct">@MaintenanceUi.Percent(s.Compliance)<span class="sr-only"> de cumplimiento</span></span>
+                        </span>
+                        <span class="mnt-month__bar" aria-hidden="true"><span style="@($"width:{(s.Compliance ?? 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}%")"></span></span>
+                        <span class="mnt-month__data">
+                            <span><small>Programados</small>@s.Scheduled</span>
+                            <span><small>Completados</small>@s.Completed</span>
+                            <span><small>Pendientes</small>@(s.Pending + s.InProgress)</span>
+                            <span class="@(s.Overdue > 0 ? "is-danger" : null)"><small>Vencidos</small>@if (s.Overdue > 0) { <AppIcon Name="triangle-alert" /> }@s.Overdue</span>
+                            <span class="mnt-month__cost"><small>Gasto</small>@MaintenanceUi.Money(s.Cost)</span>
+                        </span>
+                        @if (Projected(m.Month) is > 0 and var projected) { <span class="mnt-month__projected"><AppIcon Name="circle-dashed" />@projected @(projected == 1 ? "proyectado" : "proyectados")</span> }
+                        <span class="sr-only">. Abrir la planificación de @MaintenanceUi.MonthName(m.Month).</span>
+                    </button>
+                </li>
+            }
+        </ol>
+        <dl class="mnt-stats mnt-stats--total" aria-label="@($"Totales de {Year}")">
+            <div><dt>Programados</dt><dd>@totals.Scheduled</dd></div>
+            <div><dt>Completados</dt><dd>@totals.Completed</dd></div>
+            <div><dt>Pendientes</dt><dd>@(totals.Pending + totals.InProgress)</dd></div>
+            <div class="@(totals.Overdue > 0 ? "is-danger" : null)"><dt>Vencidos</dt><dd>@totals.Overdue</dd></div>
+            <div><dt>Cumplimiento</dt><dd>@MaintenanceUi.Percent(totals.Compliance)</dd></div>
+            <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(totals.Cost)</dd></div>
+        </dl>
+    }
+    <MaintenanceYearPlan Year="Year" Filter="Filter" Version="Version" OpenUnplanned="OpenUnplanned" />
+</section>
+
+<MaintenanceBulkDialog Open="bulkOpen" Filter="Filter" Options="Options" Categories="Categories" Date="@(Year == Queries.Today.Year ? Queries.Today : new DateOnly(Year, 1, 1))"
+                       OnClose="() => bulkOpen = false" OnDone="BulkDoneAsync" />
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Month { get; set; }
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public MaintenanceOptions? Options { get; set; }
+    [Parameter] public IReadOnlyList<CategoryItem> Categories { get; set; } = [];
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> OpenMonth { get; set; }
+    [Parameter] public EventCallback OpenUnplanned { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private IReadOnlyList<MaintenanceMonthStats>? months;
+    private IReadOnlyList<int> projections = [];
+    private int Projected(int month) => projections.Count == 12 ? projections[month - 1] : 0;
+    private string? error, notice;
+    private bool loading, bulkOpen;
+    private (int, MaintenanceFilter, int)? loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Year, Filter, Version);
+        if (loaded == key) return;
+        loaded = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try
+        {
+            months = await Queries.YearAsync(Year, Filter with { Status = null });
+            projections = await Queries.ProjectedByMonthAsync(Year, Filter);
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; }
+        catch (Exception) { error = "No se pudo cargar la planificación anual. Compruebe la conexión y reintente."; }
+        finally { loading = false; }
+    }
+
+    private MaintenancePeriodStats Total()
+    {
+        var all = months!.Select(m => m.Stats).ToList();
+        int scheduled = all.Sum(x => x.Scheduled), cancelled = all.Sum(x => x.Cancelled), completed = all.Sum(x => x.Completed);
+        return new(scheduled, all.Sum(x => x.Pending), all.Sum(x => x.InProgress), completed, cancelled, all.Sum(x => x.Overdue),
+            MaintenanceSchedule.Compliance(completed, scheduled - cancelled), all.Sum(x => x.Cost));
+    }
+
+    private async Task BulkDoneAsync(string message)
+    {
+        bulkOpen = false;
+        notice = message;
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+}

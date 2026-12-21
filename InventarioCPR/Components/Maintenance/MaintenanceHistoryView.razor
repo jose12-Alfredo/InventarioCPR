@@ -1,0 +1,180 @@
+@* Historial: por defecto lo cerrado (completado o cancelado). Con un estado elegido en los filtros muestra ese estado
+   en todas las fechas, por ejemplo todos los vencidos. Conserva el contexto histórico de cada mantenimiento. *@
+@inject MaintenanceQueries Queries
+
+<section class="mnt-view" aria-labelledby="mnt-history-title">
+    <div class="mnt-view__head">
+        <h2 id="mnt-history-title" class="mnt-view__title">@Heading</h2>
+        <div class="mnt-range" role="group" aria-label="Rango de fechas">
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-history-from">Desde</label>
+                <input id="mnt-history-from" class="ds-input" type="date" min="2000-01-01" max="2100-12-31" value="@(From is null ? "" : MaintenanceUi.Iso(From.Value))" aria-describedby="mnt-history-from-echo" @onchange="e => RangeChanged.InvokeAsync((ParseDate(e), To))" />
+                <MaintenanceDateEcho Id="mnt-history-from-echo" Value="From" />
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-history-to">Hasta</label>
+                <input id="mnt-history-to" class="ds-input" type="date" min="2000-01-01" max="2100-12-31" value="@(To is null ? "" : MaintenanceUi.Iso(To.Value))" aria-describedby="mnt-history-to-echo" @onchange="e => RangeChanged.InvokeAsync((From, ParseDate(e)))" />
+                <MaintenanceDateEcho Id="mnt-history-to-echo" Value="To" />
+            </div>
+            @if (From is not null || To is not null) { <button type="button" class="btn btn-ghost" @onclick="() => RangeChanged.InvokeAsync((null, null))">Todas las fechas</button> }
+        </div>
+    </div>
+
+    <div class="mnt-toolbar">
+        <p class="mnt-toolbar__count" role="status">@(loading ? "Consultando…" : data is null ? "" : $"{data.Total} {(data.Total == 1 ? "mantenimiento" : "mantenimientos")} · gasto {MaintenanceUi.Money(data.Cost)}")</p>
+        <div class="mnt-toolbar__actions">
+            <button type="button" class="btn btn-secondary" disabled="@(loading || exporting)" @onclick="ExportAsync"><AppIcon Name="download" />@(exporting ? "Preparando…" : "Exportar")</button>
+        </div>
+    </div>
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    <div class="mnt-list" aria-busy="@(loading ? "true" : "false")">
+        @if (data is null && error is null)
+        {
+            <div class="mnt-skeleton-list" aria-hidden="true">@for (var i = 0; i < 5; i++) { <span class="mnt-skeleton"></span> }</div>
+        }
+        else if (data is { Rows.Count: 0 })
+        {
+            <div class="ds-empty"><span class="ds-empty__icon"><AppIcon Name="history" /></span><strong>Sin mantenimientos en el historial</strong>
+                <p>@(MaintenanceUi.ActiveFilters(Filter) > 0 || From is not null || To is not null ? "Ninguno coincide con los filtros o fechas elegidos." : "Los mantenimientos completados o cancelados aparecerán aquí, con el contexto que tenía el activo.")</p></div>
+        }
+        else if (data is not null)
+        {
+            <table class="mnt-table">
+                <caption class="sr-only">@Heading · página @(data.Page + 1)</caption>
+                <thead>
+                    <tr>
+                        @Header("Fecha", "date")
+                        @Header("Código", "code")
+                        @Header("Activo", "name")
+                        <th scope="col" class="mnt-opt mnt-opt--wide">Categoría</th>
+                        @Header("Propietaria", "owner", true)
+                        <th scope="col" class="mnt-opt">Responsable entonces</th>
+                        @Header("Tipo", "type", true, true)
+                        @Header("Estado", "status")
+                        <th scope="col" class="mnt-num">Gasto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in data.Rows)
+                    {
+                        var (text, tone, icon) = MaintenanceUi.State(row.Status, row.Overdue, row.Late);
+                        <tr @key="row.Id">
+                            <td class="mnt-nowrap">@MaintenanceUi.Date(row.CompletedDate ?? row.ScheduledDate)</td>
+                            <td class="mnt-code">@row.Code</td>
+                            <th scope="row" class="mnt-asset"><a href="@($"mantenimiento/{row.Id}")">@row.Name</a><small class="mnt-narrow">@row.Category · @MaintenanceSchedule.Label(row.Type)</small><small class="mnt-mid">@row.Category · @MaintenanceSchedule.Label(row.Type)</small><small class="mnt-ref">@row.Reference</small></th>
+                            <td class="mnt-opt mnt-opt--wide">@row.Category</td>
+                            <td class="mnt-opt">@(row.OwnerCompany ?? "—")</td>
+                            <td class="mnt-opt">@(row.Responsible ?? "Sin asignar")</td>
+                            <td class="mnt-opt mnt-opt--wide">@MaintenanceSchedule.Label(row.Type)</td>
+                            <td><span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span></td>
+                            <td class="mnt-num">@MaintenanceUi.Money(row.Cost)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ul class="mnt-cards">
+                @foreach (var row in data.Rows)
+                {
+                    var (text, tone, icon) = MaintenanceUi.State(row.Status, row.Overdue, row.Late);
+                    <li @key="row.Id" class="mnt-card">
+                        <div class="mnt-card__head">
+                            <div class="mnt-card__title"><span class="mnt-code">@row.Code · @row.Reference</span><strong>@row.Name</strong><small>@row.Category</small></div>
+                            <span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span>
+                        </div>
+                        <dl class="mnt-card__data">
+                            <div><dt>Fecha</dt><dd>@MaintenanceUi.Date(row.CompletedDate ?? row.ScheduledDate)</dd></div>
+                            <div><dt>Tipo</dt><dd>@MaintenanceSchedule.Label(row.Type)</dd></div>
+                            <div><dt>Responsable entonces</dt><dd>@(row.Responsible ?? "Sin asignar")</dd></div>
+                            <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(row.Cost)</dd></div>
+                        </dl>
+                        <div class="mnt-card__foot"><a class="btn btn-secondary" href="@($"mantenimiento/{row.Id}")"><AppIcon Name="eye" />Abrir<span class="sr-only"> @row.Reference</span></a></div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+    @if (data is not null && data.Total > data.PageSize)
+    {
+        var pages = (data.Total + data.PageSize - 1) / data.PageSize;
+        <nav class="mnt-pages" aria-label="Páginas del historial">
+            <button type="button" class="btn btn-secondary" disabled="@(loading || page == 0)" @onclick="() => GoTo(page - 1)"><AppIcon Name="chevron-left" />Anterior</button>
+            <span>Página @(page + 1) de @pages</span>
+            <button type="button" class="btn btn-secondary" disabled="@(loading || page + 1 >= pages)" @onclick="() => GoTo(page + 1)">Siguiente<AppIcon Name="chevron-right" /></button>
+        </nav>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public DateOnly? From { get; set; }
+    [Parameter] public DateOnly? To { get; set; }
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback<(DateOnly? From, DateOnly? To)> RangeChanged { get; set; }
+    [Parameter] public EventCallback<MaintenanceReport> Export { get; set; }
+
+    private MaintenanceHistoryPage? data;
+    private string? error;
+    private bool loading, exporting;
+    private int page;
+    private string sort = "date";
+    private bool descending = true;
+    private (MaintenanceFilter, DateOnly?, DateOnly?, int)? loaded;
+
+    private string Heading => Filter.Status switch
+    {
+        MaintenanceStatusFilter.Overdue => "Vencidos de todas las fechas",
+        MaintenanceStatusFilter.InProgress => "En proceso, de todas las fechas",
+        MaintenanceStatusFilter.Pending => "Pendientes por realizar",
+        MaintenanceStatusFilter.Completed => "Historial de completados",
+        MaintenanceStatusFilter.Cancelled => "Historial de cancelados",
+        _ => "Historial de mantenimientos"
+    };
+
+    private static DateOnly? ParseDate(ChangeEventArgs e) =>
+        DateOnly.TryParse(e.Value as string, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Filter, From, To, Version);
+        if (loaded == key) return;
+        if (loaded is not null) page = 0;
+        loaded = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try { data = await Queries.HistoryAsync(new MaintenanceHistoryQuery(From, To, Filter, sort, descending, page, 25)); }
+        catch (InventoryValidationException ex) { error = ex.Message; }
+        catch (Exception) { error = "No se pudo consultar el historial. Compruebe la conexión y reintente."; }
+        finally { loading = false; }
+    }
+
+    private async Task GoTo(int target) { page = target; await LoadAsync(); }
+
+    private async Task SortBy(string key)
+    {
+        if (sort == key) descending = !descending; else { sort = key; descending = key == "date"; }
+        page = 0;
+        await LoadAsync();
+    }
+
+    private async Task ExportAsync()
+    {
+        exporting = true;
+        try { await Export.InvokeAsync(MaintenanceReport.History); }
+        finally { exporting = false; }
+    }
+
+    private RenderFragment Header(string label, string key, bool optional = false, bool wide = false)
+    {
+        var active = sort == key;
+        return @<th scope="col" class="@(optional ? wide ? "mnt-opt mnt-opt--wide" : "mnt-opt" : null)" aria-sort="@(active ? (descending ? "descending" : "ascending") : null)">
+            <button type="button" class="mnt-sort" @onclick="() => SortBy(key)">@label<AppIcon Name="@(active ? (descending ? "arrow-down" : "arrow-up") : "arrow-up-down")" Class="@(active ? null : "mnt-sort__idle")" /><span class="sr-only">@(active ? (descending ? ", orden descendente" : ", orden ascendente") : ", ordenar")</span></button>
+        </th>;
+    }
+}

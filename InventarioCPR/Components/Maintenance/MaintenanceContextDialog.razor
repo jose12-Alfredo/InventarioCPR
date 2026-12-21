@@ -1,0 +1,114 @@
+@* Completar o corregir el contexto (empresas, área y responsable) de un mantenimiento en su fecha real, cuando el sistema no
+   tiene registros de ese día o son incorrectos. La justificación es obligatoria y todo queda en el historial de cambios. *@
+@inject MaintenanceService Service
+
+<MaintenanceDialog Id="mnt-context" Open="@(Detail is not null)" Title="Completar el contexto histórico" Subtitle="@Subtitle" OnClose="Close" OnSubmit="SubmitAsync">
+    <ChildContent>
+        @if (Detail is { } d)
+        {
+            <p class="ds-help">Indique cómo estaba el activo el <strong>@MaintenanceUi.Date(d.StartedDate)</strong>, fecha de inicio del trabajo. No cambia las asignaciones actuales del activo.</p>
+            <fieldset class="mnt-radio-group">
+                <legend class="ds-label">Ese día el activo estaba</legend>
+                <label class="ds-check"><input type="radio" name="mnt-context-state" checked="@(!free)" @onchange="() => free = false" />Asignado a una persona</label>
+                <label class="ds-check"><input type="radio" name="mnt-context-state" checked="@free" @onchange="() => free = true" />Libre, sin responsable</label>
+            </fieldset>
+            @if (!free)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-context-responsible">Responsable <span class="ds-required" aria-hidden="true">*</span></label>
+                    <select id="mnt-context-responsible" class="ds-select" aria-invalid="@(field == "contextResponsible" ? "true" : null)"
+                            aria-describedby="@(field == "contextResponsible" ? "mnt-context-error" : null)" @bind="responsible">
+                        <option value="">Seleccione…</option>
+                        @foreach (var w in Options?.Workers ?? []) { <option value="@w.Id">@w.Name@(w.Active ? "" : " (inactiva)")@(w.Context is null ? "" : $" · {w.Context}")</option> }
+                    </select>
+                </div>
+            }
+            @* Una columna: los nombres de empresa suelen ser largos y un selector nativo no los puede partir en líneas. *@
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-context-owner">Empresa propietaria</label>
+                    <select id="mnt-context-owner" class="ds-select" @bind="owner">
+                        <option value="">Sin empresa</option>
+                        @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name</option> }
+                    </select>
+                </div>
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-context-using">Empresa usuaria</label>
+                    <select id="mnt-context-using" class="ds-select" @bind="usingCompany">
+                        <option value="">Sin empresa</option>
+                        @foreach (var c in Options?.Companies ?? []) { <option value="@c.Id">@c.Name</option> }
+                    </select>
+                </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-context-area">Área</label>
+                <select id="mnt-context-area" class="ds-select" @bind="area">
+                    <option value="">Sin área</option>
+                    @foreach (var a in Options?.Areas ?? []) { <option value="@a.Id">@a.Name</option> }
+                </select>
+            </div>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-context-reason">Justificación <span class="ds-required" aria-hidden="true">*</span></label>
+                <textarea id="mnt-context-reason" class="ds-textarea" rows="3" maxlength="1000" required aria-invalid="@(field == "contextReason" ? "true" : null)"
+                          aria-describedby="@(field == "contextReason" ? "mnt-context-error mnt-context-reason-help" : "mnt-context-reason-help")" @bind="reason" @bind:event="oninput" @bind:after="ReasonChanged"></textarea>
+                <p id="mnt-context-reason-help" class="ds-help">De dónde proviene la información; por ejemplo, el acta de entrega o el informe del proveedor.</p>
+            </div>
+            @if (error is not null) { <p id="mnt-context-error" class="ds-error-text" role="alert">@error</p> }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="Close">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@busy">@(busy ? "Guardando…" : "Guardar contexto")</button>
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter] public MaintenanceDetail? Detail { get; set; }
+    [Parameter] public MaintenanceOptions? Options { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnDone { get; set; }
+
+    private MaintenanceDetail? current;
+    private Guid requestId;
+    private bool free, busy;
+    private Guid? owner, usingCompany, area, responsible;
+    private string? reason, error, field;
+
+    private string? Subtitle => Detail is null ? null : $"{Detail.Reference} · {Detail.Asset.Code} · {Detail.Asset.Name}";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Detail, current)) return;
+        current = Detail;
+        if (Detail is not { } d) return;
+        requestId = Guid.NewGuid();
+        reason = error = field = null; busy = false;
+        // Start from what is recorded, matched by name; unknown parts start empty.
+        static Guid? Match(IReadOnlyList<MaintenanceOption>? list, string? name) => name is null ? null : list?.FirstOrDefault(x => x.Name == name)?.Id;
+        owner = d.ContextCompaniesKnown ? Match(Options?.Companies, d.ContextOwnerCompany) : null;
+        usingCompany = d.ContextCompaniesKnown ? Match(Options?.Companies, d.ContextUsingCompany) : null;
+        area = d.ContextCustodyKnown ? Match(Options?.Areas, d.ContextArea) : null;
+        responsible = d.ContextCustodyKnown ? Match(Options?.Workers, d.ContextResponsible) : null;
+        free = d.ContextCustodyKnown && d.ContextResponsible is null;
+    }
+
+    private Task Close() => busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (Detail is not { } d || busy) return;
+        error = field = null;
+        if (!free && responsible is null) { field = "contextResponsible"; error = "Seleccione el responsable, o indique que estaba libre."; return; }
+        if ((reason?.Trim().Length ?? 0) < 10) { field = "contextReason"; error = "Justifique de dónde proviene la información (al menos 10 caracteres)."; return; }
+        busy = true;
+        try
+        {
+            await Service.CompleteContextAsync(new(requestId, d.Id, d.Revision, free, owner, usingCompany, area, free ? null : responsible, reason!));
+            busy = false;
+            await OnDone.InvokeAsync("Contexto guardado. El cambio y su justificación quedan en el historial.");
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; field = ex.Field; requestId = Guid.NewGuid(); }
+        catch (UnauthorizedAccessException) { error = "Su cuenta no puede modificar mantenimientos."; }
+        catch (Exception) { error = "No se pudo guardar. Compruebe la conexión y vuelva a intentarlo; no se duplicará."; }
+        finally { busy = false; }
+    }
+    void ReasonChanged() { if (field == "contextReason" && (reason ?? "").Trim().Length >= 10) { error = null; field = null; } }
+}

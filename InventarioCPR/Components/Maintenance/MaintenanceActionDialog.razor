@@ -1,0 +1,244 @@
+@* Acciones rápidas sobre un activo o un mantenimiento: programar, reprogramar, iniciar y cancelar.
+   El mismo identificador de solicitud se reutiliza en cada reintento, así que un doble envío no duplica nada. *@
+@inject MaintenanceService Service
+@inject MaintenanceQueries Queries
+
+<MaintenanceDialog Id="mnt-action" Open="@(Request is not null)" Title="@Title" Subtitle="@(assetLabel ?? Request?.Asset)" OnClose="Close" OnSubmit="SubmitAsync">
+    <ChildContent>
+        @if (Request is { } r)
+        {
+            @if (r.Action == MaintenanceAction.Schedule && equipment == Guid.Empty)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-action-asset">Activo <span class="ds-required" aria-hidden="true">*</span></label>
+                    <div class="ds-search"><AppIcon Name="search" /><input id="mnt-action-asset" class="ds-input" type="search" autocomplete="off" maxlength="100"
+                        placeholder="Código o nombre" aria-invalid="@(field == "asset" ? "true" : null)" aria-describedby="mnt-action-asset-help" value="@assetSearch" @oninput="SearchAsync" /></div>
+                    <p id="mnt-action-asset-help" class="ds-help">Cualquier activo definitivo, libre u ocupado, aunque ya tenga mantenimientos programados.</p>
+                    @if (assetOptions.Count > 0)
+                    {
+                        <ul class="mnt-asset-options" aria-label="Activos encontrados">
+                            @foreach (var a in assetOptions)
+                            {
+                                <li @key="a.Id"><button type="button" class="mnt-asset-option" @onclick="() => ChooseAsync(a)"><span class="mnt-code">@a.Code</span><strong>@a.Name</strong><small>@a.Category@(a.Responsible is null ? " · Libre" : $" · {a.Responsible}")</small></button></li>
+                            }
+                        </ul>
+                    }
+                    else if (assetSearch.Length > 1 && !searching) { <p class="ds-help" role="status">Ningún activo definitivo coincide.</p> }
+                </div>
+            }
+            @if (r.Action == MaintenanceAction.Schedule && equipment != Guid.Empty && r.EquipmentId == Guid.Empty)
+            {
+                <p class="mnt-chosen-asset"><span>Activo: <strong>@assetLabel</strong></span><button type="button" class="btn btn-ghost" disabled="@busy" @onclick="ClearAsset">Cambiar activo</button></p>
+            }
+            @if (r.Action == MaintenanceAction.Schedule)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-action-type">Tipo</label>
+                    <select id="mnt-action-type" class="ds-select" @bind="type" @bind:after="CheckAsync">
+                        @foreach (var t in Enum.GetValues<MaintenanceType>()) { <option value="@t">@MaintenanceSchedule.Label(t)</option> }
+                    </select>
+                    @if (type == MaintenanceType.Corrective) { <p class="ds-help">Un correctivo también puede registrarse sin programar, desde «Registrar mantenimiento».</p> }
+                </div>
+            }
+            @if (r.Action is MaintenanceAction.Schedule or MaintenanceAction.Reschedule or MaintenanceAction.Start)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-action-date">@DateLabel <span class="ds-required" aria-hidden="true">*</span></label>
+                    <input id="mnt-action-date" class="ds-input" type="date" required min="2000-01-01" max="@(r.Action == MaintenanceAction.Start ? MaintenanceUi.Iso(Service.Today) : "2100-12-31")"
+                           aria-invalid="@(field == "date" ? "true" : null)" aria-describedby="@(field == "date" ? "mnt-action-error mnt-action-date-echo" : "mnt-action-date-echo mnt-action-date-help")" @bind="date" @bind:after="CheckAsync" />
+                    <MaintenanceDateEcho Id="mnt-action-date-echo" Value="date" />
+                    <p id="mnt-action-date-help" class="ds-help">@DateHelp</p>
+                </div>
+            }
+            @if (r.Action == MaintenanceAction.Schedule && check is { } c)
+            {
+                @if (c.Blocking is not null)
+                {
+                    <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p><strong>No se puede programar:</strong> @c.Blocking</p></div></div>
+                }
+                @if (c.Warnings.Count > 0)
+                {
+                    <div class="ds-alert ds-alert--warning" role="status"><AppIcon Name="triangle-alert" /><div><p><strong>Revise antes de confirmar</strong></p><ul class="mnt-warnings">@foreach (var w in c.Warnings) { <li>@w</li> }</ul></div></div>
+                }
+                <section class="mnt-open-list" aria-labelledby="mnt-action-open-title">
+                    <h3 id="mnt-action-open-title" class="mnt-subtitle">Mantenimientos abiertos de este activo</h3>
+                    @if (c.Open.Count == 0) { <p class="ds-help">No tiene mantenimientos pendientes ni en proceso.</p> }
+                    else
+                    {
+                        <ul>
+                            @foreach (var item in c.Open)
+                            {
+                                var (text, tone, icon) = MaintenanceUi.State(item.Status, item.Overdue, false);
+                                <li @key="item.Id"><span><span class="mnt-ref">@item.Reference</span> · @MaintenanceSchedule.Label(item.Type)</span><span class="mnt-nowrap">@MaintenanceUi.Date(item.ScheduledDate)</span><span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span></li>
+                            }
+                        </ul>
+                        <p class="ds-help">La planificación preventiva existente no se modifica al programar otro mantenimiento.</p>
+                    }
+                </section>
+            }
+            @if (r.Action is MaintenanceAction.Schedule or MaintenanceAction.Start)
+            {
+                <div class="ds-grid-2">
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-action-tech">Técnico responsable <span class="mnt-optional">(opcional)</span></label>
+                        <select id="mnt-action-tech" class="ds-select" @bind="technician">
+                            <option value="">Sin indicar</option>
+                            @foreach (var t in Technicians) { <option value="@t.Id">@t.Name@(t.Context is null ? "" : $" · {t.Context}")</option> }
+                        </select>
+                    </div>
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-action-provider">Proveedor externo <span class="mnt-optional">(opcional)</span></label>
+                        <input id="mnt-action-provider" class="ds-input" maxlength="200" @bind="provider" />
+                    </div>
+                </div>
+            }
+            @if (r.Action != MaintenanceAction.Start)
+            {
+                var required = r.Action != MaintenanceAction.Schedule;
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-action-reason">@(r.Action == MaintenanceAction.Schedule ? "Motivo" : "Motivo del cambio")@(" ")@if (required) { <span class="ds-required" aria-hidden="true">*</span> } else { <span class="mnt-optional">(opcional)</span> }</label>
+                    <textarea id="mnt-action-reason" class="ds-textarea" rows="2" maxlength="1000" required="@required" aria-invalid="@(field == "reason" ? "true" : null)"
+                              aria-describedby="@(field == "reason" ? "mnt-action-error" : null)" @bind="reason"></textarea>
+                    @if (r.Action == MaintenanceAction.Reschedule) { <p class="ds-help">Se conserva la fecha original (@MaintenanceUi.Date(r.Date)) y el cambio queda en el historial.</p> }
+                    @if (r.Action == MaintenanceAction.Cancel) { <p class="ds-help">El mantenimiento cancelado se conserva en el historial; no se elimina.</p> }
+                </div>
+            }
+            @if (error is not null) { <p id="mnt-action-error" class="ds-error-text" role="alert">@error</p> }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="Close">@(Request?.Action == MaintenanceAction.Cancel ? "Volver" : "Cancelar")</button>
+        <button type="submit" class="btn @(Request?.Action == MaintenanceAction.Cancel ? "btn-danger" : "btn-primary")" disabled="@(busy || check?.Blocking is not null)">@(busy ? "Guardando…" : Confirm)</button>
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter] public MaintenanceActionRequest? Request { get; set; }
+    [Parameter] public IReadOnlyList<MaintenanceOption> Technicians { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnDone { get; set; }
+
+    private MaintenanceActionRequest? current;
+    private Guid requestId;
+    private MaintenanceType type;
+    private DateOnly? date;
+    private string? reason, provider, error, field;
+    private Guid? technician;
+    private bool busy, searching;
+    private Guid equipment;
+    private string? assetLabel;
+    private string assetSearch = "";
+    private List<MaintenanceAssetOption> assetOptions = [];
+    private ScheduleCheck? check;
+    private CancellationTokenSource? searchCts;
+
+    private string Title => Request?.Action switch
+    {
+        MaintenanceAction.Schedule => "Programar mantenimiento",
+        MaintenanceAction.Reschedule => $"Reprogramar {Request.Reference}",
+        MaintenanceAction.Start => $"Iniciar {Request.Reference}",
+        MaintenanceAction.Cancel => $"Cancelar {Request.Reference}",
+        _ => ""
+    };
+    private string Confirm => Request?.Action switch
+    {
+        MaintenanceAction.Schedule => "Programar", MaintenanceAction.Reschedule => "Reprogramar",
+        MaintenanceAction.Start => "Iniciar mantenimiento", _ => "Cancelar mantenimiento"
+    };
+    private string DateLabel => Request?.Action switch
+    {
+        MaintenanceAction.Start => "Fecha de inicio", MaintenanceAction.Reschedule => "Nueva fecha", _ => "Fecha programada"
+    };
+    private string DateHelp => Request?.Action switch
+    {
+        MaintenanceAction.Start => "No puede ser posterior a hoy. Se registra la condición actual del activo como condición inicial.",
+        MaintenanceAction.Schedule when Request.Date is not null => "Sugerida según la frecuencia configurada; puede cambiarla.",
+        _ => "Puede ser una fecha pasada, por ejemplo al planificar trabajos atrasados."
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Request, current)) return;
+        current = Request;
+        if (Request is null) return;
+        requestId = Guid.NewGuid();
+        type = Request.Type;
+        date = Request.Action == MaintenanceAction.Start ? Service.Today : Request.Action == MaintenanceAction.Reschedule ? null : Request.Date ?? Service.Today;
+        reason = provider = error = field = null;
+        technician = null;
+        busy = false;
+        equipment = Request.EquipmentId;
+        assetLabel = null; assetSearch = ""; assetOptions = []; check = null;
+        if (Request.Action == MaintenanceAction.Schedule && equipment != Guid.Empty) _ = InvokeAsync(CheckAsync);
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        assetSearch = e.Value?.ToString() ?? "";
+        searchCts?.Cancel();
+        if (assetSearch.Trim().Length < 2) { assetOptions = []; return; }
+        var cts = searchCts = new CancellationTokenSource();
+        searching = true;
+        try
+        {
+            await Task.Delay(250, cts.Token);
+            assetOptions = (await Queries.SearchAssetsAsync(assetSearch, 8, cts.Token)).ToList();
+        }
+        catch (OperationCanceledException) { }
+        finally { if (ReferenceEquals(cts, searchCts)) searching = false; }
+    }
+
+    private async Task ChooseAsync(MaintenanceAssetOption asset)
+    {
+        equipment = asset.Id; assetLabel = $"{asset.Code} · {asset.Name}"; assetOptions = [];
+        if (field == "asset") { field = error = null; }
+        await CheckAsync();
+    }
+
+    private void ClearAsset() { equipment = Guid.Empty; assetLabel = null; check = null; }
+
+    /// <summary>Open maintenances, duplicates and warnings for the chosen asset, type and date.</summary>
+    private async Task CheckAsync()
+    {
+        if (Request?.Action != MaintenanceAction.Schedule || equipment == Guid.Empty) return;
+        try { check = await Service.CheckScheduleAsync(equipment, type, date); }
+        catch (Exception) { check = null; }
+        StateHasChanged();
+    }
+
+    private Task Close() => busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (Request is not { } r || busy) return;
+        error = field = null;
+        if (r.Action == MaintenanceAction.Schedule && equipment == Guid.Empty) { field = "asset"; error = "Elija el activo."; return; }
+        if (r.Action != MaintenanceAction.Cancel && date is null) { field = "date"; error = "Indique la fecha."; return; }
+        if (r.Action is MaintenanceAction.Reschedule or MaintenanceAction.Cancel && (reason?.Trim().Length ?? 0) < 5)
+        { field = "reason"; error = "Explique el motivo con al menos 5 caracteres."; return; }
+        busy = true;
+        try
+        {
+            MaintenanceResult result = r.Action switch
+            {
+                MaintenanceAction.Schedule => await Service.ScheduleAsync(new(requestId, equipment, type, date!.Value, reason, technician, provider)),
+                MaintenanceAction.Reschedule => await Service.RescheduleAsync(new(requestId, r.MaintenanceId!.Value, r.Revision, date!.Value, reason!)),
+                MaintenanceAction.Start => await Service.StartAsync(new(requestId, r.MaintenanceId!.Value, r.Revision, date!.Value, technician, provider)),
+                _ => await Service.CancelAsync(new(requestId, r.MaintenanceId!.Value, r.Revision, reason!))
+            };
+            busy = false;
+            var done = r.Action switch
+            {
+                MaintenanceAction.Schedule => $"Mantenimiento programado: {MaintenanceSchedule.Label(type).ToLowerInvariant()} el {MaintenanceUi.Date(date)} para {assetLabel ?? r.Asset}.",
+                MaintenanceAction.Reschedule => $"{r.Reference} reprogramado para el {MaintenanceUi.Date(date)}.",
+                MaintenanceAction.Start => $"{r.Reference} iniciado. Registre el trabajo realizado al terminar.",
+                _ => $"{r.Reference} cancelado. Se conserva en el historial."
+            };
+            await OnDone.InvokeAsync(result.Notice is null ? done : $"{done} {result.Notice}");
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; field = ex.Field; requestId = Guid.NewGuid(); await CheckAsync(); }
+        catch (UnauthorizedAccessException) { error = "Su cuenta no puede modificar mantenimientos."; }
+        catch (Exception) { error = "No se pudo guardar. Compruebe la conexión y vuelva a intentarlo; no se duplicará."; }
+        finally { busy = false; }
+    }
+}

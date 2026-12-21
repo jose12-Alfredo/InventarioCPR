@@ -1,0 +1,117 @@
+@* Evidencias: fotos (JPEG/PNG) y PDF de hasta 10 MB, con acceso controlado. Nunca se sobrescriben; el reintento usa la misma solicitud. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<section class="ds-card mnt-panel" aria-labelledby="mnt-evidence-title">
+    <h2 id="mnt-evidence-title" class="mnt-panel__title">Evidencias</h2>
+    @if (!Enabled)
+    {
+        <p class="ds-help">Las evidencias no están habilitadas en este entorno.</p>
+    }
+    else
+    {
+        @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+        @if (Detail.Attachments.Count == 0) { <p class="ds-help">Sin evidencias. Puede adjuntar fotos del antes, durante y después, facturas, recibos o informes técnicos.</p> }
+        @foreach (var group in Detail.Attachments.GroupBy(a => a.Stage).OrderBy(g => g.Key))
+        {
+            <h3 class="mnt-subtitle">@MaintenanceSchedule.Label(group.Key)</h3>
+            <ul class="mnt-evidence">
+                @foreach (var a in group)
+                {
+                    <li @key="a.Id">
+                        <a href="@a.ContentUrl" target="_blank" rel="noopener" class="mnt-evidence__item">
+                            @if (a.ThumbnailUrl is not null) { <img src="@a.ThumbnailUrl" alt="@($"{a.FileName}{(a.Note is null ? "" : $": {a.Note}")}")" loading="lazy" /> }
+                            else { <span class="mnt-evidence__pdf"><AppIcon Name="file-text" />PDF</span> }
+                            <span class="mnt-evidence__name">@a.FileName<small>@MaintenanceUi.Date(a.UploadedAtUtc) · @a.UploadedBy</small>@if (a.Note is not null) { <small>@a.Note</small> }</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+        @if (CanWrite)
+        {
+            <div class="mnt-upload">
+                <div class="mnt-form-grid">
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-evidence-stage">Tipo de evidencia</label>
+                        <select id="mnt-evidence-stage" class="ds-select" disabled="@busy" @bind="stage">
+                            @foreach (var s in Enum.GetValues<MaintenanceAttachmentStage>()) { <option value="@s">@MaintenanceSchedule.Label(s)</option> }
+                        </select>
+                    </div>
+                    <div class="ds-field">
+                        <label class="ds-label" for="mnt-evidence-note">Observación <span class="mnt-optional">(opcional)</span></label>
+                        <input id="mnt-evidence-note" class="ds-input" maxlength="1000" disabled="@busy" @bind="note" />
+                    </div>
+                </div>
+                <div class="mnt-upload__pick">
+                    <label class="btn btn-secondary" for="mnt-evidence-camera"><AppIcon Name="camera" />Tomar foto</label>
+                    <input id="mnt-evidence-camera" class="sr-only" type="file" accept="image/jpeg,image/png" capture="environment" disabled="@busy" @ref="camera" @onchange="() => PickedAsync(camera)" />
+                    <label class="btn btn-secondary" for="mnt-evidence-file"><AppIcon Name="paperclip" />Elegir archivo</label>
+                    <input id="mnt-evidence-file" class="sr-only" type="file" accept="image/jpeg,image/png,application/pdf" disabled="@busy" @ref="file" @onchange="() => PickedAsync(file)" />
+                </div>
+                @if (chosen is not null)
+                {
+                    <p class="ds-help" role="status">@chosen.Name · @(chosen.Size < 1024 * 1024 ? $"{Math.Max(1, (chosen.Size + 1023) / 1024)} KB" : (chosen.Size / 1024d / 1024d).ToString("0.##", MaintenanceUi.Culture) + " MB")</p>
+                    <button type="button" class="btn btn-primary" disabled="@(busy || chosen.Error is not null)" @onclick="UploadAsync"><AppIcon Name="upload" />@(busy ? "Enviando…" : "Adjuntar")</button>
+                }
+                @if (error is not null) { <p class="ds-error-text" role="alert">@error</p> }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public MaintenanceDetail Detail { get; set; } = default!;
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private sealed record FileInfo(string Name, long Size, string? Kind, string? Error);
+    private sealed record UploadResult(Guid? Id, bool AlreadyExisted, string? Error);
+
+    private ElementReference camera, file, active;
+    private IJSObjectReference? module;
+    private MaintenanceAttachmentStage stage = MaintenanceAttachmentStage.Final;
+    private string? note, error, notice;
+    private FileInfo? chosen;
+    private Guid requestId;
+    private bool busy;
+
+    private async Task PickedAsync(ElementReference input)
+    {
+        error = notice = null;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/maintenance.js"]);
+            chosen = await module.InvokeAsync<FileInfo?>("inspect", input);
+            active = input;
+            requestId = Guid.NewGuid();
+            error = chosen?.Error;
+        }
+        catch (JSException) { error = "No se pudo leer el archivo elegido."; }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task UploadAsync()
+    {
+        if (busy || module is null || chosen is null) return;
+        busy = true; error = null;
+        try
+        {
+            var result = await module.InvokeAsync<UploadResult>("upload", Detail.Id, active, requestId, stage.ToString(), note);
+            if (result.Error is not null) { error = result.Error; return; }
+            notice = result.AlreadyExisted ? "Ese archivo ya estaba adjunto; no se duplicó." : $"Evidencia adjuntada: {chosen.Name}.";
+            await module.InvokeVoidAsync("clear", active);
+            chosen = null; note = null;
+            await Changed.InvokeAsync();
+        }
+        catch (JSException) { error = "No se pudo enviar el archivo. Reintente; no se duplicará."; }
+        catch (JSDisconnectedException) { }
+        finally { busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (module is not null) await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

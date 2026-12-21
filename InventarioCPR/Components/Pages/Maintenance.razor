@@ -1,0 +1,219 @@
+@page "/mantenimiento"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using InventarioCPR.Application.Maintenance
+@using InventarioCPR.Application.Categories
+@using InventarioCPR.Application.Inventory
+@using InventarioCPR.Components.Maintenance
+@inject MaintenanceQueries Queries
+@inject MaintenanceService Service
+@inject MaintenanceReports Reports
+@inject CategoryService Categories
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Mantenimiento | InventarioCPR</PageTitle>
+<PageHeader Title="Mantenimiento" Description="Planifique, registre y consulte el mantenimiento de los activos definitivos.">
+    <div class="ds-menu" style="anchor-name:--mnt-export">
+        <button type="button" class="btn btn-secondary" popovertarget="mnt-export-menu" disabled="@(!ready || exporting)"><AppIcon Name="download" />@(exporting ? "Preparando…" : "Reportes")</button>
+    </div>
+    @if (canWrite)
+    {
+        <button type="button" class="btn btn-secondary" disabled="@(!ready)" @onclick="ScheduleAny"><AppIcon Name="calendar" />Programar mantenimiento</button>
+        <a class="btn btn-primary" href="mantenimiento/registrar"><AppIcon Name="plus" />Registrar mantenimiento</a>
+    }
+</PageHeader>
+<MaintenanceActionDialog Request="scheduleRequest" Technicians="@(options?.Technicians ?? [])" OnClose="() => scheduleRequest = null" OnDone="ScheduledAsync" />
+<div id="mnt-export-menu" popover="auto" class="ds-menu__panel mnt-export-menu" style="position-anchor:--mnt-export">
+    <p class="mnt-export-menu__note">CSV para Excel, con los filtros aplicados.</p>
+    @foreach (var report in Enum.GetValues<MaintenanceReport>())
+    {
+        <button type="button" class="ds-menu__item" popovertarget="mnt-export-menu" popovertargetaction="hide" @onclick="() => ExportAsync(report)"><AppIcon Name="file-text" />@ReportLabel(report)</button>
+    }
+</div>
+
+<div class="mnt">
+    @if (!Service.WritesEnabled && ready)
+    {
+        <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p>Este entorno solo permite consultar. Programar y registrar mantenimientos está deshabilitado.</p></div></div>
+    }
+    else if (ready && !canWrite)
+    {
+        <div class="ds-alert ds-alert--info"><AppIcon Name="info" /><div><p>Su cuenta puede consultar los mantenimientos, pero no programarlos ni registrarlos.</p></div></div>
+    }
+    @if (message is not null) { <div class="ds-alert @(messageError ? "ds-alert--danger" : "ds-alert--success")" role="@(messageError ? "alert" : "status")"><AppIcon Name="@(messageError ? "circle-alert" : "circle-check")" /><div><p>@message</p></div></div> }
+
+    <nav class="ds-tabs ds-tabs--module ds-tabs--stacked mnt-modes" aria-label="Vistas de mantenimiento">
+        @foreach (var (key, label, shortLabel, icon) in Views)
+        {
+            <button type="button" class="ds-tab" disabled="@(!ready)" aria-pressed="@(view == key ? "true" : "false")" @onclick="() => Go(key)"><AppIcon Name="@icon" /><span class="mnt-modes__long">@label</span><span class="mnt-modes__short">@shortLabel</span></button>
+        }
+    </nav>
+
+    @if (loadError is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@loadError</p></div><button type="button" class="btn btn-secondary" @onclick="InitializeAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+    else if (!ready)
+    {
+        <p class="mnt-loading" role="status">Cargando mantenimiento…</p>
+    }
+    else
+    {
+        @if (view != "configuracion")
+        {
+            <MaintenanceFilterBar Filter="filter" FilterChanged="FilterChanged" Options="options" Categories="categories" ShowStatus="@(view is "mensual" or "historial")" />
+        }
+        @switch (view)
+        {
+            case "mensual":
+                <MaintenanceMonthView Year="year" Month="month" Scope="scope" Filter="filter" Options="options" Categories="categories" CanWrite="canWrite" Version="version"
+                                      PeriodChanged="p => SetPeriod(p.Year, p.Month)" ScopeChanged="s => { scope = s; Sync(); }" Export="ExportAsync" Changed="() => version++" />
+                break;
+            case "anual":
+                <MaintenanceYearView Year="year" Month="month" Filter="filter" Options="options" Categories="categories" CanWrite="canWrite" Version="version"
+                                     PeriodChanged="p => SetPeriod(p.Year, month)" OpenMonth="p => OpenMonth(p.Year, p.Month)" OpenUnplanned="OpenUnplanned" Changed="() => version++" />
+                break;
+            case "historial":
+                <MaintenanceHistoryView Filter="filter" From="from" To="to" Version="version" RangeChanged="r => { from = r.From; to = r.To; }" Export="ExportAsync" />
+                break;
+            case "configuracion":
+                <MaintenanceSettingsView CanWrite="canWrite" Changed="() => version++" />
+                break;
+            default:
+                <MaintenanceSummaryView Year="year" Month="month" Filter="filter" Version="version" PeriodChanged="p => SetPeriod(p.Year, p.Month)" Jump="JumpTo" />
+                break;
+        }
+    }
+</div>
+
+@code {
+    private static readonly (string Key, string Label, string Short, string Icon)[] Views =
+    [
+        ("resumen", "Resumen", "Resumen", "chart-column"), ("mensual", "Planificación mensual", "Mensual", "calendar"), ("anual", "Planificación anual", "Anual", "calendar-range"),
+        ("historial", "Historial", "Historial", "history"), ("configuracion", "Configuración", "Ajustes", "settings")
+    ];
+
+    [SupplyParameterFromQuery(Name = "vista")] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "anio")] public int? Year { get; set; }
+    [SupplyParameterFromQuery(Name = "mes")] public int? Month { get; set; }
+    [SupplyParameterFromQuery(Name = "lista")] public string? List { get; set; }
+    [SupplyParameterFromQuery(Name = "buscar")] public string? Search { get; set; }
+
+    private MaintenanceActionRequest? scheduleRequest;
+
+    /// <summary>Individual scheduling for any definitive asset, including those that already have a plan.</summary>
+    private void ScheduleAny() { message = null; scheduleRequest = new(MaintenanceAction.Schedule, Guid.Empty, "", Type: InventarioCPR.Infrastructure.Persistence.Models.MaintenanceType.Inspection); }
+
+    private Task ScheduledAsync(string done)
+    {
+        scheduleRequest = null; message = done; messageError = false; version++;
+        return Task.CompletedTask;
+    }
+
+    private string view = "resumen";
+    private int year, month, version;
+    private MaintenanceListScope scope;
+    private MaintenanceFilter filter = new();
+    private DateOnly? from, to;
+    private MaintenanceOptions? options;
+    private IReadOnlyList<CategoryItem> categories = [];
+    private bool ready, canWrite, exporting, messageError;
+    private string? loadError, message;
+    private IJSObjectReference? module;
+
+    protected override void OnParametersSet()
+    {
+        var today = Queries.Today;
+        view = Views.Any(v => v.Key == View) ? View! : "resumen";
+        year = Year is >= 2000 and <= 2100 ? Year.Value : today.Year;
+        month = Month is >= 1 and <= 12 ? Month.Value : today.Month;
+        scope = List switch { "vencidos" => MaintenanceListScope.OverdueBefore, "sin-planificar" => MaintenanceListScope.Unplanned, "proyectados" => MaintenanceListScope.Projected, _ => MaintenanceListScope.Month };
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // La vista previa del servidor no consulta datos; la versión interactiva los carga una vez.
+        if (!RendererInfo.IsInteractive) return;
+        if (!string.IsNullOrWhiteSpace(Search)) filter = filter with { Search = Search.Trim()[..Math.Min(Search.Trim().Length, 100)] };
+        await InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        loadError = null;
+        try
+        {
+            canWrite = await Service.CanWriteAsync();
+            options = await Queries.OptionsAsync();
+            categories = await Categories.ListAsync();
+            ready = true;
+        }
+        catch (UnauthorizedAccessException) { loadError = "Su sesión no permite consultar el mantenimiento."; }
+        catch (Exception) { loadError = "No se pudo cargar el mantenimiento. Compruebe la conexión y reintente."; }
+    }
+
+    private void Go(string key) { view = key; message = null; Sync(); }
+
+    private void SetPeriod(int y, int m) { year = y; month = m; Sync(); }
+
+    private void OpenMonth(int y, int m) { year = y; month = m; view = "mensual"; scope = MaintenanceListScope.Month; Sync(); }
+
+    private void OpenUnplanned() { view = "mensual"; scope = MaintenanceListScope.Unplanned; Sync(); }
+
+    private void FilterChanged(MaintenanceFilter value) => filter = value;
+
+    private void JumpTo(MaintenanceJump jump)
+    {
+        view = jump.View;
+        scope = jump.Scope;
+        filter = filter with { Status = jump.Status };
+        if (jump.View == "historial")
+        {
+            if (jump.AllDates) { from = null; to = null; }
+            else if (jump.WholeYear) { from = new DateOnly(year, 1, 1); to = new DateOnly(year, 12, 31); }
+            else { var (first, last) = MaintenanceSchedule.Month(year, month); from = first; to = last; }
+        }
+        Sync();
+    }
+
+    /// <summary>Keeps the address in step with the view so it can be bookmarked and the browser back button works.</summary>
+    private void Sync()
+    {
+        var uri = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["vista"] = view == "resumen" ? null : view,
+            ["anio"] = year == Queries.Today.Year ? null : year,
+            ["mes"] = month == Queries.Today.Month && year == Queries.Today.Year ? null : month,
+            ["lista"] = view != "mensual" ? null : scope switch { MaintenanceListScope.OverdueBefore => "vencidos", MaintenanceListScope.Unplanned => "sin-planificar", MaintenanceListScope.Projected => "proyectados", _ => null }
+        });
+        Navigation.NavigateTo(uri, replace: false);
+    }
+
+    private static string ReportLabel(MaintenanceReport report) => MaintenanceReports.Title(report);
+
+    private async Task ExportAsync(MaintenanceReport report)
+    {
+        if (exporting) return;
+        exporting = true; message = null; messageError = false;
+        try
+        {
+            var range = view == "historial" ? (from, to) : (null, null);
+            var (name, content) = await Reports.BuildAsync(new MaintenanceReportRequest(report, year, month, filter with { Status = report == MaintenanceReport.History ? filter.Status : null }, range.Item1, range.Item2));
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/maintenance.js"]);
+            using var stream = new MemoryStream(content);
+            using var reference = new DotNetStreamReference(stream);
+            await module.InvokeVoidAsync("download", name, reference);
+            message = $"Reporte «{MaintenanceReports.Title(report)}» descargado ({name}).";
+        }
+        catch (InventoryValidationException ex) { message = ex.Message; messageError = true; }
+        catch (JSDisconnectedException) { }
+        catch (Exception) { message = "No se pudo preparar el reporte. Vuelva a intentarlo."; messageError = true; }
+        finally { exporting = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (module is not null) await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

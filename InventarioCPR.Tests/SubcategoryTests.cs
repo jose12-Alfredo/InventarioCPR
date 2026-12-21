@@ -156,7 +156,7 @@ public sealed class SubcategoryTests
         await db.Database.ExecuteSqlRawAsync(script); await db.Database.ExecuteSqlRawAsync(script);
         Assert.Collection(await db.Database.GetPendingMigrationsAsync(),
             x => Assert.EndsWith("_OperationalReadiness", x), x => Assert.EndsWith("_SerialIllegible", x),
-            x => Assert.EndsWith("_InventoryColumnPreferences", x));
+            x => Assert.EndsWith("_InventoryColumnPreferences", x), x => Assert.EndsWith("_MaintenanceModule", x));
         await migrator.MigrateAsync(); Assert.False(db.Database.HasPendingModelChanges());
         var row = await db.Categories.SingleAsync(); Assert.Equal((id, "Laptop", "ANTERIOR", 4, (Guid?)null), (row.Id, row.Name, row.Code, row.Revision, row.ParentId));
         var main = await Create(f, "Equipos"); await Edit(f, id, c => c with { ParentId = main });

@@ -1155,6 +1155,679 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Applies")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MaintenanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("TemplateItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TemplateName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateItemId");
+
+                    b.HasIndex("MaintenanceId", "Position");
+
+                    b.ToTable("maintenance_activities", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_activity_text", "length(btrim(\"Text\")) > 0 AND \"Position\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteLength")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<Guid>("MaintenanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StorageId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long?>("StorageVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UploadedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UploadedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId", "UploadedAtUtc");
+
+                    b.HasIndex("MaintenanceId", "Sha256")
+                        .IsUnique();
+
+                    b.ToTable("maintenance_attachments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_attachment_kind", "(\"Kind\"='image' AND \"Format\" IN ('jpg','png')) OR (\"Kind\"='pdf' AND \"Format\"='pdf')");
+
+                            t.HasCheckConstraint("CK_maintenance_attachment_size", "\"ByteLength\" > 0 AND \"ByteLength\" <= 10485760");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceCost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<bool>("IsVoided")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("MaintenanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("VoidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VoidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VoidedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaintenanceId", "IsVoided");
+
+                    b.ToTable("maintenance_costs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_cost_amounts", "\"Quantity\" > 0 AND \"UnitPrice\" >= 0 AND \"Subtotal\" = round(\"Quantity\" * \"UnitPrice\", 2)");
+
+                            t.HasCheckConstraint("CK_maintenance_cost_text", "length(btrim(\"Description\")) > 0");
+
+                            t.HasCheckConstraint("CK_maintenance_cost_void", "(NOT \"IsVoided\" AND \"VoidReason\" IS NULL AND \"VoidedAtUtc\" IS NULL) OR (\"IsVoided\" AND \"VoidReason\" IS NOT NULL AND \"VoidedAtUtc\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceFrequency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("IntervalValue")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("maintenance_frequencies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_frequency_interval", "length(btrim(\"Name\")) > 0 AND ((\"Unit\"='Months' AND \"IntervalValue\" BETWEEN 1 AND 120) OR (\"Unit\"='Days' AND \"IntervalValue\" BETWEEN 1 AND 3650))");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0001-4c2e-9a51-6d1f0b7a0001"),
+                            IntervalValue = 1,
+                            IsActive = true,
+                            Name = "Mensual",
+                            Revision = 0,
+                            SortOrder = 1,
+                            Unit = "Months"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0002-4c2e-9a51-6d1f0b7a0002"),
+                            IntervalValue = 2,
+                            IsActive = true,
+                            Name = "Bimestral",
+                            Revision = 0,
+                            SortOrder = 2,
+                            Unit = "Months"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0003-4c2e-9a51-6d1f0b7a0003"),
+                            IntervalValue = 3,
+                            IsActive = true,
+                            Name = "Trimestral",
+                            Revision = 0,
+                            SortOrder = 3,
+                            Unit = "Months"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0004-4c2e-9a51-6d1f0b7a0004"),
+                            IntervalValue = 4,
+                            IsActive = true,
+                            Name = "Cuatrimestral",
+                            Revision = 0,
+                            SortOrder = 4,
+                            Unit = "Months"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0006-4c2e-9a51-6d1f0b7a0006"),
+                            IntervalValue = 6,
+                            IsActive = true,
+                            Name = "Semestral",
+                            Revision = 0,
+                            SortOrder = 5,
+                            Unit = "Months"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f0c1a10-0012-4c2e-9a51-6d1f0b7a0012"),
+                            IntervalValue = 12,
+                            IsActive = true,
+                            Name = "Anual",
+                            Revision = 0,
+                            SortOrder = 6,
+                            Unit = "Months"
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenancePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Basis")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CustomIntervalUnit")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("CustomIntervalValue")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FrequencyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId")
+                        .IsUnique()
+                        .HasFilter("\"CategoryId\" IS NOT NULL");
+
+                    b.HasIndex("EquipmentId")
+                        .IsUnique()
+                        .HasFilter("\"EquipmentId\" IS NOT NULL");
+
+                    b.HasIndex("FrequencyId");
+
+                    b.HasIndex("TemplateId");
+
+                    b.ToTable("maintenance_policies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_policy_frequency", "(\"Mode\"='Periodic' AND ((\"FrequencyId\" IS NOT NULL AND \"CustomIntervalValue\" IS NULL AND \"CustomIntervalUnit\" IS NULL) OR (\"FrequencyId\" IS NULL AND \"CustomIntervalUnit\" IS NOT NULL AND ((\"CustomIntervalUnit\"='Months' AND \"CustomIntervalValue\" BETWEEN 1 AND 120) OR (\"CustomIntervalUnit\"='Days' AND \"CustomIntervalValue\" BETWEEN 1 AND 3650))))) OR (\"Mode\" IN ('Inherit','None') AND \"FrequencyId\" IS NULL AND \"CustomIntervalValue\" IS NULL AND \"CustomIntervalUnit\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_maintenance_policy_target", "(\"CategoryId\" IS NULL) <> (\"EquipmentId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AreaName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateOnly?>("CompletedDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("ContextCompaniesKnown")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("ContextCustodyKnown")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateOnly?>("ContextDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ContextNote")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("ContextSource")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("CountsAsPreventive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Diagnosis")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalProvider")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("FinalOperationalCondition")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FinalPhysicalCondition")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("GeneratedFromId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InitialOperationalCondition")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("InitialPhysicalCondition")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("InspectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LocationName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateOnly?>("NextScheduledDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Number")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Number"));
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateOnly>("OriginalScheduledDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("OwnerCompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OwnerCompanyName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Recommendations")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("RescheduleCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ResponsibleName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ScheduledDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("StartedDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("TechnicianId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TechnicianName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UpdatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("UsingCompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UsingCompanyName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("WorkPerformed")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EquipmentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_maintenance_records_open_preventive")
+                        .HasFilter("\"Type\"='Preventive' AND \"Status\" IN ('Pending','InProgress')");
+
+                    b.HasIndex("GeneratedFromId")
+                        .IsUnique()
+                        .HasFilter("\"GeneratedFromId\" IS NOT NULL");
+
+                    b.HasIndex("InspectionId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("TechnicianId");
+
+                    b.HasIndex("CompletedDate", "Status");
+
+                    b.HasIndex("EquipmentId", "CompletedDate");
+
+                    b.HasIndex("ScheduledDate", "Status");
+
+                    b.ToTable("maintenance_records", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_context", "(\"ContextSource\" <> 'Manual' OR length(btrim(coalesce(\"ContextNote\", ''))) >= 10) AND (\"StartedDate\" IS NULL OR \"ContextSource\" <> 'Current')");
+
+                            t.HasCheckConstraint("CK_maintenance_counts_as_preventive", "NOT \"CountsAsPreventive\" OR \"Type\" <> 'Preventive'");
+
+                            t.HasCheckConstraint("CK_maintenance_reschedules", "\"RescheduleCount\" >= 0 AND \"Revision\" >= 0");
+
+                            t.HasCheckConstraint("CK_maintenance_status_dates", "(\"Status\"='Pending' AND \"StartedDate\" IS NULL AND \"CompletedDate\" IS NULL) OR (\"Status\"='InProgress' AND \"StartedDate\" IS NOT NULL AND \"CompletedDate\" IS NULL) OR (\"Status\"='Completed' AND \"StartedDate\" IS NOT NULL AND \"CompletedDate\" IS NOT NULL AND \"CompletedDate\" >= \"StartedDate\") OR (\"Status\"='Cancelled' AND \"CancelReason\" IS NOT NULL AND (\"CompletedDate\" IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("maintenance_templates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_template_name", "length(btrim(\"Name\")) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplateItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId", "Position");
+
+                    b.ToTable("maintenance_template_items", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_maintenance_template_item_text", "length(btrim(\"Text\")) > 0 AND \"Position\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.PhotoEvidence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1980,6 +2653,122 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Navigation("Site");
                 });
 
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceActivity", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", "Maintenance")
+                        .WithMany("Activities")
+                        .HasForeignKey("MaintenanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplateItem", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Maintenance");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceAttachment", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Equipment", null)
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", "Maintenance")
+                        .WithMany()
+                        .HasForeignKey("MaintenanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Maintenance");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceCost", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", "Maintenance")
+                        .WithMany("Costs")
+                        .HasForeignKey("MaintenanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Maintenance");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenancePolicy", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.EquipmentCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceFrequency", "Frequency")
+                        .WithMany()
+                        .HasForeignKey("FrequencyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplate", "Template")
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("Frequency");
+
+                    b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Equipment", "Equipment")
+                        .WithMany()
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("GeneratedFromId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.EquipmentInspection", "Inspection")
+                        .WithMany()
+                        .HasForeignKey("InspectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.StaffMember", "Technician")
+                        .WithMany()
+                        .HasForeignKey("TechnicianId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Equipment");
+
+                    b.Navigation("Inspection");
+
+                    b.Navigation("Technician");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplateItem", b =>
+                {
+                    b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplate", "Template")
+                        .WithMany("Items")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Template");
+                });
+
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.PhotoEvidence", b =>
                 {
                     b.HasOne("InventarioCPR.Infrastructure.Persistence.Models.Equipment", "Equipment")
@@ -2152,6 +2941,18 @@ namespace InventarioCPR.Infrastructure.Persistence.Migrations
                     b.Navigation("Observations");
 
                     b.Navigation("TechnicalConfigurations");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceRecord", b =>
+                {
+                    b.Navigation("Activities");
+
+                    b.Navigation("Costs");
+                });
+
+            modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.MaintenanceTemplate", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("InventarioCPR.Infrastructure.Persistence.Models.TechnicalConfiguration", b =>

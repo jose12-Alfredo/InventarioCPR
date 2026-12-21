@@ -1,0 +1,207 @@
+@* Gastos en bolivianos con importes exactos. Un gasto no se borra: se anula con motivo y queda visible.
+   En un mantenimiento completado, agregar o anular es una corrección y pide motivo. *@
+@inject MaintenanceService Service
+
+<section class="ds-card mnt-panel" aria-labelledby="mnt-costs-title">
+    <div class="mnt-panel__head">
+        <h2 id="mnt-costs-title" class="mnt-panel__title">Gastos</h2>
+        <p class="mnt-total">Total <strong>@MaintenanceUi.Money(Detail.TotalCost)</strong></p>
+    </div>
+    @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+    @if (Detail.Costs.Count == 0)
+    {
+        <p class="ds-help">Sin gastos registrados. Un mantenimiento sin costo es válido.</p>
+    }
+    else
+    {
+        <table class="mnt-table mnt-table--costs">
+            <caption class="sr-only">Gastos del mantenimiento</caption>
+            <thead>
+                <tr><th scope="col">Concepto</th><th scope="col" class="mnt-opt">Tipo</th><th scope="col" class="mnt-num mnt-cost-detail">Cantidad</th><th scope="col" class="mnt-num mnt-cost-detail">Precio unitario</th><th scope="col" class="mnt-num">Subtotal</th><th scope="col"><span class="sr-only">Acciones</span></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Detail.Costs)
+                {
+                    <tr @key="c.Id" class="@(c.Voided ? "is-voided" : null)">
+                        <th scope="row" class="mnt-asset">
+                            @c.Description
+                            <small>@MaintenanceSchedule.Label(c.Kind)@(c.Supplier is null ? "" : $" · {c.Supplier}")@(c.DocumentNumber is null ? "" : $" · Factura {c.DocumentNumber}")</small>
+                            <small class="mnt-cost-compact">@MaintenanceUi.Number(c.Quantity) × @MaintenanceUi.Money(c.UnitPrice)</small>
+                            @if (!string.IsNullOrEmpty(c.Notes)) { <small>@c.Notes</small> }
+                            @if (c.Voided) { <small class="mnt-voided"><AppIcon Name="ban" />Anulado el @MaintenanceUi.Date(c.VoidedAtUtc!.Value) por @c.VoidedBy: @c.VoidReason</small> }
+                        </th>
+                        <td class="mnt-opt">@MaintenanceSchedule.Label(c.Kind)</td>
+                        <td class="mnt-num mnt-cost-detail">@MaintenanceUi.Number(c.Quantity)</td>
+                        <td class="mnt-num mnt-cost-detail">@MaintenanceUi.Money(c.UnitPrice)</td>
+                        <td class="mnt-num">@if (c.Voided) { <s>@MaintenanceUi.Money(c.Subtotal)</s> } else { @MaintenanceUi.Money(c.Subtotal) }</td>
+                        <td class="mnt-table__actions">
+                            @if (CanWrite && !c.Voided) { <button type="button" class="btn btn-ghost" @onclick="() => AskVoid(c)">Anular<span class="sr-only"> @c.Description</span></button> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (CanWrite)
+    {
+        @if (!adding)
+        {
+            <button type="button" class="btn btn-secondary" @onclick="StartAdd"><AppIcon Name="plus" />Agregar gasto</button>
+        }
+        else
+        {
+            <form class="mnt-cost-form" @onsubmit="AddAsync" @onsubmit:preventDefault novalidate>
+                <fieldset class="mnt-fieldset" disabled="@busy">
+                    <legend class="ds-label">Nuevo gasto</legend>
+                    <div class="mnt-form-grid">
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-cost-kind">Tipo</label>
+                            <select id="mnt-cost-kind" class="ds-select" @bind="kind">
+                                @foreach (var k in Enum.GetValues<MaintenanceCostKind>()) { <option value="@k">@MaintenanceSchedule.Label(k)</option> }
+                            </select>
+                        </div>
+                        <div class="ds-field mnt-form-grid__wide">
+                            <label class="ds-label" for="mnt-cost-description">Descripción <span class="ds-required" aria-hidden="true">*</span></label>
+                            <input id="mnt-cost-description" class="ds-input" maxlength="300" placeholder="Por ejemplo: pasta térmica, mano de obra del técnico" @bind="description" aria-invalid="@(field == "description" ? "true" : null)" />
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-cost-quantity">Cantidad <span class="ds-required" aria-hidden="true">*</span></label>
+                            <input id="mnt-cost-quantity" class="ds-input mnt-num" inputmode="decimal" @bind="quantityText" @bind:event="oninput" aria-invalid="@(field == "quantity" ? "true" : null)" />
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-cost-price">Precio unitario (Bs) <span class="ds-required" aria-hidden="true">*</span></label>
+                            <input id="mnt-cost-price" class="ds-input mnt-num" inputmode="decimal" placeholder="0,00" @bind="priceText" @bind:event="oninput" aria-invalid="@(field == "unitPrice" ? "true" : null)" />
+                        </div>
+                        <div class="ds-field">
+                            <span class="ds-label" id="mnt-cost-subtotal-label">Subtotal</span>
+                            <output class="mnt-subtotal" aria-labelledby="mnt-cost-subtotal-label">@(Subtotal is { } s ? MaintenanceUi.Money(s) : "—")</output>
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-cost-supplier">Proveedor <span class="mnt-optional">(opcional)</span></label>
+                            <input id="mnt-cost-supplier" class="ds-input" maxlength="200" @bind="supplier" />
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-cost-document">N.º de factura <span class="mnt-optional">(opcional)</span></label>
+                            <input id="mnt-cost-document" class="ds-input" maxlength="60" @bind="document" />
+                        </div>
+                        <div class="ds-field mnt-form-grid__wide">
+                            <label class="ds-label" for="mnt-cost-notes">Observaciones <span class="mnt-optional">(opcional)</span></label>
+                            <input id="mnt-cost-notes" class="ds-input" maxlength="500" @bind="notes" />
+                        </div>
+                        @if (Completed)
+                        {
+                            <div class="ds-field mnt-form-grid__wide">
+                                <label class="ds-label" for="mnt-cost-reason">Motivo de la corrección <span class="ds-required" aria-hidden="true">*</span></label>
+                                <input id="mnt-cost-reason" class="ds-input" maxlength="1000" @bind="reason" aria-invalid="@(field == "reason" ? "true" : null)" />
+                                <p class="ds-help">El mantenimiento ya está completado: el gasto se agrega como corrección y queda en el historial.</p>
+                            </div>
+                        }
+                    </div>
+                    @if (error is not null) { <p class="ds-error-text" role="alert">@error</p> }
+                    <div class="mnt-form-actions">
+                        <button type="button" class="btn btn-secondary" @onclick="() => adding = false">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><AppIcon Name="plus" />@(busy ? "Guardando…" : "Agregar gasto")</button>
+                    </div>
+                </fieldset>
+            </form>
+        }
+    }
+</section>
+
+<MaintenanceDialog Id="mnt-void" Open="@(voiding is not null)" Title="Anular gasto" Subtitle="@voiding?.Description" OnClose="() => voiding = busy ? voiding : null" OnSubmit="VoidAsync">
+    <ChildContent>
+        <p>El gasto se conserva visible y tachado; deja de sumar al total.</p>
+        <div class="ds-field">
+            <label class="ds-label" for="mnt-void-reason">Motivo <span class="ds-required" aria-hidden="true">*</span></label>
+            <textarea id="mnt-void-reason" class="ds-textarea" rows="2" maxlength="1000" @bind="voidReason"></textarea>
+        </div>
+        @if (voidError is not null) { <p class="ds-error-text" role="alert">@voidError</p> }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="() => voiding = null">Volver</button>
+        <button type="submit" class="btn btn-danger" disabled="@busy">@(busy ? "Anulando…" : "Anular gasto")</button>
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter, EditorRequired] public MaintenanceDetail Detail { get; set; } = default!;
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool adding, busy;
+    private MaintenanceCostKind kind;
+    private string? description, supplier, document, notes, reason, error, field, notice, voidReason, voidError;
+    private string quantityText = "1", priceText = "";
+    private Guid requestId, voidRequest;
+    private MaintenanceCostItem? voiding;
+
+    private bool Completed => Detail.Status == MaintenanceStatus.Completed;
+
+    /// <summary>Accepts «1.234,50» and «1234.50»: the last separator is the decimal one.</summary>
+    private static decimal? ParseAmount(string? text)
+    {
+        var clean = text?.Trim().Replace(" ", "");
+        if (string.IsNullOrEmpty(clean)) return null;
+        var last = Math.Max(clean.LastIndexOf(','), clean.LastIndexOf('.'));
+        if (last >= 0)
+        {
+            var whole = clean[..last].Replace(",", "").Replace(".", "");
+            clean = whole + "." + clean[(last + 1)..];
+        }
+        return decimal.TryParse(clean, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private decimal? Subtotal => ParseAmount(quantityText) is { } q && ParseAmount(priceText) is { } p ? MaintenanceSchedule.Subtotal(q, p) : null;
+
+    private void StartAdd()
+    {
+        adding = true; notice = error = field = null;
+        kind = MaintenanceCostKind.SparePart; description = supplier = document = notes = reason = null;
+        quantityText = "1"; priceText = "";
+        requestId = Guid.NewGuid();
+    }
+
+    private async Task AddAsync()
+    {
+        if (busy) return;
+        error = field = null;
+        if (ParseAmount(quantityText) is not { } quantity) { error = "Escriba la cantidad, por ejemplo 1 o 2,5."; field = "quantity"; return; }
+        if (ParseAmount(priceText) is not { } price) { error = "Escriba el precio unitario en bolivianos, por ejemplo 150,00 (puede ser 0)."; field = "unitPrice"; return; }
+        busy = true;
+        try
+        {
+            await Service.AddCostAsync(new AddMaintenanceCost(requestId, Detail.Id, Detail.Revision,
+                new MaintenanceCostInput(kind, description ?? "", quantity, price, supplier, document, notes), Completed ? reason : null));
+            adding = false;
+            notice = $"Gasto agregado: {description?.Trim()} · {MaintenanceUi.Money(MaintenanceSchedule.Subtotal(quantity, price))}.";
+            await Changed.InvokeAsync();
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; field = ex.Field; requestId = Guid.NewGuid(); }
+        catch (Exception) { error = "No se pudo guardar el gasto. Vuelva a intentarlo; no se duplicará."; }
+        finally { busy = false; }
+    }
+
+    private void AskVoid(MaintenanceCostItem cost)
+    {
+        voiding = cost; voidReason = voidError = null; notice = null;
+        voidRequest = Guid.NewGuid();
+    }
+
+    private async Task VoidAsync()
+    {
+        if (voiding is null || busy) return;
+        if ((voidReason?.Trim().Length ?? 0) < 5) { voidError = "Explique por qué se anula (al menos 5 caracteres)."; return; }
+        busy = true; voidError = null;
+        try
+        {
+            await Service.VoidCostAsync(new VoidMaintenanceCost(voidRequest, Detail.Id, voiding.Id, Detail.Revision, voidReason!.Trim()));
+            notice = $"Gasto anulado: {voiding.Description}. Se conserva en el registro.";
+            voiding = null;
+            await Changed.InvokeAsync();
+        }
+        catch (InventoryValidationException ex) { voidError = ex.Message; voidRequest = Guid.NewGuid(); }
+        catch (Exception) { voidError = "No se pudo anular. Vuelva a intentarlo."; }
+        finally { busy = false; }
+    }
+}

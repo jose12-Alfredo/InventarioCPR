@@ -1,0 +1,64 @@
+@* Diálogo nativo del módulo: cabecera, cuerpo desplazable y pie (ds-dialog). Escape pasa por showEditor y C# decide. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<dialog class="ds-dialog mnt-dialog @(Wide ? "mnt-dialog--wide" : null)" @ref="element" aria-labelledby="@($"{Id}-title")" @oncancel="Close">
+    @if (Open)
+    {
+        <form @onsubmit="Submit" @onsubmit:preventDefault novalidate>
+            <header class="ds-dialog__head">
+                <div class="mnt-dialog__title">
+                    <h2 id="@($"{Id}-title")">@Title</h2>
+                    @if (!string.IsNullOrEmpty(Subtitle)) { <p>@Subtitle</p> }
+                </div>
+                <button type="button" class="ds-icon-button ds-icon-button--ghost" aria-label="Cerrar" title="Cerrar" @onclick="Close"><AppIcon Name="x" /></button>
+            </header>
+            <div class="ds-dialog__body">@ChildContent</div>
+            @if (Footer is not null) { <footer class="ds-dialog__foot">@Footer</footer> }
+        </form>
+    }
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    private ElementReference element;
+    private IJSObjectReference? ux;
+    private bool shown;
+
+    private Task Close() => OnClose.InvokeAsync();
+    private Task Submit() => OnSubmit.InvokeAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (Open && !shown)
+            {
+                ux ??= await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/form-ux.js"]);
+                shown = true;
+                await ux.InvokeVoidAsync("showEditor", element);
+            }
+            else if (!Open && shown && ux is not null)
+            {
+                shown = false;
+                await ux.InvokeVoidAsync("closeEditor", element);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { shown = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (ux is not null) await ux.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

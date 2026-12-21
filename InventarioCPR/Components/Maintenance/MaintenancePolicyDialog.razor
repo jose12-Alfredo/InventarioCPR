@@ -1,0 +1,134 @@
+@* Frecuencia, base de cálculo y lista de verificación de una categoría o de un activo. Lo que se deja en «Heredar»
+   toma el valor de la categoría (o de su principal); nunca se inventan fechas anteriores. *@
+@inject MaintenanceConfigurationService Config
+
+<MaintenanceDialog Id="mnt-policy" Open="@(Row is not null)" Title="@(Row?.EquipmentId is null ? "Mantenimiento de la categoría" : "Mantenimiento de este activo")"
+                   Subtitle="@(Row is null ? null : Row.Parent is null || Row.EquipmentId is not null ? Row.Name : $"{Row.Parent} › {Row.Name}")" OnClose="Close" OnSubmit="SaveAsync">
+    <ChildContent>
+        @if (Row is { } row)
+        {
+            <p class="mnt-current"><AppIcon Name="info" />Ahora: <strong>@row.Effective.Describe()</strong> · @row.Effective.Source</p>
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-policy-mode">Mantenimiento periódico</label>
+                <select id="mnt-policy-mode" class="ds-select" @bind="mode">
+                    <option value="@MaintenanceFrequencyMode.Inherit">@InheritText</option>
+                    <option value="@MaintenanceFrequencyMode.Periodic">Sí, con una frecuencia</option>
+                    <option value="@MaintenanceFrequencyMode.None">Sin mantenimiento periódico</option>
+                </select>
+                @if (mode == MaintenanceFrequencyMode.None) { <p class="ds-help">No aparecerá en «Sin planificación». Los correctivos se siguen registrando.</p> }
+            </div>
+            @if (mode == MaintenanceFrequencyMode.Periodic)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-policy-frequency">Frecuencia</label>
+                    <select id="mnt-policy-frequency" class="ds-select" aria-invalid="@(field == "frequency" ? "true" : null)" @bind="frequency">
+                        @foreach (var f in Frequencies.Where(f => f.IsActive || f.Id.ToString() == frequency)) { <option value="@f.Id">@f.Name · @MaintenanceSchedule.Interval(f.IntervalValue, f.Unit)</option> }
+                        <option value="custom">Personalizada</option>
+                    </select>
+                </div>
+                @if (frequency == "custom")
+                {
+                    <div class="ds-grid-2">
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-policy-value">Cada</label>
+                            <input id="mnt-policy-value" class="ds-input" type="number" inputmode="numeric" min="1" max="@(unit == MaintenanceIntervalUnit.Months ? 120 : 3650)" aria-invalid="@(field == "frequency" ? "true" : null)" @bind="customValue" />
+                        </div>
+                        <div class="ds-field">
+                            <label class="ds-label" for="mnt-policy-unit">Unidad</label>
+                            <select id="mnt-policy-unit" class="ds-select" @bind="unit">
+                                <option value="@MaintenanceIntervalUnit.Months">Meses</option>
+                                <option value="@MaintenanceIntervalUnit.Days">Días</option>
+                            </select>
+                        </div>
+                    </div>
+                }
+            }
+            @if (mode != MaintenanceFrequencyMode.None)
+            {
+                <div class="ds-field">
+                    <label class="ds-label" for="mnt-policy-basis">La próxima fecha se calcula</label>
+                    <select id="mnt-policy-basis" class="ds-select" @bind="basis">
+                        <option value="">@InheritText</option>
+                        <option value="@MaintenanceScheduleBasis.ExecutionDate">Desde la fecha en que se realizó</option>
+                        <option value="@MaintenanceScheduleBasis.ScheduledDate">Desde la fecha programada original</option>
+                    </select>
+                    <p class="ds-help">Desde la programada mantiene el calendario fijo aunque un mantenimiento se haya realizado tarde.</p>
+                </div>
+            }
+            <div class="ds-field">
+                <label class="ds-label" for="mnt-policy-template">Lista de verificación</label>
+                <select id="mnt-policy-template" class="ds-select" @bind="template">
+                    <option value="">@InheritText</option>
+                    @foreach (var t in Templates.Where(t => t.IsActive || t.Id.ToString() == template)) { <option value="@t.Id">@t.Name (@t.Items.Count)</option> }
+                </select>
+                <p class="ds-help">Se copia a cada mantenimiento nuevo; cambiarla no altera los ya creados.</p>
+            </div>
+            @if (error is not null) { <p class="ds-error-text" role="alert">@error</p> }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn btn-secondary" disabled="@busy" @onclick="Close">Cancelar</button>
+        <button type="submit" class="btn btn-primary" disabled="@busy"><AppIcon Name="save" />@(busy ? "Guardando…" : "Guardar")</button>
+    </Footer>
+</MaintenanceDialog>
+
+@code {
+    [Parameter] public PolicyRow? Row { get; set; }
+    [Parameter] public IReadOnlyList<FrequencyItem> Frequencies { get; set; } = [];
+    [Parameter] public IReadOnlyList<TemplateView> Templates { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnDone { get; set; }
+
+    private PolicyRow? current;
+    private Guid requestId;
+    private MaintenanceFrequencyMode mode;
+    private string frequency = "", template = "", basis = "";
+    private int? customValue;
+    private MaintenanceIntervalUnit unit;
+    private string? error, field;
+    private bool busy;
+
+    private string InheritText => Row?.EquipmentId is not null ? "Igual que su categoría" : Row?.Parent is not null ? $"Igual que {Row.Parent}" : "Sin definir";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Row, current)) return;
+        current = Row;
+        if (Row is null) return;
+        var own = Row.Own;
+        mode = own?.Mode ?? MaintenanceFrequencyMode.Inherit;
+        frequency = own?.FrequencyId?.ToString() ?? (own?.CustomIntervalValue is not null ? "custom" : Frequencies.FirstOrDefault(f => f.IsActive)?.Id.ToString() ?? "custom");
+        customValue = own?.CustomIntervalValue;
+        unit = own?.CustomIntervalUnit ?? MaintenanceIntervalUnit.Months;
+        basis = own?.Basis?.ToString() ?? "";
+        template = own?.TemplateId?.ToString() ?? "";
+        error = field = null; busy = false;
+        requestId = Guid.NewGuid();
+    }
+
+    private Task Close() => busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private async Task SaveAsync()
+    {
+        if (Row is not { } row || busy) return;
+        error = field = null;
+        var periodic = mode == MaintenanceFrequencyMode.Periodic;
+        var custom = periodic && frequency == "custom";
+        if (custom && customValue is null) { field = "frequency"; error = "Indique cada cuánto se realiza."; return; }
+        var input = new PolicyInput(mode, periodic && !custom && Guid.TryParse(frequency, out var f) ? f : null,
+            custom ? customValue : null, custom ? unit : null,
+            mode != MaintenanceFrequencyMode.None && Enum.TryParse<MaintenanceScheduleBasis>(basis, out var b) ? b : null,
+            Guid.TryParse(template, out var t) ? t : null);
+        busy = true;
+        try
+        {
+            await Config.SavePolicyAsync(new SavePolicy(requestId, row.CategoryId, row.EquipmentId, row.Revision, input));
+            busy = false;
+            await OnDone.InvokeAsync($"Configuración de mantenimiento guardada para {row.Name}.");
+        }
+        catch (InventoryValidationException ex) { error = ex.Message; field = "frequency"; requestId = Guid.NewGuid(); }
+        catch (UnauthorizedAccessException) { error = "Su cuenta no puede modificar la configuración."; }
+        catch (Exception) { error = "No se pudo guardar. Vuelva a intentarlo."; }
+        finally { busy = false; }
+    }
+}

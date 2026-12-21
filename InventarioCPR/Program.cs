@@ -443,6 +443,11 @@ if (identityEnabled)
     });
     builder.Services.AddScoped<IPhotoAccess, PhotoAccess>();
     builder.Services.AddScoped<EquipmentPhotoService>();
+    builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceAttachmentService>();
+    builder.Services.AddSingleton<InventarioCPR.Application.Maintenance.MaintenanceUploadCleanup>();
+    if (builder.Environment.IsDevelopment() && builder.Configuration["Maintenance:LocalFileStorage"] is { Length: > 0 } maintenanceFolder)
+        builder.Services.AddSingleton<InventarioCPR.Application.Maintenance.IMaintenanceFileStorage>(new InventarioCPR.Infrastructure.Maintenance.LocalMaintenanceStorage(maintenanceFolder));
+    else builder.Services.AddScoped<InventarioCPR.Application.Maintenance.IMaintenanceFileStorage, InventarioCPR.Infrastructure.Maintenance.CloudinaryMaintenanceStorage>();
     builder.Services.AddScoped<IInventoryAccess, IdentityInventoryAccess>();
 }
 else builder.Services.AddScoped<IInventoryAccess, LocalTestInventoryAccess>(); // Only after explicit local-test opt-in.
@@ -452,6 +457,11 @@ builder.Services.AddDbContextFactory<InventoryDbContext>(options =>
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<InventarioCPR.Application.Assignments.AssignmentService>();
 builder.Services.AddScoped<InventarioCPR.Application.Categories.CategoryService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceService>();
+builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceQueries>();
+builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceConfigurationService>();
+builder.Services.AddScoped<InventarioCPR.Application.Maintenance.MaintenanceReports>();
 builder.Services.AddScoped<IPhotoStorage, CloudinaryPhotoStorage>();
 builder.Services.AddSingleton<PhotoWorkGate>();
 builder.Services.AddHttpClient("private-photos", client => client.Timeout = TimeSpan.FromSeconds(45))
@@ -539,6 +549,7 @@ if (identityEnabled)
     }).RequireAuthorization(InventoryPolicies.ManageUsers);
     SecurityEndpoints.Map(app);
     PhotoEndpoints.Map(app);
+    InventarioCPR.Infrastructure.Maintenance.MaintenanceEndpoints.Map(app);
 }
 
 app.Run();

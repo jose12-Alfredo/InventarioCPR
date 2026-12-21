@@ -1,0 +1,482 @@
+@* Planificación mensual: lo programado del mes, los vencidos de meses anteriores y los activos sin planificación.
+   Tabla en escritorio (columnas a elección), tabla priorizada en tablet y tarjetas en celular, según el ancho real del listado. *@
+@implements IAsyncDisposable
+@inject MaintenanceQueries Queries
+@inject IJSRuntime JS
+
+<section class="mnt-view" aria-labelledby="mnt-month-title">
+    <div class="mnt-view__head">
+        <h2 id="mnt-month-title" class="mnt-view__title">Planificación de @MaintenanceUi.Period(Year, Month)</h2>
+        <MonthNavigator Id="mnt-month-period" Year="Year" Month="Month" Today="Queries.Today" Disabled="loading" PeriodChanged="PeriodChanged" />
+    </div>
+
+    @if (data is { } d)
+    {
+        var s = d.Month;
+        <dl class="mnt-stats" aria-label="@($"Indicadores de {MaintenanceUi.Period(Year, Month)}")">
+            <div><dt>Programados</dt><dd>@s.Scheduled</dd></div>
+            <div><dt>Completados</dt><dd>@s.Completed</dd></div>
+            <div><dt>Pendientes</dt><dd>@s.Pending</dd></div>
+            <div><dt>En proceso</dt><dd>@s.InProgress</dd></div>
+            <div class="@(s.Overdue > 0 ? "is-danger" : null)"><dt>Vencidos del mes</dt><dd>@if (s.Overdue > 0) { <AppIcon Name="triangle-alert" /> }@s.Overdue</dd></div>
+            <div><dt>Cumplimiento</dt><dd>@MaintenanceUi.Percent(s.Compliance)</dd></div>
+            <div><dt>Gasto</dt><dd>@MaintenanceUi.Money(s.Cost)</dd></div>
+        </dl>
+    }
+
+    <nav class="ds-tabs mnt-scopes" aria-label="Qué mostrar">
+        <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.Month ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.Month)">Programados del mes@(Count(data?.Month.Scheduled))</button>
+        <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.OverdueBefore ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.OverdueBefore)">
+            @if (data?.OverdueBefore > 0) { <AppIcon Name="triangle-alert" /> }Vencidos de meses anteriores@(Count(data?.OverdueBefore))
+        </button>
+        <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.Unplanned ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.Unplanned)">Sin planificación@(Count(data?.UnplannedCount))</button>
+        <button type="button" class="ds-tab" aria-pressed="@(Scope == MaintenanceListScope.Projected ? "true" : "false")" @onclick="() => ScopeChanged.InvokeAsync(MaintenanceListScope.Projected)">Proyectados@(Count(data?.ProjectedCount))</button>
+    </nav>
+
+    <div class="mnt-toolbar">
+        <p class="mnt-toolbar__count" role="status">@StatusText</p>
+        <div class="mnt-toolbar__actions">
+            @if (Scope == MaintenanceListScope.Unplanned && CanWrite)
+            {
+                <button type="button" class="btn btn-primary" disabled="@(selected.Count == 0)" @onclick="BulkSelected"><AppIcon Name="calendar" />Programar seleccionados@(selected.Count > 0 ? $" ({selected.Count})" : "")</button>
+            }
+            @if (Scope is MaintenanceListScope.Month or MaintenanceListScope.OverdueBefore)
+            {
+                <button type="button" class="btn btn-secondary" aria-expanded="@(columnsOpen ? "true" : "false")" aria-controls="mnt-columns-panel" @onclick="() => columnsOpen = !columnsOpen"><AppIcon Name="columns" />Columnas</button>
+            }
+            <button type="button" class="btn btn-secondary" disabled="@(loading || exporting)" @onclick="ExportAsync"><AppIcon Name="download" />@(exporting ? "Preparando…" : Scope == MaintenanceListScope.Projected ? "Exportar el año" : "Exportar")</button>
+        </div>
+    </div>
+    @if (columnsOpen && Scope is MaintenanceListScope.Month or MaintenanceListScope.OverdueBefore)
+    {
+        <fieldset id="mnt-columns-panel" class="mnt-columns-panel">
+            <legend>Columnas visibles en escritorio</legend>
+            @foreach (var (key, label) in Optional)
+            {
+                <label class="ds-check"><input type="checkbox" checked="@visible.Contains(key)" @onchange="e => ToggleColumn(key, (bool)e.Value!)" />@label</label>
+            }
+            <p class="ds-help">Código, activo, fecha, estado y acciones siempre se muestran. En pantallas medianas solo caben propietaria y responsable; categoría y tipo pasan debajo del nombre. La elección se recuerda en este navegador.</p>
+        </fieldset>
+    }
+    @if (notice is not null) { <div class="ds-alert ds-alert--success" role="status"><AppIcon Name="circle-check" /><div><p>@notice</p></div></div> }
+    @if (error is not null)
+    {
+        <div class="ds-alert ds-alert--danger" role="alert"><AppIcon Name="circle-alert" /><div><p>@error</p></div><button type="button" class="btn btn-secondary" @onclick="LoadAsync"><AppIcon Name="refresh-cw" />Reintentar</button></div>
+    }
+
+    <div class="mnt-list" aria-busy="@(loading ? "true" : "false")">
+        @if (data is null && error is null)
+        {
+            <div class="mnt-skeleton-list" aria-hidden="true">@for (var i = 0; i < 5; i++) { <span class="mnt-skeleton"></span> }</div>
+        }
+        else if (data is not null && Scope == MaintenanceListScope.Unplanned)
+        {
+            @if (data.Unplanned.Count == 0) { @Empty("calendar-range", "Todos los activos tienen su preventivo planificado", "Aquí aparecen los activos definitivos sin un preventivo pendiente o en proceso, salvo los configurados «Sin mantenimiento periódico».") }
+            else
+            {
+                <table class="mnt-table">
+                    <caption class="sr-only">Activos sin planificación · página @(data.Page + 1)</caption>
+                    <thead>
+                        <tr>
+                            @if (CanWrite) { <th scope="col" class="mnt-table__check"><label class="mnt-check"><input type="checkbox" checked="@AllSelected" @onchange="e => SelectAll((bool)e.Value!)" /><span class="sr-only">Seleccionar todos los de esta página</span></label></th> }
+                            <th scope="col">Código</th><th scope="col">Activo</th><th scope="col" class="mnt-opt mnt-opt--wide">Categoría</th><th scope="col" class="mnt-opt">Propietaria</th>
+                            <th scope="col" class="mnt-opt mnt-opt--wide">Usuaria</th><th scope="col" class="mnt-opt mnt-opt--wide">Área</th><th scope="col" class="mnt-opt">Responsable</th>
+                            <th scope="col">Último mantenimiento</th><th scope="col">Frecuencia</th><th scope="col">Fecha sugerida</th><th scope="col"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in data.Unplanned)
+                        {
+                            <tr @key="row.EquipmentId" class="@(selected.Contains(row.EquipmentId) ? "is-selected" : null)">
+                                @if (CanWrite) { <td class="mnt-table__check"><label class="mnt-check"><input type="checkbox" checked="@selected.Contains(row.EquipmentId)" @onchange="e => Select(row.EquipmentId, (bool)e.Value!)" /><span class="sr-only">Seleccionar @row.Code</span></label></td> }
+                                <td class="mnt-code">@row.Code</td>
+                                <th scope="row" class="mnt-asset">@row.Name<small class="mnt-narrow">@row.Category@(row.Responsible is null ? "" : $" · {row.Responsible}")</small><small class="mnt-mid">@row.Category</small></th>
+                                <td class="mnt-opt mnt-opt--wide">@row.Category</td><td class="mnt-opt">@(row.OwnerCompany ?? "—")</td><td class="mnt-opt mnt-opt--wide">@(row.UsingCompany ?? "—")</td>
+                                <td class="mnt-opt mnt-opt--wide">@(row.Area ?? "—")</td><td class="mnt-opt">@(row.Responsible ?? "Sin asignar")</td>
+                                <td class="mnt-nowrap">@MaintenanceUi.Date(row.LastMaintenance)</td><td>@row.Policy</td><td class="mnt-nowrap">@(row.SuggestedDate is null ? "Sin preventivo anterior" : MaintenanceUi.Date(row.SuggestedDate))</td>
+                                <td class="mnt-table__actions">
+                                    @if (CanWrite) { <button type="button" class="btn btn-secondary" @onclick="() => ScheduleOne(row)">Programar<span class="sr-only"> @row.Code</span></button> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <ul class="mnt-cards">
+                    @foreach (var row in data.Unplanned)
+                    {
+                        <li @key="row.EquipmentId" class="mnt-card @(selected.Contains(row.EquipmentId) ? "is-selected" : null)">
+                            <div class="mnt-card__head">
+                                @if (CanWrite) { <label class="mnt-check"><input type="checkbox" checked="@selected.Contains(row.EquipmentId)" @onchange="e => Select(row.EquipmentId, (bool)e.Value!)" /><span class="sr-only">Seleccionar @row.Code</span></label> }
+                                <div class="mnt-card__title"><span class="mnt-code">@row.Code</span><strong>@row.Name</strong><small>@row.Category</small></div>
+                            </div>
+                            <dl class="mnt-card__data">
+                                <div><dt>Responsable</dt><dd>@(row.Responsible ?? "Sin asignar")</dd></div>
+                                <div><dt>Propietaria</dt><dd>@(row.OwnerCompany ?? "—")</dd></div>
+                                <div><dt>Último</dt><dd>@MaintenanceUi.Date(row.LastMaintenance)</dd></div>
+                                <div><dt>Sugerida</dt><dd>@(row.SuggestedDate is null ? "Sin preventivo anterior" : MaintenanceUi.Date(row.SuggestedDate))</dd></div>
+                                <div class="mnt-card__wide"><dt>Frecuencia</dt><dd>@row.Policy</dd></div>
+                            </dl>
+                            @if (CanWrite) { <div class="mnt-card__foot"><button type="button" class="btn btn-secondary" @onclick="() => ScheduleOne(row)">Programar<span class="sr-only"> @row.Code</span></button></div> }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else if (data is not null && Scope == MaintenanceListScope.Projected)
+        {
+            <p class="ds-help mnt-plan__note">Fechas estimadas según la frecuencia de cada activo. No son órdenes de trabajo ni cuentan en los indicadores: cada preventivo se programa solo al completar el anterior.</p>
+            @if (data.Projected.Count == 0) { @Empty("circle-dashed", $"Sin preventivos proyectados en {MaintenanceUi.Period(Year, Month)}", "Se proyectan los activos con frecuencia y un preventivo programado, desde hoy en adelante.") }
+            else
+            {
+                <table class="mnt-table">
+                    <caption class="sr-only">Preventivos proyectados de @MaintenanceUi.Period(Year, Month) · página @(data.Page + 1)</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Código</th><th scope="col">Activo</th><th scope="col" class="mnt-opt mnt-opt--wide">Categoría</th><th scope="col" class="mnt-opt">Propietaria</th>
+                            <th scope="col" class="mnt-opt">Responsable</th><th scope="col">Fecha proyectada</th><th scope="col">Frecuencia</th><th scope="col">Calculado desde</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in data.Projected)
+                        {
+                            <tr @key="(row.EquipmentId, row.Date)">
+                                <td class="mnt-code">@row.Code</td>
+                                <th scope="row" class="mnt-asset">@row.Name<small class="mnt-narrow">@row.Category@(row.Responsible is null ? "" : $" · {row.Responsible}")</small><small class="mnt-mid">@row.Category</small></th>
+                                <td class="mnt-opt mnt-opt--wide">@row.Category</td><td class="mnt-opt">@(row.OwnerCompany ?? "—")</td><td class="mnt-opt">@(row.Responsible ?? "Sin asignar")</td>
+                                <td>@ProjectedMark(row)</td><td>@row.Policy</td><td>@Source(row)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <ul class="mnt-cards">
+                    @foreach (var row in data.Projected)
+                    {
+                        <li @key="(row.EquipmentId, row.Date)" class="mnt-card mnt-card--projected">
+                            <div class="mnt-card__head"><div class="mnt-card__title"><span class="mnt-code">@row.Code</span><strong>@row.Name</strong><small>@row.Category</small></div>@ProjectedMark(row)</div>
+                            <dl class="mnt-card__data">
+                                <div><dt>Responsable</dt><dd>@(row.Responsible ?? "Sin asignar")</dd></div>
+                                <div><dt>Propietaria</dt><dd>@(row.OwnerCompany ?? "—")</dd></div>
+                                <div class="mnt-card__wide"><dt>Frecuencia</dt><dd>@row.Policy</dd></div>
+                                <div class="mnt-card__wide"><dt>Calculado desde</dt><dd>@Source(row)</dd></div>
+                            </dl>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else if (data is not null)
+        {
+            @if (data.Rows.Count == 0)
+            {
+                @if (Scope == MaintenanceListScope.OverdueBefore) { @Empty("circle-check", "No hay vencidos de meses anteriores", "Los mantenimientos pendientes con fecha anterior a este mes aparecerán aquí hasta que se realicen, reprogramen o cancelen.") }
+                else if (MaintenanceUi.ActiveFilters(Filter) > 0) { @Empty("search", "Ningún mantenimiento coincide con los filtros", "Cambie la búsqueda o limpie los filtros para ver todo el mes.") }
+                else { @Empty("calendar", $"Sin mantenimientos programados en {MaintenanceUi.Period(Year, Month)}", "Programe desde «Sin planificación», con «Programación masiva» en la planificación anual o registre un mantenimiento no programado." + (data.ProjectedCount == 0 ? "" : $" Hay {data.ProjectedCount} en «Proyectados» para este mes.")) }
+            }
+            else
+            {
+                <table class="mnt-table">
+                    <caption class="sr-only">@(Scope == MaintenanceListScope.OverdueBefore ? "Vencidos de meses anteriores" : $"Mantenimientos de {MaintenanceUi.Period(Year, Month)}") · página @(data.Page + 1)</caption>
+                    <thead>
+                        <tr>
+                            @Header("Código", "code")
+                            @Header("Activo", "name")
+                            @if (Show("category")) { @Header("Categoría", "category", true, true) }
+                            @if (Show("owner")) { @Header("Propietaria", "owner", true) }
+                            @if (Show("using")) { <th scope="col" class="mnt-opt mnt-opt--wide">Usuaria</th> }
+                            @if (Show("area")) { <th scope="col" class="mnt-opt mnt-opt--wide">Área</th> }
+                            @if (Show("responsible")) { <th scope="col" class="mnt-opt">Responsable</th> }
+                            @if (Show("type")) { @Header("Tipo", "type", true, true) }
+                            @if (Show("last")) { @Header("Último mant.", "last", true, true) }
+                            @Header("Fecha programada", "date")
+                            @Header("Estado", "status")
+                            <th scope="col" class="mnt-table__actions"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < data.Rows.Count; i++)
+                        {
+                            var row = data.Rows[i];
+                            var index = i;
+                            <tr @key="row.Id">
+                                <td class="mnt-code">@row.Code</td>
+                                <th scope="row" class="mnt-asset"><a href="@($"mantenimiento/{row.Id}")">@row.Name</a><small class="mnt-narrow">@row.Category@(row.Responsible is null ? "" : $" · {row.Responsible}") · @MaintenanceSchedule.Label(row.Type)</small><small class="mnt-mid">@row.Category · @MaintenanceSchedule.Label(row.Type)</small><small class="mnt-ref">@row.Reference</small></th>
+                                @if (Show("category")) { <td class="mnt-opt mnt-opt--wide">@row.Category</td> }
+                                @if (Show("owner")) { <td class="mnt-opt">@(row.OwnerCompany ?? "—")</td> }
+                                @if (Show("using")) { <td class="mnt-opt mnt-opt--wide">@(row.UsingCompany ?? "—")</td> }
+                                @if (Show("area")) { <td class="mnt-opt mnt-opt--wide">@(row.Area ?? "—")</td> }
+                                @if (Show("responsible")) { <td class="mnt-opt">@(row.Responsible ?? "Sin asignar")</td> }
+                                @if (Show("type")) { <td class="mnt-opt mnt-opt--wide">@MaintenanceSchedule.Label(row.Type)</td> }
+                                @if (Show("last")) { <td class="mnt-opt mnt-opt--wide mnt-nowrap">@MaintenanceUi.Date(row.LastMaintenance)</td> }
+                                <td>@DateCell(row)</td>
+                                <td>@Badge(row)</td>
+                                <td class="mnt-table__actions">@Actions(row, index)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <ul class="mnt-cards">
+                    @for (var i = 0; i < data.Rows.Count; i++)
+                    {
+                        var row = data.Rows[i];
+                        var index = i;
+                        <li @key="row.Id" class="mnt-card">
+                            <div class="mnt-card__head">
+                                <div class="mnt-card__title"><span class="mnt-code">@row.Code · @row.Reference</span><strong>@row.Name</strong><small>@row.Category</small></div>
+                                @Badge(row)
+                            </div>
+                            <dl class="mnt-card__data">
+                                <div><dt>Fecha</dt><dd>@DateCell(row)</dd></div>
+                                <div><dt>Tipo</dt><dd>@MaintenanceSchedule.Label(row.Type)</dd></div>
+                                <div><dt>Responsable</dt><dd>@(row.Responsible ?? "Sin asignar")</dd></div>
+                                <div><dt>Propietaria</dt><dd>@(row.OwnerCompany ?? "—")</dd></div>
+                            </dl>
+                            <div class="mnt-card__foot">
+                                <a class="btn btn-secondary" href="@($"mantenimiento/{row.Id}")"><AppIcon Name="eye" />Abrir<span class="sr-only"> @row.Reference</span></a>
+                                @if (CanWrite && row.Status is MaintenanceStatus.Pending or MaintenanceStatus.InProgress) { @MenuButton(row, index) }
+                            </div>
+                        </li>
+                    }
+                </ul>
+                @* Menús de fila fuera de la tabla y de las tarjetas: una de las dos se oculta por ancho (regla de WebKit 26). *@
+                @for (var i = 0; i < data.Rows.Count; i++)
+                {
+                    var row = data.Rows[i];
+                    if (!CanWrite || row.Status is not (MaintenanceStatus.Pending or MaintenanceStatus.InProgress)) continue;
+                    var menu = $"mnt-menu-{row.Id:N}";
+                    <div @key="row.Id" id="@menu" popover="auto" class="ds-menu__panel mnt-row-menu" style="@($"--menu-anchor:--mnt-row-{i}")">
+                        @if (row.Status == MaintenanceStatus.Pending)
+                        {
+                            <button type="button" class="ds-menu__item" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Act(MaintenanceAction.Start, row)"><AppIcon Name="play" />Iniciar</button>
+                        }
+                        <a class="ds-menu__item" href="@($"mantenimiento/{row.Id}?completar=1")"><AppIcon Name="circle-check" />Registrar realizado</a>
+                        @if (row.Status == MaintenanceStatus.Pending)
+                        {
+                            <button type="button" class="ds-menu__item" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Act(MaintenanceAction.Reschedule, row)"><AppIcon Name="calendar" />Reprogramar</button>
+                        }
+                        <button type="button" class="ds-menu__item" popovertarget="@menu" popovertargetaction="hide" @onclick="() => ScheduleAnother(row)"><AppIcon Name="calendar-plus" />Programar otro mantenimiento</button>
+                        <div class="ds-menu__separator" role="separator"></div>
+                        <button type="button" class="ds-menu__item" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Act(MaintenanceAction.Cancel, row)"><AppIcon Name="ban" />Cancelar</button>
+                    </div>
+                }
+            }
+        }
+    </div>
+    @if (data is not null && data.Total > data.PageSize)
+    {
+        var pages = (data.Total + data.PageSize - 1) / data.PageSize;
+        <nav class="mnt-pages" aria-label="Páginas">
+            <button type="button" class="btn btn-secondary" disabled="@(loading || page == 0)" @onclick="() => GoTo(page - 1)"><AppIcon Name="chevron-left" />Anterior</button>
+            <span>Página @(page + 1) de @pages</span>
+            <button type="button" class="btn btn-secondary" disabled="@(loading || page + 1 >= pages)" @onclick="() => GoTo(page + 1)">Siguiente<AppIcon Name="chevron-right" /></button>
+        </nav>
+    }
+</section>
+
+<MaintenanceActionDialog Request="action" Technicians="@(Options?.Technicians ?? [])" OnClose="() => action = null" OnDone="DoneAsync" />
+<MaintenanceBulkDialog Open="bulkOpen" EquipmentIds="bulkIds" Filter="Filter" Options="Options" Categories="Categories" Date="@(new DateOnly(Year, Month, 1) < Queries.Today ? Queries.Today : new DateOnly(Year, Month, 1))"
+                       OnClose="() => bulkOpen = false" OnDone="BulkDoneAsync" />
+
+@code {
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Month { get; set; }
+    [Parameter] public MaintenanceListScope Scope { get; set; }
+    [Parameter, EditorRequired] public MaintenanceFilter Filter { get; set; } = new();
+    [Parameter] public MaintenanceOptions? Options { get; set; }
+    [Parameter] public IReadOnlyList<CategoryItem> Categories { get; set; } = [];
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public int Version { get; set; }
+    [Parameter] public EventCallback<(int Year, int Month)> PeriodChanged { get; set; }
+    [Parameter] public EventCallback<MaintenanceListScope> ScopeChanged { get; set; }
+    [Parameter] public EventCallback<MaintenanceReport> Export { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private static readonly (string Key, string Label)[] Optional =
+        [("category", "Categoría"), ("owner", "Empresa propietaria"), ("using", "Empresa usuaria"), ("area", "Área"), ("responsible", "Responsable actual"), ("type", "Tipo"), ("last", "Último mantenimiento")];
+    private const string ColumnsKey = "inventariocpr.maintenance.columns.v1";
+
+    private MaintenancePage? data;
+    private string? error, notice;
+    private bool loading, exporting, columnsOpen, bulkOpen;
+    private int page;
+    private string sort = "date";
+    private bool descending;
+    private HashSet<string> visible = Optional.Select(x => x.Key).ToHashSet();
+    private readonly HashSet<Guid> selected = [];
+    private IReadOnlyList<Guid>? bulkIds;
+    private MaintenanceActionRequest? action;
+    private (int, int, MaintenanceListScope, MaintenanceFilter, int)? loaded;
+    private IJSObjectReference? module;
+    private CancellationTokenSource? query;
+
+    private string StatusText => loading ? "Consultando…" : data is null ? "" :
+        Scope == MaintenanceListScope.Projected ? $"{data.Total} {(data.Total == 1 ? "preventivo proyectado" : "preventivos proyectados")}" :
+        Scope == MaintenanceListScope.Unplanned ? $"{data.Total} {(data.Total == 1 ? "activo sin planificación" : "activos sin planificación")}" :
+        $"{data.Total} {(data.Total == 1 ? "mantenimiento" : "mantenimientos")}";
+
+    private bool AllSelected => data is { Unplanned.Count: > 0 } && data.Unplanned.All(r => selected.Contains(r.EquipmentId));
+    private bool Show(string key) => visible.Contains(key);
+    private static string Count(int? value) => value is null ? "" : $" ({value})";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Year, Month, Scope, Filter, Version);
+        if (loaded == key) return;
+        if (loaded is { } previous && (previous.Item1, previous.Item2, previous.Item3, previous.Item4) != (Year, Month, Scope, Filter)) { page = 0; selected.Clear(); }
+        loaded = key;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./" + Assets["js/maintenance.js"]);
+            var saved = await module.InvokeAsync<string[]?>("readColumns", ColumnsKey);
+            if (saved is not null) { visible = saved.Where(k => Optional.Any(o => o.Key == k)).ToHashSet(); StateHasChanged(); }
+        }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task LoadAsync()
+    {
+        query?.Cancel();
+        query = new CancellationTokenSource();
+        var token = query.Token;
+        loading = true; error = null;
+        try
+        {
+            var result = await Queries.MonthAsync(new MaintenanceListQuery(Year, Month, Scope, Filter, sort, descending, page, 25), token);
+            if (token.IsCancellationRequested) return;
+            data = result;
+            selected.IntersectWith(Scope == MaintenanceListScope.Unplanned ? selected : []);
+        }
+        catch (OperationCanceledException) { }
+        catch (InventoryValidationException ex) { error = ex.Message; }
+        catch (Exception) { error = "No se pudo consultar la planificación. Compruebe la conexión y reintente."; }
+        finally { if (!token.IsCancellationRequested) loading = false; }
+    }
+
+    private async Task GoTo(int target) { page = target; await LoadAsync(); }
+
+    private async Task SortBy(string key)
+    {
+        if (sort == key) descending = !descending; else { sort = key; descending = key is "last" or "completed"; }
+        page = 0;
+        await LoadAsync();
+    }
+
+    private async Task ToggleColumn(string key, bool show)
+    {
+        if (show) visible.Add(key); else visible.Remove(key);
+        try { if (module is not null) await module.InvokeVoidAsync("saveColumns", ColumnsKey, visible.ToArray()); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void Select(Guid id, bool value) { if (value) selected.Add(id); else selected.Remove(id); }
+    private void SelectAll(bool value)
+    {
+        foreach (var row in data?.Unplanned ?? []) { if (value) selected.Add(row.EquipmentId); else selected.Remove(row.EquipmentId); }
+    }
+
+    private void BulkSelected() { bulkIds = selected.ToList(); notice = null; bulkOpen = true; }
+
+    private void ScheduleOne(UnplannedAssetRow row)
+    {
+        notice = null;
+        action = new(MaintenanceAction.Schedule, row.EquipmentId, $"{row.Code} · {row.Name}", Date: row.SuggestedDate);
+    }
+
+    private void ScheduleAnother(MaintenanceRow row)
+    {
+        notice = null;
+        action = new(MaintenanceAction.Schedule, row.EquipmentId, $"{row.Code} · {row.Name}", Date: null,
+            Type: row.Type == MaintenanceType.Preventive ? MaintenanceType.Inspection : row.Type);
+    }
+
+    private void Act(MaintenanceAction kind, MaintenanceRow row)
+    {
+        notice = null;
+        action = new(kind, row.EquipmentId, $"{row.Code} · {row.Name}", row.Id, row.Revision, row.ScheduledDate, row.Type, row.Reference);
+    }
+
+    private async Task DoneAsync(string message)
+    {
+        action = null;
+        notice = message;
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task BulkDoneAsync(string message)
+    {
+        bulkOpen = false;
+        selected.Clear();
+        notice = message;
+        await LoadAsync();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ExportAsync()
+    {
+        exporting = true;
+        try
+        {
+            await Export.InvokeAsync(Scope switch
+            {
+                MaintenanceListScope.OverdueBefore => MaintenanceReport.Overdue,
+                MaintenanceListScope.Unplanned => MaintenanceReport.Unplanned,
+                MaintenanceListScope.Projected => MaintenanceReport.Projected,
+                _ => MaintenanceReport.Monthly
+            });
+        }
+        finally { exporting = false; }
+    }
+
+    private RenderFragment Header(string label, string key, bool optional = false, bool wide = false)
+    {
+        var active = sort == key;
+        return @<th scope="col" class="@(optional ? wide ? "mnt-opt mnt-opt--wide" : "mnt-opt" : null)" aria-sort="@(active ? (descending ? "descending" : "ascending") : null)">
+            <button type="button" class="mnt-sort" @onclick="() => SortBy(key)">@label<AppIcon Name="@(active ? (descending ? "arrow-down" : "arrow-up") : "arrow-up-down")" Class="@(active ? null : "mnt-sort__idle")" /><span class="sr-only">@(active ? (descending ? ", orden descendente" : ", orden ascendente") : ", ordenar")</span></button>
+        </th>;
+    }
+
+    private static RenderFragment Badge(MaintenanceRow row)
+    {
+        var (text, tone, icon) = MaintenanceUi.State(row.Status, row.Overdue, row.Late);
+        return @<span class="ds-badge mnt-badge--@tone"><AppIcon Name="@icon" />@text</span>;
+    }
+
+    private static RenderFragment ProjectedMark(ProjectedMaintenance row) =>
+        @<span class="mnt-mark mnt-mark--projected"><AppIcon Name="circle-dashed" /><span class="sr-only">Proyectado </span>@MaintenanceUi.Date(row.Date)</span>;
+
+    private static RenderFragment Source(ProjectedMaintenance row) =>
+        @<a class="mnt-link" href="@($"mantenimiento/{row.SourceId}")">@row.SourceReference · @MaintenanceUi.Date(row.SourceDate)</a>;
+
+    private static RenderFragment DateCell(MaintenanceRow row) =>
+        @<span class="mnt-date">@MaintenanceUi.Date(row.CompletedDate ?? row.ScheduledDate)
+            @if (row.CompletedDate is not null) { <small>realizado</small> }
+            else if (row.ScheduledDate != row.OriginalScheduledDate) { <small>reprogramado · antes @MaintenanceUi.Date(row.OriginalScheduledDate)</small> }
+        </span>;
+
+    private RenderFragment Actions(MaintenanceRow row, int index) =>
+        @<div class="mnt-row-actions">
+            <a class="ds-icon-button ds-icon-button--ghost" href="@($"mantenimiento/{row.Id}")" aria-label="@($"Abrir {row.Reference} · {row.Code}")" title="Abrir"><AppIcon Name="eye" /></a>
+            @if (CanWrite && row.Status is MaintenanceStatus.Pending or MaintenanceStatus.InProgress) { @MenuButton(row, index) }
+            else if (CanWrite) { <span class="mnt-row-actions__spacer" aria-hidden="true"></span> }
+        </div>;
+
+    private RenderFragment MenuButton(MaintenanceRow row, int index) =>
+        @<span class="ds-menu" style="@($"anchor-name:--mnt-row-{index}")"><button type="button" class="ds-icon-button" popovertarget="@($"mnt-menu-{row.Id:N}")" aria-label="@($"Más acciones de {row.Reference} · {row.Code}")" title="Más acciones"><AppIcon Name="ellipsis-vertical" /></button></span>;
+
+    private static RenderFragment Empty(string icon, string title, string text) =>
+        @<div class="ds-empty"><span class="ds-empty__icon"><AppIcon Name="@icon" /></span><strong>@title</strong><p>@text</p></div>;
+
+    public async ValueTask DisposeAsync()
+    {
+        query?.Cancel();
+        try { if (module is not null) await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}
