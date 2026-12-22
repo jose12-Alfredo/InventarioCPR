@@ -19,8 +19,8 @@ public sealed class MaintenanceQueries(IDbContextFactory<InventoryDbContext> con
     {
         if (filter is null) return query;
         if (InventorySearchText(filter.Search) is { } search)
-            query = query.Where(x => EF.Functions.ILike(x.Code, search) || EF.Functions.ILike(x.Name, search) ||
-                (x.SerialNumber != null && EF.Functions.ILike(x.SerialNumber, search)));
+            query = query.Where(x => EF.Functions.ILike(x.Code, search, "\\") || EF.Functions.ILike(x.Name, search, "\\") ||
+                (x.SerialNumber != null && EF.Functions.ILike(x.SerialNumber, search, "\\")));
         if (filter.OwnerCompanyId is { } owner) query = query.Where(x => x.OwnerCompanyId == owner);
         if (filter.UsingCompanyId is { } user) query = query.Where(x => x.UsingCompanyId == user);
         if (filter.CategoryId is { } category) query = query.Where(x => x.CategoryId == category || x.Category.ParentId == category);

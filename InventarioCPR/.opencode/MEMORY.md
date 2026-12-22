@@ -1,5 +1,9 @@
 # MEMORY — InventarioCPR
 
+- 21/12, verificación posterior en Neon de pruebas y Cloudinary: `MNT-000001` ficticio completado, Bs 75, dos adjuntos confirmados. Conservar los datos. Correcciones locales de búsqueda, condición y distribución mensual, 39 pruebas dirigidas correctas. Identificadores, evidencias y alcance de Identity local en `MAINTENANCE.md` §17. El 22/12 se autorizó el octavo commit local, sin push.
+
+- 21/12, `3a8d087`: tras el ensayo y la autorización expresa, se aplicaron las dos migraciones de Mantenimiento en Neon `test-migracion-inicial`. Cero pendientes; 46→55 tablas, 1705→1713 filas, datos previos y 3 contadores conservados. 50 fotos verificadas antes. Sin respaldo cifrado por decisión del usuario. Rol `inventariocpr_app` ausente; permisos sin validar. Sin publicación. Estado vigente frente a notas anteriores: `MAINTENANCE.md` §§15–16.
+
 - 21/12: commits locales `f4839a3` y `03d9c9b`. Fase 3 (consulta por persona) en commit local, sin push: el usuario aprobó pasarla a la pestaña **Personas** de Asignaciones, con las correcciones de la auditoría. Suite 291/0/10. Evidencia, capturas y límites en `ASSIGNMENT_HISTORY.md`. Aprobada visualmente el 21/12 («Sí, apruebo»). Commits `6d2a06e` y `814c4e7`.
 - 21/12: Mantenimiento probado con Cloudinary real y archivos ficticios (base local). Corregidos dos fallos de PDF: nombre con «.pdf» y lectura por descarga privada. Cinco archivos ficticios quedan en `inventariocpr-pruebas/validacion-mantenimiento-20261221`. Commit local autorizado el 21/12; push sin autorizar. Detalle en `MAINTENANCE.md` §14.
 - 21/12: corregido en local, sin commit, el aviso de cambios sin guardar con el menú y «Atrás» (`UnsavedChanges`). Después: «Registrar equipo» avisa con «Atrás» y «Saltar al contenido» ya no lleva a Inicio. Commit local autorizado el 21/12 («Sí, autorizo»); push sin autorizar.

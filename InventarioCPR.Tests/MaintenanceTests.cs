@@ -768,6 +768,26 @@ public sealed class MaintenanceTests
     }
 
     [CategoryLocalFact]
+    public async Task MonthlyListAndReportTreatSearchWildcardsAsLiteralText()
+    {
+        await using var e = await Env.Create();
+        var asset = await e.Asset(e.Chairs, @"Silla_A 50% \ recepción");
+        var other = await e.Asset(e.Chairs, "SillaXA 500 recepción");
+        foreach (var id in new[] { asset, other })
+            await e.Service.ScheduleAsync(new(Guid.NewGuid(), id, MaintenanceType.Corrective, e.Today));
+        foreach (var text in new[] { "silla_a", "50%", @"\" })
+        {
+            var filter = new MaintenanceFilter(Search: text);
+            var page = await e.Queries.MonthAsync(new(e.Today.Year, e.Today.Month, Filter: filter));
+            Assert.Equal(asset, Assert.Single(page.Rows).EquipmentId);
+            var report = await new MaintenanceReports(e.Queries).BuildAsync(new(MaintenanceReport.Monthly, e.Today.Year, e.Today.Month, filter));
+            var csv = System.Text.Encoding.UTF8.GetString(report.Content);
+            Assert.Contains("Silla_A", csv);
+            Assert.DoesNotContain("SillaXA", csv);
+        }
+    }
+
+    [CategoryLocalFact]
     public async Task ReportsApplyFiltersAndExportEveryKind()
     {
         await using var e = await Env.Create();

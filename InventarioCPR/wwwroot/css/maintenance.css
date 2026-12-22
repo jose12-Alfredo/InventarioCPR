@@ -82,8 +82,8 @@
 .mnt-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); font-size: var(--ds-fs-dense); }
 /* Las celdas cortan entre palabras (break-word); solo el nombre del activo admite cortar tokens largos sin espacios. */
 .mnt-table th, .mnt-table td { padding: var(--ds-2) var(--ds-3); border-bottom: 1px solid var(--ds-border); text-align: start; vertical-align: middle; overflow-wrap: break-word; }
-.mnt-table .mnt-asset { overflow-wrap: anywhere; }
-.mnt-table .mnt-code, .mnt-table .mnt-nowrap { white-space: nowrap; }
+.mnt-table .mnt-asset, .mnt-table .mnt-code, .mnt-table .mnt-opt { overflow-wrap: anywhere; }
+.mnt-table .mnt-nowrap { white-space: nowrap; }
 .mnt-table .ds-badge { overflow-wrap: normal; }
 .mnt-table thead th { background: var(--ds-surface-subtle); color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); font-weight: 600; white-space: nowrap; }
 .mnt-table thead th:first-child { border-top-left-radius: var(--ds-radius); }
@@ -565,7 +565,7 @@ a.mnt-mark:focus-visible { outline: 2px solid var(--ds-primary); outline-offset:
 .mnt-cm__asset small { color: var(--ds-text-secondary); font-size: var(--ds-fs-xs); overflow-wrap: anywhere; }
 
 /* Mantener ambas flechas junto al período incluso con «Septiembre». */
-@container mnt-page (max-width: 22rem) {
+@container mnt-page (max-width: 24rem) {
     .mnt-period:has(.mnt-period__month) { display: grid; grid-template-columns: auto minmax(0, 1fr) 5rem auto; gap: var(--ds-1); }
     .mnt-period .ds-select { min-width: 0; padding-inline: var(--ds-2) 26px; background-position: right 4px center; }
     .mnt-period__today { grid-column: 1 / -1; }

@@ -1,5 +1,11 @@
 # Instrucciones permanentes de InventarioCPR
 
+## Neon de pruebas — actualización completada el 21/12/2026
+
+- Validación funcional posterior autorizada (§17 de `MAINTENANCE.md`): conservar `MNT-000001`, dos gastos y dos evidencias ficticias. No repetir las altas. Los perfiles se probaron con Identity local. El 22/12 se autorizó solo el octavo commit local: búsqueda literal, condición final al consultar, distribución mensual, prueba y documentación. Sin autorización de publicación.
+
+- Autorización posterior al ensayo: `MaintenanceModule` y `MaintenanceUploadJournal` **ya aplicadas** con `3a8d087` solo en `test-migracion-inicial` (`br-flat-smoke-b4kdmosq`). No repetir. Cero pendientes; 1705 filas anteriores conservadas. Respaldo cifrado aplazado expresamente para esta operación de pruebas. `inventariocpr_app` no existe: permisos sin validar. Sin autorización para crear cuentas, cambiar credenciales o publicar. Evidencia: `MAINTENANCE.md` §§15–16. Las restricciones anteriores sobre estas dos migraciones son históricas para esta rama.
+
 ## Autorización posterior — 21/12/2026
 
 - El usuario autorizó guardar en Git local las mejoras de Mantenimiento (`f4839a3`) y el historial por activo con duración completa. Autorizó después desarrollar la consulta por persona (lámina 06) en local. Sin push ni servicios remotos. Esta autorización sustituye las restricciones anteriores solo en ese alcance.

@@ -1,6 +1,6 @@
 # Módulo de Mantenimiento — 18/12/2026
 
-Estado: **implementado y verificado solo en local.** Commit local `25b6c7d` (21/12/2026), sin push, sin Render, sin Neon. Las mejoras de la sección 12 son posteriores a ese commit. La migración se probó únicamente en bases PostgreSQL locales desechables (127.0.0.1:55443).
+Estado: **estructura actualizada en Neon de pruebas** el 21/12/2026 con `3a8d087`, tras el ensayo local. Sin publicación. Las secciones anteriores a §16 describen el estado en cada etapa.
 
 ## 1. Qué hace
 
@@ -320,3 +320,38 @@ Se conservan, como pide la regla de fixtures, hasta que el usuario autorice reti
 - Solo Chromium en computadora para la subida; el almacenamiento no depende del navegador. Sin iPhone, Safari real ni cámara física.
 - Base local, no Neon: la migración de Mantenimiento sigue sin aplicarse en Neon de pruebas.
 - La cuenta de Cloudinary es la misma que usa Render para pruebas. Producción debe usar su propia carpeta, como ya exige `PRODUCTION_SETUP.md`.
+
+## 15. Ensayo previo a la actualización de Neon de pruebas — 21/12/2026
+
+Código `3a8d087`. Solo lectura en `test-migracion-inicial`, rama `br-flat-smoke-b4kdmosq`, endpoint `ep-raspy-dream-b476uukh`, base `neondb`. Confirmados los identificadores de rama y endpoint desde PostgreSQL, TLS del cliente activo con `VerifyFull` e identidad `Pruebas`. `estado` y el historial confirman que `SerialIllegible` e `InventoryColumnPreferences` ya están aplicadas. Solo faltan `20261218162649_MaintenanceModule` y `20261221144956_MaintenanceUploadJournal`.
+
+- `comprobar-archivos`: 50 de 50 fotografías presentes e intactas. 95 activos y borradores, 13 empresas y una cuenta de aplicación. El rol de PostgreSQL `inventariocpr_app` no existe: `actualizar` no lo crea y sus permisos no se pueden verificar.
+- Ensayo con `Database.ReadAsync` y `Database.LoadAsync` de Operations. Copia temporal en memoria, huellas verificadas, restaurada en la base local vacía `icpr_ensayo_9ef5cefe1ce44bd9ac9d564102e7fd6d`. Neon 18.7 y PostgreSQL local 17.4: 675 elementos de estructura sin diferencias antes de actualizar. Se conservó la base de ensayo y se detuvo el servidor local.
+- `actualizar` solo en la copia local: 46 tablas y 1705 filas previas conservadas, 3 contadores iguales. Los historiales se comparan por identificador de migración. Resultado: 55 tablas, 1713 filas (6 frecuencias y 2 entradas de migración nuevas), cero pendientes. Sin eliminaciones de elementos de estructura anteriores.
+- El usuario aplazó la creación de una clave de respaldo. No se ejecutaron `respaldar` y `verificar` ni se generó un archivo recuperable con fotos y certificados. No iniciar la aplicación sobre la copia con el almacenamiento compartido de Neon. El ensayo terminó sin cambios remotos.
+
+## 16. Actualización de Neon de pruebas — 21/12/2026
+
+El usuario autorizó expresamente aplicar los dos cambios sin respaldo cifrado tras revisar §15. La excepción se limita a esta operación de pruebas. Se reconfirmaron la rama `br-flat-smoke-b4kdmosq`, el endpoint `ep-raspy-dream-b476uukh`, `neondb`, identidad `Pruebas`, TLS activo en el cliente con `VerifyFull` y las dos migraciones exactas.
+
+- `InventarioCPR.Operations actualizar` aplicó `20261218162649_MaintenanceModule` y `20261221144956_MaintenanceUploadJournal`. Una nueva conexión confirmó ambas en el historial y cero pendientes.
+- La herramienta y una comparación adicional de antes y después confirmaron la conservación de las 46 tablas anteriores, 1705 filas y 3 contadores. Para los historiales se compararon los identificadores previos. Se conservaron los 675 elementos de estructura anteriores. Total: 55 tablas y 1713 filas. Las 8 filas nuevas son 6 frecuencias y 2 registros de migración.
+- Se mantienen 95 activos y borradores, 50 referencias fotográficas, 13 empresas y 1 cuenta de usuario. Cero mantenimientos y evidencias. Los archivos se comprobaron antes del cambio (§15).
+- El rol de PostgreSQL `inventariocpr_app` seguía ausente tras actualizar. No se creó ni se probaron permisos con esa cuenta. Sin cambios de credenciales, Data Protection, Cloudinary o Render, sin despliegue ni pruebas de escritura desde la interfaz remota.
+
+## 17. Recorrido funcional autorizado — 21/12/2026
+
+Aplicación de prueba por HTTPS local, inventario en la rama de §16 y Cloudinary real. Identity en PostgreSQL local con cuentas ficticias de los tres perfiles; sus nombres e identificadores quedan en la auditoría de pruebas. No se validaron la sesión de Render ni la cuenta limitada de PostgreSQL. Para esta prueba se usó la conexión de migración con TLS VerifyFull. Se comprobó la identidad de rama, endpoint y base antes de cada ejecución. El anfitrión no ejecutó el proceso de limpieza.
+
+- Activo de `ASSIGNMENTS_NEON_VALIDATION.md`: `VALIDA_ASIG_DFB5860FEE_LAPTOP` (`c0cb6690-56c7-4e8a-988c-09c302d5b4c8`). Correctivo ficticio `MNT-000001` (`0210147d-217f-4ce8-8dd7-3ca7f319f58b`), motivo `VALIDA_MNT_AA17`. Administrador lo registró en proceso. La primera espera de 25 s venció al cargar el detalle; se comprobó su persistencia y se reabrió por ID sin repetir el alta. Sistemas agregó dos gastos, dos evidencias y lo completó sin actualizar la condición del activo. Revisión final 3, sin inspección vinculada.
+- Repuesto `409005a6-acf4-48b6-89e2-e759abcb49b9`: 2 × Bs 12,50. Mano de obra `66d67d32-a54d-449e-ad3f-f3cb13422685`: Bs 50,00. Los CSV de gastos por activo, empresa y categoría, historial, planificación mensual y anual coincidieron en Bs 75,00. Consulta también descargó gastos por activo.
+- Carpeta `inventariocpr-pruebas/mnt-neon-2112-aa17`: foto final `57643685-b452-4973-b609-0d935754b2d1` (9744 bytes) y factura ficticia PDF `16b6db80-8a84-4911-abfc-130ab7676336` (18673 bytes). Ambas cargas confirmadas. Relectura de originales y miniatura correcta; PDF idéntico al enviado. Sin sesión, redirección al acceso. Consulta pudo leer y el servidor denegó su intento de subir la misma foto. Conservar los datos y archivos ficticios.
+- Comparación con las huellas iniciales: cambiaron las tablas de mantenimientos (0→1), gastos (0→2), adjuntos (0→2) y operaciones (235→241, seis acciones del correctivo). `maintenance_uploads`, excluida por diseño de las huellas, se comprobó por separado: dos confirmadas. Sin cambios en activos, inspecciones, custodias, personas ni cuentas remotas. Historial del activo: responsable actual y dos períodos anteriores; la persona inactiva `c3162354-e55a-4a62-9964-941a87e1f4dd` muestra el mismo equipo en un período vigente y otro anterior.
+
+### Correcciones locales posteriores a `3a8d087`
+
+Revisión del 22/12: el usuario confirmó que otra sesión ejecutó la suite completa con estas correcciones (295 aprobadas, 0 fallidas y 10 remotas omitidas). No se modificó el código ni se repitió la suite durante la revisión para el commit local.
+
+- El filtro no encontraba códigos con `_`. Se indicó el escape explícito de `ILIKE` para código, nombre y serie. La regresión de listado y CSV con `_`, `%` y `\` falló antes y pasó después. 39 pruebas dirigidas de mantenimiento y almacenamiento aprobadas en PostgreSQL local.
+- El detalle completado recalculaba la casilla de inspección a partir de las condiciones escritas. Ahora muestra el hecho registrado según `ConditionUpdated`. Se comprobó visualmente el caso sin inspección; el caso con inspección se cubrió en pruebas de servicio.
+- Un código largo extendía la tabla mensual 24 px más allá de la pantalla a 1440 px. Se permite ajustar códigos y columnas opcionales y se mantienen juntas las flechas de período a 390 px. Tras compilar en Release, Chromium y WebKit a 360, 390, 768, 1024, 1440 y 1920 px: texto de condición dentro del panel y tabla o tarjetas mensuales sin desborde en los elementos medidos. Impeccable sin avisos en los dos archivos visuales. Capturas temporales en `%TEMP%\opencode\mnt-live2112`. Dispositivos emulados, no Safari ni iPhone físicos. Sin publicación.

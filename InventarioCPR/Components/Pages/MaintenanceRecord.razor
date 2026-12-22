@@ -277,20 +277,29 @@ else
                                 @FieldError("finalOperational")
                             </div>
                         </div>
-                        <p class="ds-help">La condición final se guarda siempre en este mantenimiento.</p>
+                        @if (Editable) { <p class="ds-help">La condición final se guarda siempre en este mantenimiento.</p> }
                         @if (!correcting)
                         {
                             @if (EffectiveType != MaintenanceType.Preventive)
                             {
                                 <label class="ds-check"><input type="checkbox" @bind="countsAsPreventive" />Este trabajo cumple el preventivo del activo</label>
-                                <p class="ds-help mnt-check-help">Solo si lo declara: el preventivo pendiente pasa a la próxima fecha según la frecuencia.</p>
+                                @if (Editable) { <p class="ds-help mnt-check-help">Solo si lo declara: el preventivo pendiente pasa a la próxima fecha según la frecuencia.</p> }
                             }
-                            <label class="ds-check"><input type="checkbox" checked="@updateCondition" disabled="@(NewerInspection is not null)" @onchange="e => { updateCondition = (bool)e.Value!; conditionTouched = true; }" />Actualizar la condición actual del activo</label>
-                            <p class="ds-help mnt-check-help" id="mnt-update-condition-help">
-                                @if (NewerInspection is { } newer) { <span>El activo tiene una inspección posterior (@MaintenanceUi.Date(newer)); la condición final queda solo en este mantenimiento.</span> }
-                                else { <span>Crea una inspección firmada por el técnico con ambas condiciones. No cambia la disponibilidad ni la asignación.</span> }
-                            </p>
-                            @FieldError("updateCondition")
+                            @if (detail is { Status: MaintenanceStatus.Completed } completed)
+                            {
+                                <p class="ds-help">@(completed.ConditionUpdated
+                                    ? "Se registró una inspección del activo al completar este mantenimiento."
+                                    : "La condición final se guardó solo en este mantenimiento. No se actualizó la condición del activo.")</p>
+                            }
+                            else
+                            {
+                                <label class="ds-check"><input type="checkbox" checked="@updateCondition" disabled="@(NewerInspection is not null)" @onchange="e => { updateCondition = (bool)e.Value!; conditionTouched = true; }" />Actualizar la condición actual del activo</label>
+                                <p class="ds-help mnt-check-help" id="mnt-update-condition-help">
+                                    @if (NewerInspection is { } newer) { <span>El activo tiene una inspección posterior (@MaintenanceUi.Date(newer)); la condición final queda solo en este mantenimiento.</span> }
+                                    else { <span>Crea una inspección firmada por el técnico con ambas condiciones. No cambia la disponibilidad ni la asignación.</span> }
+                                </p>
+                                @FieldError("updateCondition")
+                            }
                         }
                     </fieldset>
                 }
